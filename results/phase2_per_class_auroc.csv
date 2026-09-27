@@ -1,0 +1,21 @@
+class_id,class_name,n_frames,auroc_vs_normal
+18,water,93,0.2615
+6,door,561,0.3706
+9,misc,236,0.4485
+14,sawdust,136,0.4521
+15,shard,109,0.6168
+4,debris,4588,0.698
+7,floor,4305,0.8005
+12,clutter,538,0.8065
+1,box,4976,0.8398
+17,screws,157,0.8422
+2,cable,5201,0.8529
+16,cellophane,395,0.8616
+10,tape,5604,0.867
+11,trolley,4236,0.9368
+8,human,13358,0.9555
+13,foam,51,0.9892
+3,cones,4619,0.9918
+5,defects,12056,0.9948
+19,obj. on robot,11716,1.0
+20,obj. on robot2,11641,1.0

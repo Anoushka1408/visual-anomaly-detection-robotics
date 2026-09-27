@@ -1,0 +1,22 @@
+# Core ML / anomaly detection
+anomalib[core]>=1.1.0
+torch>=2.1.0
+torchvision>=0.16.0
+
+# PatchCore's nearest-neighbour search backend
+faiss-cpu>=1.7.4   # laptop / CPU version. On a CUDA machine you can switch to faiss-gpu instead.
+
+# Data handling / augmentation
+opencv-python>=4.9.0
+albumentations>=1.4.0
+scikit-learn>=1.4.0
+pandas>=2.2.0
+numpy>=1.26.0
+
+# Config / experiment tracking (used later, harmless to install now)
+pyyaml>=6.0
+wandb>=0.16.0
+
+# Utility
+tqdm>=4.66.0
+Pillow>=10.2.0
