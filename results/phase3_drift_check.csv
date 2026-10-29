@@ -1,0 +1,24 @@
+env,group,memory_bank,n,mean,median,p95
+underground,validation (normal),all training,1256,0.0122,0.0118,0.0213
+underground,test normal,all training,15424,0.0118,0.0096,0.0244
+underground,test anomalies (all),all training,29258,0.0824,0.0744,0.1553
+underground,test hazard: water,all training,93,0.0091,0.0086,0.0137
+1long,validation (normal),all training,327,0.012,0.0117,0.0163
+1long,test normal,all training,16753,0.0122,0.0114,0.0201
+1long,test anomalies (all),all training,31545,0.0796,0.0771,0.1522
+1long,test hazard: door,all training,561,0.0116,0.0102,0.023
+1short,validation (normal),all training,1219,0.0268,0.0256,0.0394
+1short,test normal,all training,13093,0.023,0.0219,0.0363
+1short,test anomalies (all),all training,23773,0.0933,0.087,0.1862
+1short,test hazard: sawdust,all training,136,0.0127,0.0124,0.0163
+1short,test hazard: shard,all training,109,0.0164,0.0165,0.0209
+underground,validation (normal),same-env training,1256,0.0122,0.0118,0.0213
+underground,test normal,same-env training,15424,0.0118,0.0096,0.0244
+underground,test hazard: water,same-env training,93,0.0091,0.0086,0.0137
+1long,validation (normal),same-env training,327,0.012,0.0117,0.0163
+1long,test normal,same-env training,16753,0.0122,0.0114,0.0201
+1long,test hazard: door,same-env training,561,0.0116,0.0102,0.023
+1short,validation (normal),same-env training,1219,0.0268,0.0256,0.0394
+1short,test normal,same-env training,13093,0.023,0.0219,0.0363
+1short,test hazard: sawdust,same-env training,136,0.0127,0.0124,0.0163
+1short,test hazard: shard,same-env training,109,0.0164,0.0165,0.0209

@@ -1,0 +1,16 @@
+memory,test_env,relation,memory_size,auroc,accuracy,false_alarm_rate,recall
+underground only,underground,same env,16643,0.9506,0.8832,0.089,0.8686
+underground only,1long,other env,16643,0.8812,0.6531,1.0,1.0
+underground only,1short,other env,16643,0.8431,0.6448,1.0,1.0
+1long only,underground,other env,17453,0.902,0.6548,1.0,1.0
+1long only,1long,same env,17453,0.9284,0.8742,0.126,0.8744
+1long only,1short,other env,17453,0.8727,0.6424,1.0,0.9961
+1short only,underground,other env,13061,0.9012,0.6548,1.0,1.0
+1short only,1long,other env,13061,0.9204,0.7188,0.758,0.9721
+1short only,1short,same env,13061,0.9253,0.8497,0.0301,0.7835
+all envs (15000 sampled),underground,all envs,15000,0.9495,0.8106,0.0108,0.7165
+all envs (15000 sampled),1long,all envs,15000,0.9273,0.8081,0.0112,0.7122
+all envs (15000 sampled),1short,all envs,15000,0.9148,0.8427,0.0548,0.7863
+all envs (full),underground,all envs,47157,0.9506,0.8138,0.01,0.7209
+all envs (full),1long,all envs,47157,0.9285,0.8113,0.0113,0.717
+all envs (full),1short,all envs,47157,0.9144,0.8445,0.056,0.7896
