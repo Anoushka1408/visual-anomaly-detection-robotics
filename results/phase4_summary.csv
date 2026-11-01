@@ -1,0 +1,4 @@
+method,auroc,avg_precision,accuracy,precision,recall,f1,false_alarm_rate
+PatchCore WRN50 (anomalib),0.9605,0.9803,0.8943,0.9655,0.8688,0.9146,0.058
+"CLIP 1-NN, same training frames",0.9149,0.9601,0.8242,0.9629,0.7595,0.8492,0.0547
+"CLIP 1-NN, all 47157 training frames",0.924,0.9649,0.8265,0.9818,0.7477,0.8489,0.026
