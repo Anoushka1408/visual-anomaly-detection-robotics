@@ -1,0 +1,10 @@
+method,metric,value,ci_low,ci_high
+PatchCore,auroc,0.9605,0.9429,0.9739
+PatchCore,accuracy,0.8943,0.8669,0.9156
+PatchCore,recall,0.8688,0.8294,0.9011
+CLIP (same 600 frames),auroc,0.9149,0.8773,0.9427
+CLIP (same 600 frames),accuracy,0.8242,0.777,0.8617
+CLIP (same 600 frames),recall,0.7595,0.6871,0.8176
+CLIP (all frames),auroc,0.924,0.8883,0.95
+CLIP (all frames),accuracy,0.8265,0.7787,0.8646
+CLIP (all frames),recall,0.7477,0.6723,0.8076

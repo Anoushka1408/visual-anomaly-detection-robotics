@@ -1,0 +1,21 @@
+class,env,n_frames,n_stretches,patchcore,clip_600,clip_full,patchcore_ci,clip_600_ci,pc_minus_clip600_ci
+box,1long,198,15,0.959,0.8945,0.9102,0.94-0.98,0.83-0.95,+0.01 to +0.12
+cable,underground,207,21,0.9686,0.8874,0.9004,0.94-0.99,0.80-0.96,+0.02 to +0.15
+cones,underground,184,16,0.9972,0.9874,0.9951,0.99-1.00,0.96-1.00,-0.00 to +0.04
+debris,1long,182,19,0.9136,0.7721,0.8048,0.87-0.96,0.69-0.86,+0.07 to +0.20
+defects,1long,483,8,0.9899,0.9975,0.9983,0.98-0.99,0.99-1.00,-0.01 to -0.00
+door,1long,156,2,0.8692,0.4824,0.446,n/a (<3 stretches),n/a (<3 stretches),n/a (<3 stretches)
+floor,underground,178,18,0.9667,0.8469,0.8751,0.94-0.99,0.77-0.91,+0.07 to +0.18
+human,1long,534,12,0.9696,0.9623,0.967,0.92-0.99,0.90-0.99,-0.00 to +0.03
+misc,1long,66,1,0.7351,0.5756,0.5776,n/a (<3 stretches),n/a (<3 stretches),n/a (<3 stretches)
+tape,1short,222,24,0.9106,0.6864,0.7339,0.88-0.95,0.58-0.78,+0.14 to +0.31
+trolley,1short,171,15,0.9741,0.7991,0.8334,0.95-0.99,0.70-0.89,+0.10 to +0.27
+clutter,1short,151,2,0.8023,0.4957,0.5395,n/a (<3 stretches),n/a (<3 stretches),n/a (<3 stretches)
+foam,1short,14,1,0.9899,0.9659,0.9767,n/a (<3 stretches),n/a (<3 stretches),n/a (<3 stretches)
+sawdust,1short,38,1,0.1926,0.1103,0.0538,n/a (<3 stretches),n/a (<3 stretches),n/a (<3 stretches)
+shard,1short,30,1,0.455,0.2231,0.1947,n/a (<3 stretches),n/a (<3 stretches),n/a (<3 stretches)
+cellophane,underground,110,2,0.9597,0.8874,0.9074,n/a (<3 stretches),n/a (<3 stretches),n/a (<3 stretches)
+screws,underground,43,1,0.9213,0.8639,0.9061,n/a (<3 stretches),n/a (<3 stretches),n/a (<3 stretches)
+water,underground,26,1,0.7353,0.3928,0.4256,n/a (<3 stretches),n/a (<3 stretches),n/a (<3 stretches)
+obj. on robot,underground,469,5,0.9955,0.9996,1.0,0.99-1.00,1.00-1.00,-0.01 to +0.00
+obj. on robot2,1long,466,6,1.0,1.0,1.0,1.00-1.00,1.00-1.00,-0.00 to +0.00
