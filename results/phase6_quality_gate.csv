@@ -1,0 +1,8 @@
+images,n,flagged_%,main_flags
+clean test subset,1299,55.7,"blurred (581), too dark (206)"
+blur_25,1299,92.4,"blurred (1167), too dark (206)"
+blur_9,1299,89.8,"blurred (1116), too dark (206)"
+bright_1.6,1299,100.0,"too bright (1298), blurred (303)"
+dark_0.5,1299,100.0,"too dark (1299), blurred (1221)"
+occlusion_10%,1299,100.0,"blocked or dark region (1299), too dark (1143)"
+occlusion_25%,1299,100.0,"blocked or dark region (1299), too dark (1296)"

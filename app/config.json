@@ -1,0 +1,13 @@
+{
+  "caution": 56.06134376525878,
+  "halt": 60.55150604248047,
+  "quality": {
+    "sharpness_min": 294.1674776176899,
+    "brightness_min": 107.11313217163087,
+    "brightness_max": 121.7862484741211,
+    "dark_fraction_max": 0.02
+  },
+  "ckpt": "C:\\hazards_raw_subset\\patchcore_run\\Patchcore\\v1\\weights\\lightning\\model.ckpt",
+  "min_halt_precision": 0.99,
+  "note": "Caution = 95th pct of clean validation scores. Halt = lowest score with >= min_halt_precision of flagged frames being real hazards."
+}

@@ -5,3 +5,4 @@ results/sanity_check/
 __pycache__/
 *.pyc
 .DS_Store
+app/_work/
