@@ -34,7 +34,7 @@
   .badge .why { font-size:12px; opacity:.9; margin-top:8px; }
   .NORMAL { background:var(--green); } .CAUTION { background:var(--amber); } .HALT { background:var(--red); }
   .idle { background:var(--muted); }
-  .gauge { position:relative; height:16px; background:var(--line); border-radius:8px; margin:26px 0 8px; }
+  .gauge { position:relative; height:16px; background:var(--line); border-radius:8px; margin:26px 0 30px; }
   .gauge .fill { position:absolute; left:0; top:0; bottom:0; border-radius:8px; }
   .gauge .mark { position:absolute; top:-6px; bottom:-6px; width:2px; background:var(--text); }
   .gauge .lab { position:absolute; top:-22px; font-size:11px; color:var(--muted); transform:translateX(-50%); white-space:nowrap; }
@@ -123,7 +123,7 @@ function Gauge(props) {
     h("div", { className: "mark", style: { left: pct(r.thresholds.caution) } },
       h("span", { className: "lab" }, "caution " + r.thresholds.caution.toFixed(1))),
     h("div", { className: "mark", style: { left: pct(r.thresholds.halt) } },
-      h("span", { className: "lab" }, "halt " + r.thresholds.halt.toFixed(1))));
+      h("span", { className: "lab", style: { top: "auto", bottom: "-22px" } }, "halt " + r.thresholds.halt.toFixed(1))));
 }
 
 function StateCard(props) {
@@ -222,6 +222,7 @@ function App() {
               q.camera_health === "ok" ? "image looks fine" : "image looks degraded: " + q.flags.join(", ")),
             h("div", { className: "kv", style: { marginTop: 10 } },
               h("span", null, "Sharpness"), h("span", null, q.sharpness.toFixed(1)),
+              h("span", null, "Blur ratio"), h("span", null, q.blur_ratio !== undefined ? q.blur_ratio.toFixed(2) : "n/a"),
               h("span", null, "Brightness"), h("span", null, q.brightness.toFixed(1)),
               h("span", null, "Dark area"), h("span", null, (q.dark_fraction * 100).toFixed(1) + " %")))
           : h("div", { className: "note" }, "Shown after the first frame.")),

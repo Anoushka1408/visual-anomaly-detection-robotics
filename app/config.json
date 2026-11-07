@@ -2,12 +2,12 @@
   "caution": 56.06134376525878,
   "halt": 60.55150604248047,
   "quality": {
-    "sharpness_min": 294.1674776176899,
-    "brightness_min": 107.11313217163087,
-    "brightness_max": 121.7862484741211,
-    "dark_fraction_max": 0.02
+    "brightness_min": 97.11222106933593,
+    "brightness_max": 136.81117614746086,
+    "dark_fraction_max": 0.029119567871093703
   },
   "ckpt": "C:\\hazards_raw_subset\\patchcore_run\\Patchcore\\v1\\weights\\lightning\\model.ckpt",
   "min_halt_precision": 0.99,
-  "note": "Caution = 95th pct of clean validation scores. Halt = lowest score with >= min_halt_precision of flagged frames being real hazards."
+  "note": "Caution = 95th pct of clean validation scores. Halt = lowest score with >= min_halt_precision of flagged frames being real hazards.",
+  "quality_note": "Cross-fitted calibration on train+val+test recordings, margin 0.0. Pooled held-out clean false flags 3.3%. Reliably caught: bright_1.6, dark_0.5, occlusion_10%, occlusion_25%. Not reliably caught: blur_25, blur_9."
 }

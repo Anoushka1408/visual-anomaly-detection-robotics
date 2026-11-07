@@ -2,9 +2,16 @@
 Model-free camera-health check for the robot perception API.
 
 PatchCore's anomaly score cannot tell a degraded camera from a real hazard (both
-push the score up), so we check the image itself: is it sharp enough, bright
-enough, and free of large black regions? Thresholds are calibrated on CLEAN
-validation images by scripts/make_thresholds.py and stored in app/config.json.
+push the score up), so we check the image itself. Four measurements:
+  blur_ratio     how much fine detail is lost when the image is blurred a little MORE.
+                 A sharp image loses a lot (ratio near 0); an already-blurred one
+                 barely changes (ratio near 1). Unlike raw sharpness it does not
+                 depend on how textured the scene is.
+  brightness     mean grey level
+  dark_fraction  share of almost-black pixels (a blocked lens)
+  sharpness      variance of the Laplacian (kept for display / older configs)
+Thresholds are calibrated on CLEAN images by scripts/phase6_gate_eval.py and stored in
+app/config.json.
 """
 import cv2
 import numpy as np
@@ -13,8 +20,11 @@ import numpy as np
 def quality_metrics(img_bgr):
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     small = cv2.resize(gray, (256, 256), interpolation=cv2.INTER_AREA)
+    lap = float(cv2.Laplacian(small, cv2.CV_64F).var())
+    lap_reblurred = float(cv2.Laplacian(cv2.GaussianBlur(small, (0, 0), 2.0), cv2.CV_64F).var())
     return {
-        "sharpness": float(cv2.Laplacian(small, cv2.CV_64F).var()),
+        "sharpness": lap,
+        "blur_ratio": lap_reblurred / (lap + 1e-3),
         "brightness": float(small.mean()),
         "dark_fraction": float((small < 10).mean()),
     }
@@ -22,7 +32,12 @@ def quality_metrics(img_bgr):
 
 def quality_flags(m, q):
     flags = []
-    if m["sharpness"] < q["sharpness_min"]:
+    blurred = False
+    if "blur_ratio_max" in q:
+        blurred = m["blur_ratio"] > q["blur_ratio_max"]
+    elif "sharpness_min" in q:  # older config
+        blurred = m["sharpness"] < q["sharpness_min"]
+    if blurred:
         flags.append("blurred")
     if m["brightness"] < q["brightness_min"]:
         flags.append("too dark")
