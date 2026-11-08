@@ -1,0 +1,10 @@
+# Everything the automated tests need. No PyTorch, no model, no dataset.
+numpy
+pandas
+scikit-learn
+opencv-python-headless
+pillow
+fastapi
+httpx
+python-multipart
+pytest

@@ -1,0 +1,10 @@
+venv/
+data/
+datasets/
+results/
+scripts/
+tests/
+demo_frames/
+app/_work/
+__pycache__/
+.git/

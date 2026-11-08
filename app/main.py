@@ -67,7 +67,7 @@ class PatchcoreDetector:
         self.model = Patchcore(pre_trained=True, post_processor=False,
                                evaluator=False, visualizer=False)
         self.engine = Engine(default_root_dir=str(HERE / "_work"))
-        self.ckpt = CONFIG["ckpt"]
+        self.ckpt = os.environ.get("PATCHCORE_CKPT") or CONFIG["ckpt"]
         self.first = True
 
     def run(self, img_bgr):

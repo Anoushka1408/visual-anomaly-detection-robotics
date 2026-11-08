@@ -1,79 +1,142 @@
-# Phase 1 (Weeks 1–2): Environment Setup + First Working Pipeline
+# Visual anomaly detection for robotic perception
 
-## Step 1 — Create the project environment
+PatchCore (WideResNet-50, via [anomalib](https://github.com/open-edge-platform/anomalib)) on real robot-camera
+footage, with a Normal / Caution / Halt decision layer, a camera-health check and a web dashboard.
 
-```bash
-# from inside this folder
-python3 -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+Individual project, work in progress. Everything below was measured; the limitations are listed
+explicitly in their own section. A running log of findings and decisions is in `PROJECT_LOG.md`.
 
-pip install -r requirements.txt
-```
+![Dashboard](docs/dashboard.png)
 
-This installs anomalib (which includes PatchCore, ready to use), PyTorch (CPU build is fine to start), faiss-cpu (PatchCore's nearest-neighbour search engine), and the usual data/eval libraries.
+## What the project does
 
-If `pip install torch` is slow or huge on your connection, it's normal — PyTorch is a big package (~1–2 GB). Let it finish once; you won't need to reinstall it.
+- **Adopts an existing model** (PatchCore) instead of training new detectors, and evaluates it on
+  **Hazards&Robots**, an open dataset of real hazards (cones, tape, boxes, people, debris, ...) recorded by a
+  ground robot's front camera in three environments.
+- **Compares it with a CLIP nearest-neighbour baseline on the same frames**, with 95% intervals obtained by
+  resampling whole recording stretches (consecutive frames are near-duplicates, so frame-level resampling
+  would overstate certainty).
+- **Studies deployment questions:** temporal smoothing of scores, transfer between environments, and
+  robustness to blur, lighting changes and occlusion.
+- **Serves the result** through a FastAPI endpoint and a React dashboard: upload a frame, get the anomaly
+  score, a heatmap, the Normal / Caution / Halt state and a camera-health check.
 
-## Step 2 — Verify the install
+## Key results
 
-```bash
-python scripts/verify_env.py
-```
+All numbers use the evenly spaced test frames (5,194 frames from 217 recording stretches). The detection
+threshold is the 95th percentile of scores on clean validation frames.
 
-You want to see `[OK]` next to torch, torchvision, anomalib, faiss-cpu, opencv-python, albumentations, scikit-learn. `CUDA available: False` is expected and fine on a laptop without an NVIDIA GPU — PatchCore doesn't train the backbone with backprop, it just extracts features and does nearest-neighbour search, so CPU is workable for Phase 1.
+| Method | AUROC (95% CI) | Accuracy | Recall | False alarms |
+|---|---|---|---|---|
+| PatchCore, WideResNet-50, 600 training frames | **0.961** (0.943 to 0.974) | **89.4%** | **86.9%** | 5.8% |
+| CLIP 1-NN, same 600 training frames | 0.915 (0.877 to 0.943) | 82.4% | 76.0% | 5.5% |
+| CLIP 1-NN, all 47,157 training frames | 0.924 (0.888 to 0.950) | 82.7% | 74.8% | 2.6% |
 
-## Step 3 — Sanity-check PatchCore end-to-end on a small, known dataset
+PatchCore minus CLIP (same frames): AUROC +0.046 (+0.028 to +0.069), recall +10.9 points (+7.1 to +15.6).
+The gain holds for hazards with at least 15 independent stretches (tape, trolley, debris, floor, cable, box)
+and is absent for hazards CLIP already handles (humans, cones, objects on the robot).
 
-Before touching the 21 GB Hazards&Robots dataset, confirm the whole pipeline (data → PatchCore → evaluation) actually works, using MVTec AD's smallest category ("bottle", ~245 MB), which anomalib downloads for you automatically — no manual registration on the MVTec site needed for this step:
+**Robustness (PatchCore, threshold fixed from clean frames, 1,299 frames):**
 
-```bash
-python scripts/sanity_check_patchcore_mvtec.py
-```
+| Condition | AUROC | Recall | False alarms |
+|---|---|---|---|
+| clean | 0.959 | 87.0% | 5.5% |
+| motion blur 9 px | 0.953 | 88.9% | 10.2% |
+| motion blur 25 px | 0.860 | 100% | 99.1% |
+| darker (x0.5) | 0.953 | 83.0% | 4.0% |
+| brighter (x1.6) | 0.963 | 90.2% | 9.5% |
+| occlusion 10% | 0.688 | 100% | 100% |
+| occlusion 25% | 0.625 | 100% | 100% |
 
-This will:
-1. Download and extract the "bottle" category into `./datasets/MVTecAD/`
-2. Build a PatchCore memory bank from the normal (non-defective) training images
-3. Report image-level AUROC on the test split
+Mild blur and lighting changes barely move the ranking, but a threshold calibrated once on clean frames
+stops working under heavy blur or occlusion (the detector then flags nearly every frame).
 
-Expect it to take a few minutes on CPU and to report an AUROC close to anomalib's published ~1.00 for this category (see the benchmark table in `anomalib`'s own PatchCore docs). If you get a number in that range, your environment is confirmed working end-to-end — this is your Phase 1 checkpoint.
+**Other findings (CLIP embeddings, full test sequence):**
 
-## Step 4 — Download the Hazards&Robots dataset (small subset first)
+- *Transfer between environments:* a memory built in one environment still ranks frames reasonably elsewhere
+  (AUROC 0.84 to 0.92 vs 0.93 to 0.95 at home), but its threshold flagged every normal frame in 5 of 6
+  transfers. Thresholds need recalibration with normal frames from the new place.
+- *Temporal smoothing* (causal mean over 60 frames): AUROC 0.925 to 0.936, accuracy 82.2% to 83.4%, at the
+  cost of slower detection (median 18 to 37 frames) and fewer hazard stretches detected (95.4% to 85.4%).
 
-Source (verify any time): https://zenodo.org/records/7859211 (CC-BY-4.0)
+**Decision layer (`app/config.json`):** Caution at 56.06 (95th percentile of clean validation scores), Halt at
+60.55 (lowest score where at least 99% of flagged frames were real hazards). Checked on held-out recording
+halves: Halt precision 97.8% to 99.3%, 0.9% to 2.9% of normal frames reaching Halt, 66% to 72% of hazard
+frames reaching Halt.
 
-```bash
-chmod +x scripts/download_hazards_robots.sh
-./scripts/download_hazards_robots.sh ./data/hazards_robots
-```
+**Camera-health check:** falsely flags 3.3% of held-out clean frames (calibrated across recordings) and
+catches brighter, darker and occluded frames (99.8% to 100%). **It does not reliably catch blur** (25.6% of
+heavy blur at 5% false flags), so the blur check is switched off.
 
-By default this pulls only the small files (~800 MB total: metadata, CLIP embeddings, validation set) — enough to start exploring the data and writing your data-loading code without committing laptop disk space to the full 21.2 GB. Each file's checksum (MD5) is verified automatically after download.
+## Limitations
 
-When you're ready for the full training set, run:
-```bash
-./scripts/download_hazards_robots.sh ./data/hazards_robots --full
-```
-This adds `training_set.zip` (2.9 GB). Leave `test_set.zip` (8.3 GB) and `training_mixed_set.zip` (9.2 GB) for later — download those on Colab or a machine with more disk once your data-loading pipeline is proven on the smaller files.
+- One run with one sample of 600 training frames, on a laptop CPU. Variation across training samples and
+  seeds is not measured.
+- Nine hazard classes (door, water, misc, clutter, sawdust, shard, foam, screws, cellophane) have only 1 or 2
+  recording stretches in the test sample, so their per-class numbers are anecdotal. Sawdust and shards are
+  not detected by either method.
+- The heatmap and the region box are qualitatively plausible but **not quantitatively validated**:
+  Hazards&Robots has no pixel masks (PRO and pixel-AUROC need masks).
+- The robustness study covers PatchCore only; the black-square occlusion is a harsh case.
+- The Halt decision is made per frame, without persistence over consecutive frames, and the camera frame rate
+  is not yet established, so delays are reported in frames.
+- The comparison with the dataset authors' published baseline has not been matched to their exact protocol,
+  so it is not claimed here.
+- Temporal smoothing and transfer between environments were measured with CLIP embeddings, not with PatchCore.
+- The `Dockerfile` is untested.
 
-## Step 5 — Explore the data structure
+## Reproduce
 
-Unzip what you downloaded and look at it before writing any pipeline code:
+    1. pip install -r requirements.txt
+    2. python scripts/download_hazards_robots.py        (about 0.8 GB; unzip as described in docs/phase1_setup.md)
+    3. CLIP-embedding experiments: scripts/phase2_*.py and scripts/phase3_*.py
+    4. python scripts/fetch_raw_subset.py --dest C:\hazards_raw_subset     (about 0.5 GB, read from Zenodo)
+    5. python scripts/phase4_patchcore_raw.py --dest C:\hazards_raw_subset  (about 1 hour on a laptop CPU)
+       python scripts/phase4_bootstrap.py
+    6. python scripts/phase5_robustness.py --dest C:\hazards_raw_subset --ckpt <path to model.ckpt>
+    7. python scripts/make_thresholds.py --dest C:\hazards_raw_subset --ckpt <path to model.ckpt>
+       python scripts/phase6_gate_eval.py --dest C:\hazards_raw_subset --write
 
-```bash
-cd data/hazards_robots
-unzip metadata.zip -d metadata
-unzip embeddings.zip -d embeddings
-unzip validation_set.zip -d validation_set
-```
+## Run the dashboard
 
-Open `metadata/` and check the CSV annotation format, and look at a few images in `validation_set/` directly. Understanding the real folder/label structure now will save you time when you adapt it to anomalib's `Folder` datamodule format (normal images in one folder, anomalous in another) in Phase 2.
+    pip install fastapi uvicorn python-multipart
+    python -m uvicorn app.main:app --port 8000        then open http://127.0.0.1:8000
 
----
+Set `MOCK=1` to run with a fake model (scores are meaningless) when no checkpoint is available.
+`PATCHCORE_CKPT` overrides the checkpoint path in `app/config.json`.
 
-## Phase 1 checkpoint — you're done here when:
+## Tests and CI
 
-- [ ] `scripts/verify_env.py` shows all green
-- [ ] `scripts/sanity_check_patchcore_mvtec.py` runs and reports an AUROC near 1.0
-- [ ] You have the small Hazards&Robots files downloaded and unzipped
-- [ ] You've opened the metadata CSVs and a handful of images and understand the label structure
+`pip install -r requirements-ci.txt` then `pytest -q`. The 16 tests cover the API (with the fake model), the
+camera-health logic, the Halt calibration and the image degradations; they need no model and no dataset.
+GitHub Actions runs them on every push (`.github/workflows/tests.yml`).
 
-Reformatting Hazards&Robots into anomalib's `Folder` datamodule format (normal/abnormal directories) and running PatchCore on it for the first time, to get your first real number to compare against the published autoencoder baseline (~80–84% accuracy). Ask me when you're ready and I'll build that step the same way — verified against the real data structure you just downloaded, not assumed.
+## Repository layout
+
+    app/            FastAPI service, camera-health module, dashboard page, calibrated thresholds
+    scripts/        experiments in the order they were run (phase2 to phase6)
+    results/        small CSV and JSON outputs of each experiment
+    tests/          pytest suite
+    docs/           phase1_setup.md (original environment walkthrough), dashboard.png
+    PROJECT_LOG.md  findings and decisions as they were made
+    setup_*.py      one-time installers used to create files; can be ignored
+
+## Data and licences
+
+- Hazards&Robots: CC-BY-4.0, https://zenodo.org/records/7859211 . Not redistributed in this repository.
+- MVTec AD: CC BY-NC-SA 4.0 (non-commercial), used only for an initial pipeline check.
+
+## References
+
+- Roth, K., Pemula, L., Zepeda, J., Schoelkopf, B., Brox, T., Gehler, P. (2022). Towards Total Recall in
+  Industrial Anomaly Detection (PatchCore). CVPR 2022. arXiv:2106.08265.
+- Akcay, S. et al. (2022). Anomalib: A Deep Learning Library for Anomaly Detection. IEEE ICIP 2022.
+- Mantegazza, D., Xhyra, A., Gambardella, L. M., Giusti, A., Guzzi, J. (2023). Hazards&Robots: A dataset for
+  visual anomaly detection in robotics. Data in Brief 48, 109264. doi:10.1016/j.dib.2023.109264.
+- Mantegazza, D., Redondo, C., Espada, F., Gambardella, L. M., Giusti, A., Guzzi, J. (2022). Sensing anomalies
+  as potential hazards: datasets and benchmarks. Towards Autonomous Robotic Systems (TAROS), Springer,
+  pp. 205 to 219.
+- Wozniak, P., Krzeszowski, T. (2026). Patch Memory Bank k-NN for Semi-supervised Visual Hazard Detection in
+  Indoor Mobile Robots. ICCS 2026 Workshops. https://zenodo.org/records/19475791
+- Bergmann, P., Fauser, M., Sattlegger, D., Steger, C. (2019). MVTec AD: A Comprehensive Real-World Dataset
+  for Unsupervised Anomaly Detection. CVPR 2019.
