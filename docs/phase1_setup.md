@@ -42,15 +42,14 @@ Expect it to take a few minutes on CPU and to report an AUROC close to anomalib'
 Source (verify any time): https://zenodo.org/records/7859211 (CC-BY-4.0)
 
 ```bash
-chmod +x scripts/download_hazards_robots.sh
-./scripts/download_hazards_robots.sh ./data/hazards_robots
+python scripts/download_hazards_robots.py --dest ./data/hazards_robots
 ```
 
 By default this pulls only the small files (~800 MB total: metadata, CLIP embeddings, validation set) — enough to start exploring the data and writing your data-loading code without committing laptop disk space to the full 21.2 GB. Each file's checksum (MD5) is verified automatically after download.
 
 When you're ready for the full training set, run:
 ```bash
-./scripts/download_hazards_robots.sh ./data/hazards_robots --full
+python scripts/download_hazards_robots.py --dest ./data/hazards_robots --full
 ```
 This adds `training_set.zip` (2.9 GB). Leave `test_set.zip` (8.3 GB) and `training_mixed_set.zip` (9.2 GB) for later — download those on Colab or a machine with more disk once your data-loading pipeline is proven on the smaller files.
 

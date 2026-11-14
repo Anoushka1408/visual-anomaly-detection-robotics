@@ -14,7 +14,6 @@ Thresholds are calibrated on CLEAN images by scripts/phase6_gate_eval.py and sto
 app/config.json.
 """
 import cv2
-import numpy as np
 
 
 def quality_metrics(img_bgr):

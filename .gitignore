@@ -1,4 +1,4 @@
-﻿venv/
+venv/
 data/
 datasets/
 results/sanity_check/
@@ -6,3 +6,8 @@ __pycache__/
 *.pyc
 .DS_Store
 app/_work/
+
+# Large resumable score caches and model runtime files
+results/**/_work/
+results/**/*_cache.json
+results/**/*.tmp
