@@ -1,0 +1,9 @@
+{
+  "scores_sha256": "5c5f8c0279109d073d51123e0ed12365c86581e52929620557dd0befd6d51b40",
+  "config_sha256": "aa62a0c59d872394c989554bd9b9d74cb742c0b0f523b26947bc05eedcce5272",
+  "step": 3,
+  "delay_cap_frames": 20,
+  "max_detect_loss": 0.1,
+  "delay_unit": "sampled frames",
+  "scope": "Exploratory window cross-fit; thresholds are not independently calibrated."
+}

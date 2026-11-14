@@ -1,0 +1,5 @@
+test_fold,rule,selection_feasible,caution_frames,halt_frames,release_frames,caution_detect,halt_detect,median_caution_delay,median_halt_delay,halt_dropouts_per_onset,false_halt_per_1000,normal_in_halt_%,normal_in_caution_%,onsets,normal_frames,false_halt_episodes
+0,per-frame,,1,1,1,1.0,1.0,0.0,0.0,0.6666666666666666,0.9523809523809523,0.09523809523809523,4.285714285714286,3,1050,1
+0,cross-fitted,False,1,1,1,1.0,1.0,0.0,0.0,0.6666666666666666,0.9523809523809523,0.09523809523809523,4.285714285714286,3,1050,1
+1,per-frame,,1,1,1,1.0,1.0,0.0,24.0,2.0,1.9047619047619047,0.5714285714285714,2.761904761904762,3,1050,2
+1,cross-fitted,True,5,2,3,1.0,1.0,4.0,25.0,1.0,0.9523809523809523,0.5714285714285714,1.2380952380952381,3,1050,1

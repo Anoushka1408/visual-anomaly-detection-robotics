@@ -4,9 +4,7 @@ PatchCore (WideResNet-50, via [anomalib](https://github.com/open-edge-platform/a
 footage, with a Normal / Caution / Halt decision layer, a camera-health check and a web dashboard.
 
 Individual project, work in progress. Everything below was measured; the limitations are listed
-explicitly in their own section. A running log of findings and decisions is in `PROJECT_LOG.md`.
-
-![Dashboard](docs/dashboard.png)
+explicitly in their own section. See [architecture and temporal experiment instructions](docs/architecture.md).
 
 ## What the project does
 
@@ -82,7 +80,8 @@ heavy blur at 5% false flags), so the blur check is switched off.
   is not yet established, so delays are reported in frames.
 - The comparison with the dataset authors' published baseline has not been matched to their exact protocol,
   so it is not claimed here.
-- Temporal smoothing and transfer between environments were measured with CLIP embeddings, not with PatchCore.
+- PatchCore temporal results now cover a small exploratory sample of six hazard onsets;
+  independent recording-level validation remains. Environment transfer was measured with CLIP only.
 - The `Dockerfile` is untested.
 
 ## Reproduce
@@ -97,6 +96,19 @@ heavy blur at 5% false flags), so the blur check is switched off.
     7. python scripts/make_thresholds.py --dest C:\hazards_raw_subset --ckpt <path to model.ckpt>
        python scripts/phase6_gate_eval.py --dest C:\hazards_raw_subset --write
 
+## PatchCore temporal experiment
+
+    python -m experiments.run_temporal --dest C:\hazards_raw_subset --plan-only
+    python -m experiments.run_temporal --dest C:\hazards_raw_subset --smoke
+    python -m experiments.run_temporal --dest C:\hazards_raw_subset
+
+The runner prepares complete, non-overlapping sequences, resumes model scoring,
+and saves a raw/mean/median/EMA comparison with checkpoint/input hashes.
+It does not tune deployment settings. The [completed temporal study](docs/temporal_results.md)
+reports fewer false Halts at a delay/recall cost on six hazard onsets.
+See [the experiment guide](docs/architecture.md)
+for artifacts, offline mode and evaluation limitations.
+
 ## Run the dashboard
 
     pip install fastapi uvicorn python-multipart
@@ -107,19 +119,18 @@ Set `MOCK=1` to run with a fake model (scores are meaningless) when no checkpoin
 
 ## Tests and CI
 
-`pip install -r requirements-ci.txt` then `pytest -q`. The 16 tests cover the API (with the fake model), the
+`pip install -r requirements-ci.txt` then `pytest -q`. The tests cover the API (with the fake model), the
 camera-health logic, the Halt calibration and the image degradations; they need no model and no dataset.
 GitHub Actions runs them on every push (`.github/workflows/tests.yml`).
 
 ## Repository layout
 
     app/            FastAPI service, camera-health module, dashboard page, calibrated thresholds
-    scripts/        experiments in the order they were run (phase2 to phase6)
+    experiments/    shared sequence planning, inference, caching and evaluation
+    scripts/        command-line experiments (phase2 to phase7)
     results/        small CSV and JSON outputs of each experiment
     tests/          pytest suite
-    docs/           phase1_setup.md (original environment walkthrough), dashboard.png
-    PROJECT_LOG.md  findings and decisions as they were made
-    setup_*.py      one-time installers used to create files; can be ignored
+    docs/           proposal, setup walkthrough and architecture/experiment guide
 
 ## Data and licences
 
