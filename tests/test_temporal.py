@@ -3,8 +3,8 @@ import pandas as pd
 import pytest
 
 from app.temporal import TemporalScorer
-from sequence_validation import validate_sequences
-from phase7_temporal_eval import evaluate
+from experiments.sequences import validate_sequences
+from experiments.temporal import evaluate
 
 
 def manifest():
@@ -68,3 +68,16 @@ def test_temporal_step_delays_and_optional_seconds():
     assert "median_halt_delay_s" not in result
     timed = evaluate(m, 56, 60, fps=30)
     assert timed.loc[(timed.method == "mean") & (timed.window == 3), "median_halt_delay_s"].iloc[0] == 0.1
+
+def test_missing_window_id_cannot_silently_drop_rows():
+    m = manifest()
+    m.loc[1, "window"] = None
+    with pytest.raises(ValueError, match="Missing"):
+        validate_sequences(m, 3, True)
+
+
+def test_overlapping_windows_are_rejected():
+    m = manifest()
+    other = m.assign(window="H01", frame_id=m.frame_id + 6)
+    with pytest.raises(ValueError, match="overlap"):
+        validate_sequences(pd.concat([m, other]), 3, True)

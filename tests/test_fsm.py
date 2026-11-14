@@ -1,9 +1,10 @@
 """Streaming state machine: persistence, hysteresis, and the simulation used to choose settings."""
 import numpy as np
 import pandas as pd
+import pytest
 
 from app.fsm import CAUTION, HALT, NORMAL, StreamFSM
-from phase7_stream_fsm import simulate
+from experiments.metrics import simulate
 
 T1, T2 = 56.0, 60.0
 
@@ -75,3 +76,20 @@ def test_release_hysteresis_reduces_stop_go_flicker():
     w = windows()
     assert simulate(w, T1, T2, 1, 3, 5)["halt_dropouts_per_onset"] <= \
         simulate(w, T1, T2, 1, 3, 1)["halt_dropouts_per_onset"]
+
+@pytest.mark.parametrize("kwargs", [
+    {"caution": 60, "halt": 56}, {"caution": np.nan, "halt": 60},
+    {"caution": 56, "halt": 60, "halt_frames": 0},
+    {"caution": 56, "halt": 60, "release_frames": 1.5},
+])
+def test_invalid_fsm_configuration_rejected(kwargs):
+    with pytest.raises(ValueError):
+        StreamFSM(**kwargs)
+
+
+def test_invalid_score_preserves_fsm_state():
+    fsm = StreamFSM(T1, T2)
+    fsm.update(70)
+    with pytest.raises(ValueError):
+        fsm.update(np.nan)
+    assert fsm.state == HALT and fsm.frames == 1

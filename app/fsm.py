@@ -7,11 +7,18 @@ A single noisy frame should not stop a robot, and one clean frame should not rel
   release_frames  consecutive frames below a state's threshold to LEAVE that state
 With all three set to 1 it is the plain per-frame rule.
 """
+from math import isfinite
+
 NORMAL, CAUTION, HALT = "NORMAL", "CAUTION", "HALT"
 
 
 class StreamFSM:
     def __init__(self, caution, halt, caution_frames=1, halt_frames=1, release_frames=1):
+        if not isfinite(caution) or not isfinite(halt) or caution >= halt:
+            raise ValueError("Thresholds must be finite with caution < halt")
+        if any(isinstance(v, bool) or not isinstance(v, int) or v < 1
+               for v in (caution_frames, halt_frames, release_frames)):
+            raise ValueError("Persistence settings must be positive integers")
         self.t1, self.t2 = caution, halt
         self.kc, self.kh, self.m = caution_frames, halt_frames, release_frames
         self.reset()
@@ -22,6 +29,8 @@ class StreamFSM:
         self._above1 = self._above2 = self._below1 = self._below2 = 0
 
     def update(self, score):
+        if not isfinite(score):
+            raise ValueError("score must be finite")
         above1, above2 = score >= self.t1, score >= self.t2
         self._above1 = self._above1 + 1 if above1 else 0
         self._above2 = self._above2 + 1 if above2 else 0

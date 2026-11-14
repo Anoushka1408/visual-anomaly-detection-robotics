@@ -7,8 +7,10 @@ Reloads the saved checkpoint, verifies it reproduces the saved clean scores firs
 Saves results/phase5_robustness.csv
 """
 import argparse
+import sys
 import time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import cv2
 import numpy as np
@@ -16,7 +18,7 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 from phase4_bootstrap import ci, draw, members, stretch_series
-from phase4_patchcore_raw import make_loader
+from experiments.inference import make_loader
 
 RESULTS_DIR = Path("./results")
 CONDITIONS = {

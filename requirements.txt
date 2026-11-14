@@ -20,3 +20,9 @@ wandb>=0.16.0
 # Utility
 tqdm>=4.66.0
 Pillow>=10.2.0
+# Inference service and resumable dataset downloads
+fastapi
+uvicorn
+python-multipart
+remotezip
+matplotlib

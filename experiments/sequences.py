@@ -10,10 +10,13 @@ def validate_sequences(man, step, require_scores=False):
         raise ValueError(f"Missing sequence columns: {sorted(required - set(man.columns))}")
     if step < 1 or man.empty:
         raise ValueError("Need a positive frame step and nonempty sequences")
+    if man[list(required)].isna().any().any():
+        raise ValueError("Missing sequence metadata or scores")
+    intervals = man.groupby("window").frame_id.agg(["min", "max"]).sort_values("min")
+    if any(a >= b for a, b in zip(intervals["max"].iloc[:-1], intervals["min"].iloc[1:])):
+        raise ValueError("Sequence windows overlap; independent evaluation requires disjoint windows")
     for name, w in man.groupby("window"):
         w = w.sort_values("t")
-        if w[list(required)].isna().any().any():
-            raise ValueError(f"{name}: missing metadata or scores; resume scoring/download")
         if not np.array_equal(w.t.to_numpy(), np.arange(len(w))):
             raise ValueError(f"{name}: missing or duplicate time positions")
         if not np.all(np.diff(w.frame_id.to_numpy()) == step):
@@ -38,5 +41,3 @@ def validate_sequences(man, step, require_scores=False):
             raise ValueError(f"{name}: unknown window kind")
         if require_scores and not np.isfinite(w.score.to_numpy(dtype=float)).all():
             raise ValueError(f"{name}: nonfinite scores")
-    if require_scores and (man.groupby("frame_id").score.nunique() > 1).any():
-        raise ValueError("Shared frames have inconsistent scores")

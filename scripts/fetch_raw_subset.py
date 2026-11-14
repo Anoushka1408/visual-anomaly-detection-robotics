@@ -11,19 +11,15 @@ Writes <dest>/train, <dest>/val, <dest>/test and <dest>/manifest.csv
 """
 import argparse
 import json
-import re
 import shutil
 import sys
-import time
-import zipfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.downloads import TEST_URL, TRAIN_URL, ID_RE, fetch_from_zip
 
 import numpy as np
 import pandas as pd
 
-TEST_URL = "https://zenodo.org/records/7859211/files/test_set.zip?download=1"
-TRAIN_URL = "https://zenodo.org/records/7859211/files/training_set.zip?download=1"
-ID_RE = re.compile(r"(\d+)_\d+_\d+\.jpe?g$", re.IGNORECASE)
 RARE_MAX_FRAMES = 600
 
 
@@ -33,63 +29,6 @@ def evenly_spaced(ids, k):
         return ids
     pos = np.unique(np.linspace(0, len(ids) - 1, k).round().astype(int))
     return ids[pos]
-
-
-def open_zip(source):
-    if str(source).lower().startswith("http"):
-        try:
-            from remotezip import RemoteZip
-        except ImportError:
-            sys.exit("Missing package. Run:  pip install remotezip")
-        return RemoteZip(source)
-    return zipfile.ZipFile(source)
-
-
-def member_map(z):
-    out = {}
-    for name in z.namelist():
-        if "__MACOSX" in name:
-            continue
-        m = ID_RE.search(name)
-        if m:
-            out[int(m.group(1))] = name
-    return out
-
-
-def fetch_from_zip(source, frame_ids, out_dir, label):
-    out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"\nOpening {label} zip: {source}")
-    z = open_zip(source)
-    members = member_map(z)
-    print(f"  zip lists {len(members)} images (ids {min(members)}..{max(members)})")
-    missing = [i for i in frame_ids if i not in members]
-    if missing:
-        print(f"  WARNING: {len(missing)} wanted frame ids are not in the zip "
-              f"(first few: {missing[:5]})")
-    paths = {}
-    t0, done = time.time(), 0
-    wanted = [i for i in frame_ids if i in members]
-    for n, fid in enumerate(wanted, 1):
-        target = out_dir / f"{fid:06d}.jpg"
-        paths[fid] = target
-        have = target.exists() and target.stat().st_size > 0
-        for attempt in range(0 if have else 6):
-            try:
-                data = z.read(members[fid])
-                target.write_bytes(data)
-                done += 1
-                break
-            except Exception as e:  # network hiccup, rate limit, etc.
-                wait = 2 ** (attempt + 1)
-                print(f"  frame {fid}: {type(e).__name__}: {e}  retrying in {wait}s")
-                time.sleep(wait)
-                if attempt == 5:
-                    print(f"  giving up on frame {fid} for now (re-run to retry)")
-        if n % 100 == 0 or n == len(wanted):
-            print(f"  {label}: {n}/{len(wanted)} checked, {done} newly downloaded, "
-                  f"{time.time() - t0:.0f}s elapsed")
-    z.close()
-    return {fid: p for fid, p in paths.items() if p.exists() and p.stat().st_size > 0}
 
 
 def main():

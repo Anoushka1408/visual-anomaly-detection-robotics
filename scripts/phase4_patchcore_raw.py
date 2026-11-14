@@ -4,10 +4,14 @@ the CLIP nearest-neighbour method on the SAME frames.
 Saves results/phase4_scores.csv, phase4_summary.csv, phase4_per_class.csv, phase4_per_env.csv
 """
 import argparse
+import sys
 import json
 import time
 from importlib.metadata import version
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.inference import make_loader
 
 import numpy as np
 import pandas as pd
@@ -34,16 +38,6 @@ def evenly_spaced(ids, k):
     if len(ids) <= k:
         return ids
     return ids[np.unique(np.linspace(0, len(ids) - 1, k).round().astype(int))]
-
-
-def make_loader(files, batch_size, workers):
-    from anomalib.data import PredictDataset
-    from torch.utils.data import DataLoader
-
-    ds = PredictDataset(path=files[0])  # builds a file list; we replace it with ours
-    ds.image_filenames = list(files)
-    return DataLoader(ds, batch_size=batch_size, num_workers=workers,
-                      collate_fn=ds.collate_fn)
 
 
 def run_patchcore(dest, train_rows, score_rows, args):
