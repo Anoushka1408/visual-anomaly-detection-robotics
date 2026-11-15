@@ -53,8 +53,11 @@ It saves `fsm_grid.csv`, `fsm_crossfit.csv`, and `fsm_run.json`. The delay cap
 is expressed in sampled frames (`--delay-cap-frames`); there is no implicit FPS.
 The old `--dest/--ckpt/--reuse/--write` scoring/deployment options are replaced
 by `--scores` and the separate resumable runner. Its window-level split is
-exploratory and does not establish independent recording-level validation. The application still serves individual frames;
-stream/clip integration is a subsequent milestone.
+exploratory and does not establish independent recording-level validation. The application now serves individual frames and bounded video clips through
+`/predict/clip`. `app/video.py` handles sequential decoding; `app/decisions.py`
+creates a fresh causal scorer and FSM for each clip. The camera-health guard
+applies after the FSM. Dashboard assets live separately in `app/static/`.
+Live camera streaming and independent deployment calibration remain pending.
 
 ## Plot saved results
 

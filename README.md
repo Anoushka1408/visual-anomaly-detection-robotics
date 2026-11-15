@@ -109,6 +109,14 @@ reports fewer false Halts at a delay/recall cost on six hazard onsets.
 See [the experiment guide](docs/architecture.md)
 for artifacts, offline mode and evaluation limitations.
 
+## Calibration data audit
+
+    python -m experiments.split_audit --dest C:\hazards_raw_subset
+
+The [audit and calibration protocol](docs/calibration_protocol.md) documents why
+current results are exploratory and the recording provenance/untouched data needed
+for independent evaluation. It also defines and validates a proposed split manifest.
+
 ## Run the dashboard
 
     pip install fastapi uvicorn python-multipart
@@ -116,6 +124,23 @@ for artifacts, offline mode and evaluation limitations.
 
 Set `MOCK=1` to run with a fake model (scores are meaningless) when no checkpoint is available.
 `PATCHCORE_CKPT` overrides the checkpoint path in `app/config.json`.
+
+The dashboard accepts images and video clips. Open **Analyse a video clip** to select
+causal smoothing and Normal/Caution/Halt persistence, then inspect each sampled frame
+on the timeline. Raw scores, smoothed scores, FSM states and camera-health-adjusted
+commands are shown separately. Every upload starts with fresh temporal/FSM state.
+
+`POST /predict/clip` accepts multipart `file` plus `method` (`raw`, `mean`, `median`,
+`ema`), `window`, `alpha`, `caution_frames`, `halt_frames`, `release_frames`,
+`frame_step` and `max_frames`. Defaults use raw scores, persistence of one analysed
+frame, every third source frame and at most 60 analysed frames. Limits: 50 MB,
+120 analysed frames and 16 megapixels per source frame. Supported containers are
+MP4, AVI, MOV, MKV and WebM, subject to installed decoder support.
+
+This is bounded clip processing, not live camera streaming. Results arrive when
+processing finishes. Timing uses container FPS and is approximate for variable-rate
+videos. A frame-limit notice identifies partial clips. Settings are experimental;
+independent deployment calibration remains pending.
 
 ## Tests and CI
 
