@@ -16,18 +16,24 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated, Literal
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
 from app.quality import quality_flags, quality_metrics
+from app.decisions import COMMANDS, StreamDecision, apply_quality_guard, score_state
+from app.video import VideoError, analyse_video
 
 HERE = Path(__file__).resolve().parent
 MOCK = os.environ.get("MOCK") == "1"
 MAX_BYTES = 15 * 1024 * 1024
+MAX_CLIP_BYTES = 50 * 1024 * 1024
+MAX_CLIP_FRAMES = 120
 
 DEFAULT_CFG = {
     "caution": 56.0, "halt": 80.0, "ckpt": "",
@@ -105,6 +111,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Robot perception: visual anomaly detection", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
 
 def png_b64(arr):
@@ -113,21 +120,11 @@ def png_b64(arr):
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def score_state(score):
-    if score >= CONFIG["halt"]:
-        return "HALT"
-    if score >= CONFIG["caution"]:
-        return "CAUTION"
-    return "NORMAL"
-
-
-COMMANDS = {"NORMAL": "Continue", "CAUTION": "Slow down and log the anomaly position",
-            "HALT": "Stop and send the anomalous region to the control system"}
-
-
 def anomalous_region(amap):
     """Bounding box of the strongest connected hot region (fractions of the 224x224 crop).
     A heuristic: Hazards&Robots has no pixel masks, so this is not validated."""
+    if amap.max() <= 0:
+        return None
     mask = (amap >= 0.7 * amap.max()).astype(np.uint8)
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not contours:
@@ -146,22 +143,16 @@ def index():
 def health():
     return {"mock": MOCK, "detector": detector.name if detector else None,
             "caution": CONFIG["caution"], "halt": CONFIG["halt"],
-            "heatmap_scale": CONFIG["halt"] * 1.25}
+            "heatmap_scale": CONFIG["halt"] * 1.25,
+            "clip_limits": {"max_bytes": MAX_CLIP_BYTES, "max_frames": MAX_CLIP_FRAMES}}
 
 
-@app.post("/predict")
-def predict(file: UploadFile = File(...)):
-    data = file.file.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise HTTPException(413, "Image larger than 15 MB")
-    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-    if img is None:
-        raise HTTPException(400, "Could not read that file as an image")
-
-    t0 = time.time()
+def analyse_frame(img, stream=None):
+    """Shared rendering and camera-health guard for images and clip frames."""
+    t0 = time.perf_counter()
     with lock:  # the model is not thread-safe
         score, amap = detector.run(img)
-    latency = (time.time() - t0) * 1000
+    latency = (time.perf_counter() - t0) * 1000
 
     if amap.shape != (224, 224):
         amap = cv2.resize(amap, (224, 224))
@@ -172,19 +163,18 @@ def predict(file: UploadFile = File(...)):
     crop = np.array(Image.fromarray(rgb).resize((256, 256), Image.BILINEAR)
                     .crop((16, 16, 240, 240)))  # what the model sees: resize 256, centre-crop 224
 
-    state = score_state(score)
+    state = score_state(score, CONFIG["caution"], CONFIG["halt"])
+    temporal_score, fsm_state = stream.update(score) if stream else (score, state)
+    temporal_state = score_state(temporal_score, CONFIG["caution"], CONFIG["halt"])
     m = quality_metrics(img)
     flags = quality_flags(m, CONFIG["quality"])
     health = "suspect" if flags else "ok"
-    final, reason = state, ""
-    if flags and state == "NORMAL":
-        final = "CAUTION"
-        reason = "Camera image looks degraded (" + ", ".join(flags) + "); detector may be unreliable"
-    elif flags:
-        reason = "Camera image also looks degraded (" + ", ".join(flags) + ")"
+    final, reason = apply_quality_guard(fsm_state, flags)
 
     return {
-        "score": round(score, 3), "state": state, "final_state": final, "reason": reason,
+        "score": round(score, 3), "state": state,
+        "temporal_score": round(temporal_score, 3), "temporal_state": temporal_state,
+        "fsm_state": fsm_state, "final_state": final, "reason": reason,
         "command": COMMANDS[final],
         "thresholds": {"caution": CONFIG["caution"], "halt": CONFIG["halt"]},
         "heatmap_scale": vmax,
@@ -193,4 +183,62 @@ def predict(file: UploadFile = File(...)):
         "quality": {**{k: round(v, 3) for k, v in m.items()}, "flags": flags,
                     "camera_health": health},
         "latency_ms": round(latency, 1), "detector": detector.name,
+    }
+
+
+@app.post("/predict")
+def predict(file: UploadFile = File(...)):
+    data = file.file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "Image larger than 15 MB")
+    if not data:
+        raise HTTPException(400, "Image file is empty")
+    try:
+        img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    except cv2.error:
+        img = None
+    if img is None:
+        raise HTTPException(400, "Could not read that file as an image")
+    return analyse_frame(img)
+
+
+@app.post("/predict/clip")
+def predict_clip(
+    file: UploadFile = File(...),
+    method: Annotated[Literal["raw", "mean", "median", "ema"], Form()] = "raw",
+    window: Annotated[int, Form(ge=1, le=60)] = 5,
+    alpha: Annotated[float, Form(gt=0, le=1)] = 0.3,
+    caution_frames: Annotated[int, Form(ge=1, le=30)] = 1,
+    halt_frames: Annotated[int, Form(ge=1, le=30)] = 1,
+    release_frames: Annotated[int, Form(ge=1, le=30)] = 1,
+    frame_step: Annotated[int, Form(ge=1, le=30)] = 3,
+    max_frames: Annotated[int, Form(ge=1, le=MAX_CLIP_FRAMES)] = 60,
+):
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in {".mp4", ".avi", ".mov", ".mkv", ".webm"}:
+        raise HTTPException(415, "Choose an MP4, AVI, MOV, MKV or WebM video")
+    policy = dict(method=method, window=window, alpha=alpha, caution_frames=caution_frames,
+                  halt_frames=halt_frames, release_frames=release_frames)
+    stream = StreamDecision(CONFIG["caution"], CONFIG["halt"], **policy)
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / ("clip" + suffix)
+        size = 0
+        with path.open("wb") as target:
+            while chunk := file.file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_CLIP_BYTES:
+                    raise HTTPException(413, "Video larger than 50 MB")
+                target.write(chunk)
+        if size == 0:
+            raise HTTPException(400, "Video file is empty")
+        try:
+            result = analyse_video(path, lambda image: analyse_frame(image, stream),
+                                   frame_step, max_frames)
+        except (VideoError, cv2.error) as error:
+            raise HTTPException(400, str(error)) from error
+    return {
+        **result, "policy": policy, "detector": detector.name,
+        "policy_note": "Demo settings; independent deployment calibration is pending.",
+        "state_counts": {state: sum(f["final_state"] == state for f in result["frames"])
+                         for state in ("NORMAL", "CAUTION", "HALT")},
     }
