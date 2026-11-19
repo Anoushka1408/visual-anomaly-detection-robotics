@@ -11,3 +11,9 @@ app/_work/
 results/**/_work/
 results/**/*_cache.json
 results/**/*.tmp
+
+# Small smoke runs are checks, not scientific results
+results/temporal_robustness/smoke/
+results/mvtec_reference/smoke/
+
+node_modules/

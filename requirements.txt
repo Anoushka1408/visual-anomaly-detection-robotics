@@ -26,3 +26,7 @@ uvicorn
 python-multipart
 remotezip
 matplotlib
+
+# Original-release CLIP transfer and runtime memory profiling
+open_clip_torch
+psutil

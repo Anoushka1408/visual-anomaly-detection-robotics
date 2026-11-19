@@ -1,0 +1,23 @@
+# Direct dependency pins observed in the tested Windows / Python 3.13 environment.
+# Install: pip install -r requirements-tested.txt
+# Transitive dependencies are not locked; other platforms/Python versions need validation.
+anomalib[core]==2.6.2
+torch==2.14.0
+torchvision==0.29.0
+faiss-cpu==1.15.1
+opencv-python==5.0.0.93
+albumentations==2.0.8
+scikit-learn==1.9.1
+pandas==3.0.6
+numpy==2.5.3
+pyyaml==6.0.3
+wandb==0.30.0
+tqdm==4.70.1
+Pillow==12.3.0
+fastapi==0.162.0
+uvicorn==0.54.0
+python-multipart==0.0.33
+remotezip==0.12.6
+matplotlib==3.11.2
+open_clip_torch==4.2.2
+psutil==7.2.2
