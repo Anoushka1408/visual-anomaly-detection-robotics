@@ -71,7 +71,8 @@ class PatchcoreDetector:
         from anomalib.engine import Engine
         from anomalib.models import Patchcore
         self.model = Patchcore(pre_trained=True, post_processor=False,
-                               evaluator=False, visualizer=False)
+                               evaluator=False, visualizer=False,
+                               pre_processor=Patchcore.configure_pre_processor(image_size=(256, 256)))
         self.engine = Engine(default_root_dir=str(HERE / "_work"))
         self.ckpt = os.environ.get("PATCHCORE_CKPT") or CONFIG["ckpt"]
         self.first = True
@@ -121,7 +122,7 @@ def png_b64(arr):
 
 
 def anomalous_region(amap):
-    """Bounding box of the strongest connected hot region (fractions of the 224x224 crop).
+    """Bounding box of the strongest connected hot region (fractions of the displayed full frame).
     A heuristic: Hazards&Robots has no pixel masks, so this is not validated."""
     if amap.max() <= 0:
         return None
@@ -160,8 +161,10 @@ def analyse_frame(img, stream=None):
     heat = (np.clip(amap / vmax, 0, 1) * 255).astype(np.uint8)
 
     rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    crop = np.array(Image.fromarray(rgb).resize((256, 256), Image.BILINEAR)
-                    .crop((16, 16, 240, 240)))  # what the model sees: resize 256, centre-crop 224
+    # The serving model resizes the full frame to 256 square without a crop.
+    # Display both the frame and map at 224 square with the same full-frame geometry.
+    # Keep the crop_png response key for API compatibility.
+    crop = np.array(Image.fromarray(rgb).resize((224, 224), Image.Resampling.BILINEAR))
 
     state = score_state(score, CONFIG["caution"], CONFIG["halt"])
     temporal_score, fsm_state = stream.update(score) if stream else (score, state)

@@ -91,3 +91,22 @@ def test_missing_file_is_rejected(client):
 def test_oversized_upload_is_rejected(client):
     r = client.post("/predict", files={"file": ("big.jpg", b"0" * (16 * 1024 * 1024), "image/jpeg")})
     assert r.status_code == 413
+
+
+def test_display_preserves_frame_edges_for_heatmap_alignment(client):
+    # The detector sees the whole frame. A center crop would remove these borders.
+    image = np.zeros((512, 512, 3), dtype=np.uint8)
+    image[:] = (255, 0, 0)
+    image[:24] = (0, 0, 255)
+    image[-24:] = (0, 0, 255)
+    image[:, :24] = (0, 0, 255)
+    image[:, -24:] = (0, 0, 255)
+    encoded = cv2.imencode(".png", image)[1].tobytes()
+    response = client.post("/predict", files={"file": ("edges.png", encoded, "image/png")})
+    assert response.status_code == 200
+    displayed = decode(response.json()["crop_png"])
+    np.testing.assert_array_equal(displayed[0, 112], [0, 0, 255])
+    np.testing.assert_array_equal(displayed[112, 0], [0, 0, 255])
+    np.testing.assert_array_equal(displayed[-1, 112], [0, 0, 255])
+    np.testing.assert_array_equal(displayed[112, -1], [0, 0, 255])
+    np.testing.assert_array_equal(displayed[112, 112], [255, 0, 0])
