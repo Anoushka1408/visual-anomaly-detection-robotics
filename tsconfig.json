@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ES2020",
+    "lib": [
+      "ES2020",
+      "DOM"
+    ],
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [
+      "react",
+      "react-dom"
+    ],
+    "noEmitOnError": true,
+    "moduleDetection": "legacy",
+    "rootDir": "app/static"
+  },
+  "files": [
+    "app/static/app.ts"
+  ]
+}
