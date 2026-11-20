@@ -60,10 +60,12 @@ or real-time deployment claim is made. Median delays exclude missed events.
 The runner's elapsed time describes the latest invocation, including cache reuse;
 it is not a model latency benchmark.
 
-Next: independent recording-level calibration, robustness of temporal variants,
-and integration of per-stream temporal/FSM state into the API and dashboard.
-The matched published baseline, WRN50 cross-environment study, MVTec reference,
-and latency/memory benchmarks also remain in the proposal scope.
+Frame/clip temporal/FSM integration is now implemented. Independent recording-level
+calibration remains blocked by provenance; the paired temporal robustness study is
+complete. See [completed studies](completed_studies.md) for corruption results,
+MVTec localization and measured CPU latency/memory. See [the expose tracker](expose_progress.md) for the full scope.
+The exact published-baseline comparison and independent policy validation remain
+unresolved. The original-scenario transfer study is tracked separately.
 
 ## Validation
 

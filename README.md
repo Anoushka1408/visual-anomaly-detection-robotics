@@ -4,7 +4,7 @@ PatchCore (WideResNet-50, via [anomalib](https://github.com/open-edge-platform/a
 footage, with a Normal / Caution / Halt decision layer, a camera-health check and a web dashboard.
 
 Individual project, work in progress. Everything below was measured; the limitations are listed
-explicitly in their own section. See [architecture and temporal experiment instructions](docs/architecture.md).
+explicitly in their own section. See the [expose completion tracker](docs/expose_progress.md). See [architecture and temporal experiment instructions](docs/architecture.md).
 
 ## What the project does
 
@@ -12,7 +12,7 @@ explicitly in their own section. See [architecture and temporal experiment instr
   **Hazards&Robots**, an open dataset of real hazards (cones, tape, boxes, people, debris, ...) recorded by a
   ground robot's front camera in three environments.
 - **Compares it with a CLIP nearest-neighbour baseline on the same frames**, with 95% intervals obtained by
-  resampling whole recording stretches (consecutive frames are near-duplicates, so frame-level resampling
+  resampling whole label/environment stretches (consecutive frames are near-duplicates, so frame-level resampling
   would overstate certainty).
 - **Studies deployment questions:** temporal smoothing of scores, transfer between environments, and
   robustness to blur, lighting changes and occlusion.
@@ -21,7 +21,7 @@ explicitly in their own section. See [architecture and temporal experiment instr
 
 ## Key results
 
-All numbers use the evenly spaced test frames (5,194 frames from 217 recording stretches). The detection
+All numbers use the evenly spaced test frames (5,194 frames from 217 label/environment stretches). The detection
 threshold is the 95th percentile of scores on clean validation frames.
 
 | Method | AUROC (95% CI) | Accuracy | Recall | False alarms |
@@ -31,7 +31,9 @@ threshold is the 95th percentile of scores on clean validation frames.
 | CLIP 1-NN, all 47,157 training frames | 0.924 (0.888 to 0.950) | 82.7% | 74.8% | 2.6% |
 
 PatchCore minus CLIP (same frames): AUROC +0.046 (+0.028 to +0.069), recall +10.9 points (+7.1 to +15.6).
-The gain holds for hazards with at least 15 independent stretches (tape, trolley, debris, floor, cable, box)
+These intervals are exploratory: label/environment stretches have not been verified
+as independent recordings. They are not recording-level uncertainty estimates.
+The observed gain holds for hazards with at least 15 label/environment stretches (tape, trolley, debris, floor, cable, box)
 and is absent for hazards CLIP already handles (humans, cones, objects on the robot).
 
 **Robustness (PatchCore, threshold fixed from clean frames, 1,299 frames):**
@@ -58,11 +60,11 @@ stops working under heavy blur or occlusion (the detector then flags nearly ever
   cost of slower detection (median 18 to 37 frames) and fewer hazard stretches detected (95.4% to 85.4%).
 
 **Decision layer (`app/config.json`):** Caution at 56.06 (95th percentile of clean validation scores), Halt at
-60.55 (lowest score where at least 99% of flagged frames were real hazards). Checked on held-out recording
+60.55 (lowest score where at least 99% of flagged frames were real hazards). Checked on held-out label/environment stretch
 halves: Halt precision 97.8% to 99.3%, 0.9% to 2.9% of normal frames reaching Halt, 66% to 72% of hazard
 frames reaching Halt.
 
-**Camera-health check:** falsely flags 3.3% of held-out clean frames (calibrated across recordings) and
+**Camera-health check:** falsely flags 3.3% of held-out clean frames (exploratory cross-fit over label/environment stretches) and
 catches brighter, darker and occluded frames (99.8% to 100%). **It does not reliably catch blur** (25.6% of
 heavy blur at 5% false flags), so the blur check is switched off.
 
@@ -71,17 +73,18 @@ heavy blur at 5% false flags), so the blur check is switched off.
 - One run with one sample of 600 training frames, on a laptop CPU. Variation across training samples and
   seeds is not measured.
 - Nine hazard classes (door, water, misc, clutter, sawdust, shard, foam, screws, cellophane) have only 1 or 2
-  recording stretches in the test sample, so their per-class numbers are anecdotal. Sawdust and shards are
+  label/environment stretches in the test sample, so their per-class numbers are anecdotal. Sawdust and shards are
   not detected by either method.
 - The heatmap and the region box are qualitatively plausible but **not quantitatively validated**:
   Hazards&Robots has no pixel masks (PRO and pixel-AUROC need masks).
 - The robustness study covers PatchCore only; the black-square occlusion is a harsh case.
-- The Halt decision is made per frame, without persistence over consecutive frames, and the camera frame rate
-  is not yet established, so delays are reported in frames.
+- The historical baseline Halt decision is per-frame; configurable persistence is now available in clip processing.
+  Research-window FPS is not established, so event delays remain sampled-frame counts.
 - The comparison with the dataset authors' published baseline has not been matched to their exact protocol,
   so it is not claimed here.
 - PatchCore temporal results now cover a small exploratory sample of six hazard onsets;
-  independent recording-level validation remains. Environment transfer was measured with CLIP only.
+  independent recording-level validation remains. Original Corridors/Factory/Tunnel transfer is now measured
+  with both WRN50 and CLIP; both source thresholds fail on target normal frames.
 - The `Dockerfile` is untested.
 
 ## Reproduce
@@ -160,7 +163,7 @@ GitHub Actions runs them on every push (`.github/workflows/tests.yml`).
 ## Data and licences
 
 - Hazards&Robots: CC-BY-4.0, https://zenodo.org/records/7859211 . Not redistributed in this repository.
-- MVTec AD: CC BY-NC-SA 4.0 (non-commercial), used only for an initial pipeline check.
+- MVTec AD: CC BY-NC-SA 4.0 (non-commercial), used for the declared bottle/cable/carpet reference and robustness study.
 
 ## References
 
@@ -176,3 +179,14 @@ GitHub Actions runs them on every push (`.github/workflows/tests.yml`).
   Indoor Mobile Robots. ICCS 2026 Workshops. https://zenodo.org/records/19475791
 - Bergmann, P., Fauser, M., Sattlegger, D., Steger, C. (2019). MVTec AD: A Comprehensive Real-World Dataset
   for Unsupervised Anomaly Detection. CVPR 2019.
+
+## Extended proposal studies
+
+See [completed measurements and reproduction](docs/completed_studies.md) and
+[the requirement tracker](docs/expose_progress.md). These include temporal corruption
+experiments, MVTec localization, original-scenario transfer, CPU runtime profiling,
+TypeScript dashboard checks and offline experiment tracking. Independent robot
+policy calibration remains blocked on recording provenance and untouched data.
+
+Read the [experimental report](docs/project_report.md) for the hypotheses, measured
+findings, corrected literature scope and remaining validation requirements.
