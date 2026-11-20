@@ -1,0 +1,26 @@
+{
+  "sources": {
+    "Corridors": {
+      "url": "https://zenodo.org/records/7035788/files/Corridors%20v1.0.zip?download=1",
+      "labels_sha256": "9058cac848cb1c297a831e5a121097c1940cc42a0279ab8ddf5e959b85a9d4e8",
+      "selected_frames": 1519
+    },
+    "Factory": {
+      "url": "https://zenodo.org/records/7035788/files/Factory%20v1.0.zip?download=1",
+      "labels_sha256": "90d45248d533081949964d0410932bd25ff4925e617871d1878b168ff29fb70c",
+      "selected_frames": 241
+    },
+    "Tunnel": {
+      "url": "https://zenodo.org/records/7035788/files/Tunnel%20v1.0.zip?download=1",
+      "labels_sha256": "8bff9b1e33bc7981795e8441572e2dac595121b8cdff1b2121031e8bb36b42b0",
+      "selected_frames": 2284
+    }
+  },
+  "release": "7035788 v1.0",
+  "test_stride": 25,
+  "train_count": 600,
+  "val_count": 200,
+  "status": "downloaded_and_crc_verified",
+  "scope": "Deterministic subset, not a full-test reproduction of published baseline.",
+  "recording_independence": "Not established by archive split names."
+}
