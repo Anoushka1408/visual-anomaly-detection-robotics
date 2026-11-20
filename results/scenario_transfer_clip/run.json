@@ -1,0 +1,8 @@
+{
+  "status": "complete",
+  "identity_sha256": "93ee9a7aacd221494149eafea642c8557e77270f7eb4810f753e436969cb679c",
+  "method": "CLIP ViT-B/32 global-feature cosine 1-NN",
+  "memory_images": 600,
+  "scope": "Same sampled v1 source/target frames as WRN50; newly computed CLIP features, not v3 supplied features.",
+  "threshold": "95th percentile of normal Corridors validation scores; fixed for target scenarios."
+}

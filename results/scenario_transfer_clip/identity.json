@@ -1,0 +1,10 @@
+{
+  "manifest_sha256": "c0c68b7d86a5a6086e1c4558c21ffacb6e90596390ba0cdd2a7307fc38149a91",
+  "visual_weights_sha256": "cf9e157b452fc069ce8b045ff49f63c4cd6883cae2b2331bb316d3cd6bba74bd",
+  "model": "ViT-B-32-quickgelu",
+  "pretrained": "openai",
+  "open_clip": "4.2.2",
+  "torch": "2.14.0",
+  "preprocess": "Compose(\n    Resize(size=224, interpolation=bicubic, max_size=None, antialias=True)\n    CenterCrop(size=(224, 224))\n    MaybeConvertMode()\n    MaybeToTensor()\n    Normalize(mean=(0.48145466, 0.4578275, 0.40821073), std=(0.26862954, 0.26130258, 0.27577711))\n)",
+  "implementation_sha256": "952bc41473691ab5a434ee5d9f22c55c63baf9a6e78141826fa41dff55d167c9"
+}
