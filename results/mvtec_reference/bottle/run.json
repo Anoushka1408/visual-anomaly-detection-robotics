@@ -1,0 +1,20 @@
+{
+  "status": "complete",
+  "checkpoint_sha256": "1c6b80305efd84b755394637f0c08ca941da7674a7ee41aa4f1a37ae1d736735",
+  "identity_sha256": "d2a5363d44eafdd4681729812abe3f98b22e1c3f5dc75d4469be77616936a00c",
+  "conditions": [
+    "clean",
+    "motion_9",
+    "motion_25",
+    "gaussian_1",
+    "gaussian_3",
+    "dark_0.5",
+    "bright_1.6",
+    "occlusion_10",
+    "occlusion_25"
+  ],
+  "training_images": 167,
+  "calibration_images": 42,
+  "scope": "Category reference; cropped pixel metrics, no native-resolution or full-benchmark claim.",
+  "temporal": "Not applied: MVTec still images do not form a genuine video stream."
+}
