@@ -1,0 +1,23 @@
+{
+  "status": "complete",
+  "identity_sha256": "ef5e9bffc4de2105a444d9125a1764f23feedcd9b9f4c32281aa181ad174bd84",
+  "conditions": [
+    "motion_9",
+    "motion_25",
+    "gaussian_1",
+    "gaussian_3",
+    "dark_0.5",
+    "bright_1.6",
+    "occlusion_10",
+    "occlusion_25"
+  ],
+  "frames_per_condition": 2700,
+  "windows": 18,
+  "step": 3,
+  "elapsed_seconds_this_invocation": 8198.918472900055,
+  "scope": "Exploratory paired corruption study; test-informed fixed thresholds; no policy selection.",
+  "occlusion": "Fixed location within each window; burst toggles visibility.",
+  "timing": "Sampled frames, not seconds. Model runtime is not a latency benchmark.",
+  "camera_health_guard": "Excluded: detector-score and per-frame-threshold decisions only.",
+  "aggregation": "Raw plus all nine predefined causal mean/median/EMA variants; reset at window boundaries."
+}
