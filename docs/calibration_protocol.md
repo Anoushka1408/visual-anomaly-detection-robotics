@@ -90,3 +90,20 @@ Passing it does not automatically certify independence or enable calibration.
 Implementation status: audit and structural split validation are complete. Fitting
 and freezing a new policy, independent evaluation, and deployment are pending the
 required data/provenance and an agreed operational recall/delay target.
+
+## HALT-F1 implementation and current data availability
+
+The user confirmed on 2026-11-19 that no new untouched labelled recordings are
+available. The original-scenario download does not remove this constraint:
+its source validation subset is normal-only, and archive splits do not establish
+recording independence or absence of overlap with newer releases.
+
+After provenance and split assignments are independently verified, use
+experiments.calibration_policy.fit_halt_f1 with finite calibration scores,
+binary hazard labels (original label != 0), and a frozen Caution threshold.
+It maximizes calibration frame-level F1 over score >= Halt rules with Halt
+strictly above Caution. All equal scores enter together; equal F1 values choose
+the highest threshold. Missing classes or no useful feasible threshold raise an
+error. The returned deployment_ready flag is always false: this helper neither
+certifies the data nor validates a full temporal/FSM/camera-health policy.
+Do not use final-test labels as its calibration input.
