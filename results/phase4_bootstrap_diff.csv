@@ -1,7 +1,0 @@
-comparison,metric,difference,ci_low,ci_high,share_of_resamples_patchcore_better
-PatchCore minus CLIP (same 600 frames),auroc,0.0457,0.028,0.0693,1.0
-PatchCore minus CLIP (same 600 frames),accuracy,0.0701,0.0433,0.1002,1.0
-PatchCore minus CLIP (same 600 frames),recall,0.1093,0.0709,0.156,1.0
-PatchCore minus CLIP (all frames),auroc,0.0366,0.0211,0.0588,1.0
-PatchCore minus CLIP (all frames),accuracy,0.0678,0.0389,0.0994,1.0
-PatchCore minus CLIP (all frames),recall,0.1211,0.082,0.1725,1.0

@@ -1,7 +1,0 @@
-class,n_frames,auroc_overall,auroc_underground,n_underground,auroc_1long,n_1long,auroc_1short,n_1short
-water,93,0.2615,0.4512,93,,0,,0
-door,561,0.3706,,0,0.4392,561,,0
-misc,236,0.4485,,0,0.5646,236,,0
-sawdust,136,0.4521,,0,,0,0.0548,136
-shard,109,0.6168,,0,,0,0.1984,109
-debris,4588,0.698,0.8001,1357,0.7395,1963,0.5779,1268

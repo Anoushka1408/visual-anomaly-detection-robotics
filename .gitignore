@@ -17,3 +17,14 @@ results/temporal_robustness/smoke/
 results/mvtec_reference/smoke/
 
 node_modules/
+
+# Local test and lint caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Published results are compact; restore or generate loose artifacts locally.
+/results/*
+!/results/evidence.zip
+!/results/summary.csv

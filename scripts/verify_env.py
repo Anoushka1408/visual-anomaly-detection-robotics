@@ -25,9 +25,7 @@ def main():
     ok &= check("torch")
     ok &= check("torchvision")
     ok &= check("anomalib")
-    ok &= check("faiss", "faiss-cpu")
     ok &= check("cv2", "opencv-python")
-    ok &= check("albumentations")
     ok &= check("sklearn", "scikit-learn")
 
     print()
@@ -45,7 +43,7 @@ def main():
 
     print()
     if ok:
-        print("Environment looks good. Proceed to Step 3 in README.md.")
+        print("Core model imports passed. See docs/guide.md#setup for the smoke check.")
     else:
         print("Some packages are missing. Run: pip install -r requirements.txt")
 

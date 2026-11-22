@@ -1,6 +1,0 @@
-{
-  "status": "complete",
-  "manifest_sha256": "c0c68b7d86a5a6086e1c4558c21ffacb6e90596390ba0cdd2a7307fc38149a91",
-  "comparison_sha256": "88048eed1b8135367c65544193787d00bd2f05e8093689c8f306bf9511e85db7",
-  "scope": "Matched sampled frames; methods differ in feature granularity and memory construction. No recording-level independence claim."
-}

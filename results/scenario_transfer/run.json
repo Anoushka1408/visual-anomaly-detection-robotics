@@ -1,9 +1,0 @@
-{
-  "status": "complete",
-  "method": "patchcore_wrn50",
-  "checkpoint_sha256": "1d4b48a7fd566c758e18b29ad1bf745c10ab2fad12eb702802ea9ac6ecb1ccab",
-  "identity_sha256": "9c350dc8d4885fdd04745748af26eaeb98a42bea3984c7e1132d238f2f7a3cfc",
-  "scope": "Original-release sampled cross-scenario transfer; not a full published-baseline reproduction.",
-  "threshold": "95th percentile of normal Corridors validation scores; unchanged in target scenarios.",
-  "independence": "Recording identity not verified. Target labels are used for reporting, not tuning."
-}

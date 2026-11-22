@@ -1,8 +1,0 @@
-{
-  "manifest_sha256": "c0c68b7d86a5a6086e1c4558c21ffacb6e90596390ba0cdd2a7307fc38149a91",
-  "seed": 0,
-  "coreset": 0.01,
-  "anomalib": "2.6.2",
-  "torch": "2.14.0",
-  "implementation_sha256": "19d5d8c3403592094d91b3f4acba284d2e29e50fca57a5f44bb32d1a951ba0d6"
-}
