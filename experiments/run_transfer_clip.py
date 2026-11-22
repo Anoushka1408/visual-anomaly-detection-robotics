@@ -15,19 +15,7 @@ import pandas as pd
 from PIL import Image
 
 from experiments.artifacts import sha256, write_csv, write_json
-from experiments.run_transfer import transfer_metrics, validate_transfer_manifest
-
-
-def cosine_scores(memory, features):
-    memory, features = np.asarray(memory), np.asarray(features)
-    if memory.ndim != 2 or features.ndim != 2 or memory.shape[1] != features.shape[1] or not len(memory):
-        raise ValueError("Need compatible nonempty feature memory")
-    for values in (memory,features):
-        if not np.isfinite(values).all() or (np.linalg.norm(values,axis=1)==0).any():
-            raise ValueError("Invalid embedding vectors")
-    memory = memory / np.linalg.norm(memory,axis=1,keepdims=True)
-    features = features / np.linalg.norm(features,axis=1,keepdims=True)
-    return np.maximum(0, 1 - (features @ memory.T).max(axis=1))
+from experiments.transfer import cosine_scores, transfer_metrics, validate_transfer_manifest
 
 
 def load_encoder():
@@ -69,7 +57,8 @@ def main():
     identity={"manifest_sha256":sha256(args.dest/"manifest.csv"),"visual_weights_sha256":weights_hash,
         "model":"ViT-B-32-quickgelu", "pretrained":"openai", "open_clip":version("open_clip_torch"),
         "torch":version("torch"),"preprocess":str(preprocess),
-        "implementation_sha256":sha256(Path(__file__))}
+        "implementation_sha256":sha256(Path(__file__)),
+        "transfer_logic_sha256":sha256(Path(__file__).with_name("transfer.py"))}
     identity_path=args.output/"identity.json"
     if identity_path.exists() and json.loads(identity_path.read_text())!=identity:
         raise ValueError("CLIP inputs changed; choose a new output directory")

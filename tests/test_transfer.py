@@ -1,6 +1,6 @@
 import pandas as pd
 import pytest
-from experiments.run_transfer import transfer_metrics
+from experiments.transfer import transfer_metrics
 
 
 def test_threshold_uses_only_source_normal_validation():
@@ -25,7 +25,7 @@ def test_target_calibration_rejected():
 
 def test_cosine_memory_is_scale_invariant_and_uses_nearest_normal():
     import numpy as np
-    from experiments.run_transfer_clip import cosine_scores
+    from experiments.transfer import cosine_scores
     memory=np.array([[1.,0.],[0.,2.]])
     query=np.array([[7.,0.],[-1.,0.]])
     np.testing.assert_allclose(cosine_scores(memory,query),[0.,1.])

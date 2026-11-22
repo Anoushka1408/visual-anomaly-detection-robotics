@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from experiments.artifacts import sha256
-from experiments.run_transfer import validate_transfer_manifest
+from experiments.transfer import validate_transfer_manifest
 
 
 @pytest.fixture
