@@ -14,7 +14,9 @@
     ],
     "noEmitOnError": true,
     "moduleDetection": "legacy",
-    "rootDir": "app/static"
+    "rootDir": "app/static",
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
   "files": [
     "app/static/app.ts"
