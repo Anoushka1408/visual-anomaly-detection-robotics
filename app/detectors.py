@@ -1,0 +1,55 @@
+"""Model adapters; importing this module does not load PyTorch or a checkpoint."""
+import tempfile
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+
+class MockDetector:
+    """Fake model for testing the API and dashboard. Scores are NOT meaningful."""
+    name = "mock"
+
+    def __init__(self, caution):
+        self.caution = caution
+
+    def run(self, img_bgr):
+        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        small = cv2.resize(gray, (224, 224))
+        local = np.abs(small - cv2.GaussianBlur(small, (0, 0), 12))
+        amap = cv2.GaussianBlur(local, (0, 0), 6)
+        score = self.caution * (0.5 + 1.6 * min(1.0, float(small.std()) / 80.0))
+        amap = amap / (amap.max() + 1e-6) * score
+        return float(score), amap
+
+
+class PatchcoreDetector:
+    name = "patchcore"
+
+    def __init__(self, checkpoint, work_dir):
+        from anomalib.engine import Engine
+        from anomalib.models import Patchcore
+        self.model = Patchcore(pre_trained=True, post_processor=False,
+                               evaluator=False, visualizer=False,
+                               pre_processor=Patchcore.configure_pre_processor(image_size=(256, 256)))
+        self.engine = Engine(default_root_dir=str(work_dir))
+        self.ckpt = str(checkpoint)
+        self.first = True
+
+    def run(self, img_bgr):
+        from anomalib.data import PredictDataset
+        from torch.utils.data import DataLoader
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "frame.png"
+            cv2.imwrite(str(path), img_bgr)
+            ds = PredictDataset(path=path)
+            dl = DataLoader(ds, batch_size=1, num_workers=0, collate_fn=ds.collate_fn)
+            preds = self.engine.predict(model=self.model, dataloaders=dl,
+                                        ckpt_path=self.ckpt if self.first else None)
+        self.first = False
+        b = preds[0]
+        score = float(b.pred_score.reshape(-1)[0])
+        if b.anomaly_map is None:
+            raise RuntimeError("model returned no anomaly map")
+        amap = np.asarray(b.anomaly_map.detach().cpu()).squeeze().astype(np.float32)
+        return score, amap

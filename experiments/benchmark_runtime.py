@@ -59,7 +59,8 @@ def main():
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
         start=time.perf_counter()
-        api.detector=api.PatchcoreDetector()
+        from app.detectors import PatchcoreDetector
+        api.detector=PatchcoreDetector(os.environ.get("PATCHCORE_CKPT") or api.CONFIG["ckpt"], api.HERE / "_work")
         initialization_ms=(time.perf_counter()-start)*1000
         start=time.perf_counter()
         api.analyse_frame(images[0])
@@ -95,6 +96,7 @@ def main():
             "manifest_sha256":sha256(args.manifest),
             "implementation_sha256":sha256(Path(__file__)),
             "api_implementation_sha256":sha256(Path(api.__file__)),
+            "runtime_source_sha256":{p.name:sha256(p) for p in sorted(api.HERE.glob("*.py"))},
             "scope":"Single-process sequential frame pipeline, includes temp-file model adapter, heatmap encoding and health/FSM response. Excludes HTTP transport and upload decode. No concurrent project model experiments detected; other machine activity is not controlled."}
         write_csv(args.output/"timings.csv",measurements)
         write_json(args.output/"summary.json",report)
