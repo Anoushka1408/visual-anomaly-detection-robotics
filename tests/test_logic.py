@@ -3,8 +3,8 @@ import cv2
 import numpy as np
 
 from app.quality import quality_flags, quality_metrics
-from make_thresholds import pick_halt
-from phase5_robustness import degrade
+from experiments.calibration_policy import pick_halt
+from scripts.phase5_robustness import degrade
 
 
 def scene(seed=0):

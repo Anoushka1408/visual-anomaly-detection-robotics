@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from phase4_bootstrap import ci, draw, members, stretch_series
+from scripts.phase4_bootstrap import ci, draw, members, stretch_series
 from experiments.inference import make_loader
 
 RESULTS_DIR = Path("./results")

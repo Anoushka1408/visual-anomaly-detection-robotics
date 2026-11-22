@@ -3,10 +3,10 @@ Phase 6b: calibrate and VALIDATE the camera-health gate, with cross-fitting.
 
 Problem found earlier: limits set on train+val frames falsely flagged ~16% of clean TEST
 frames, because test recordings differ from the calibration recordings.
-Fix: clean images for calibration = train + val + HALF of the clean test recordings
+Fix: clean images for calibration = train + val + HALF of the clean test label/environment stretches
 (split by recording stretch); the other half is held out; then the halves swap. Every
-frame is therefore judged by limits that never saw its own recording, and the pooled
-flag rates are honest. (Camera health does not depend on whether a hazard is in view, so
+frame is therefore judged by limits that never saw its own stretch. Recording independence is unverified and these
+pooled rates remain exploratory. (Camera health does not depend on whether a hazard is in view, so
 all test frames count as clean camera images here.)
 
 Limits = 0.5th / 99.5th percentile of the clean calibration images, widened by a margin
@@ -15,8 +15,8 @@ Limits = 0.5th / 99.5th percentile of the clean calibration images, widened by a
 That choice uses the held-out results (one parameter, five values), which is a small
 optimism worth mentioning in the report.
 
-The gate is HARMLESS if the pooled held-out false-flag rate is <= 5%. Only a harmless
-gate is written to app/config.json, and only with --write. The blur check is switched
+The exploratory acceptance rule is pooled held-out false flags <= 5%. This is
+not a safety validation. Only a gate meeting that rule is written to app/config.json, and only with --write. The blur check is switched
 off if it catches < 50% of blur_25. Coverage (>= 80% of frames flagged) is reported.
 
 Usage:
@@ -34,9 +34,8 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.quality import quality_metrics  # noqa: E402
-from phase4_bootstrap import stretch_series  # noqa: E402
+from scripts.phase4_bootstrap import stretch_series  # noqa: E402
 
 CONFIG_PATH = ROOT / "app" / "config.json"
 MAX_FALSE = 5.0

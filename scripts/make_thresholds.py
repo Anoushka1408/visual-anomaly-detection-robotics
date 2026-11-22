@@ -5,7 +5,7 @@ write app/config.json for the API.
 CAUTION threshold  = 95th percentile of PatchCore scores on clean VALIDATION frames
                      (no hazard labels needed).
 HALT threshold     = lowest score at which at least 99% of flagged frames are real
-                     hazards, tuned on half of the recording stretches and checked on
+                     hazards, tuned on half of the label/environment stretches and checked on
                      the other half (both directions). Maximising F1 is not used: it
                      would put the Halt threshold at or below the Caution one.
 CAMERA-HEALTH GATE = thresholds from clean validation images (sharpness, brightness,
@@ -27,23 +27,12 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.quality import quality_flags, quality_metrics  # noqa: E402
-from phase4_bootstrap import stretch_series  # noqa: E402
+from experiments.calibration_policy import pick_halt
+from scripts.phase4_bootstrap import stretch_series  # noqa: E402
 
 RESULTS_DIR = Path("./results")
 CONFIG_PATH = ROOT / "app" / "config.json"
-
-
-def pick_halt(s, y, theta1, min_precision, min_frames=20):
-    order = np.argsort(-s)
-    ss, yy = s[order], y[order]
-    k = np.arange(1, len(s) + 1)
-    prec = np.cumsum(yy) / k
-    ok = (prec >= min_precision) & (k >= min_frames) & (ss >= theta1)
-    if not ok.any():
-        return float(ss[0]) + 1e-6  # nothing reaches the target: never halt
-    return float(max(ss[np.flatnonzero(ok)[-1]], theta1))
 
 
 def state_table(s, y, t1, t2):
