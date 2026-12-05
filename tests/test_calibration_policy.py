@@ -47,3 +47,74 @@ def test_precision_policy_rejects_invalid_input(scores, labels):
     from experiments.calibration_policy import pick_halt
     with pytest.raises(ValueError):
         pick_halt(scores, labels, 0., .99)
+
+
+def candidate_inputs():
+    import pandas as pd
+    provenance = pd.DataFrame([
+        dict(source="training", frame_id=0, recording_id="r0", split="train", sha256="a"*64, prior_use=1),
+        dict(source="new", frame_id=1, recording_id="r1", split="calibration", sha256="b"*64, prior_use=0),
+        dict(source="new", frame_id=2, recording_id="r1", split="calibration", sha256="c"*64, prior_use=0),
+        dict(source="heldout", frame_id=3, recording_id="r2", split="test", sha256="d"*64, prior_use=0),
+    ])
+    scores = pd.DataFrame([
+        dict(source="new", frame_id=2, sha256="c"*64, score=10., label=1),
+        dict(source="new", frame_id=1, sha256="b"*64, score=2., label=0),
+    ])
+    return provenance, scores
+
+
+def test_candidate_aligns_by_identity_and_leaves_test_sealed():
+    from experiments.calibration_policy import calibrate_candidate
+    provenance, scores = candidate_inputs()
+    result = calibrate_candidate(provenance, scores, 5.)
+    assert result["halt"] == 10.
+    assert result["calibration_f1"] == 1.
+    assert not result["test_evaluated"] and not result["deployment_ready"]
+    assert not result["independent_validation"]
+
+
+@pytest.mark.parametrize("change", ["test_score", "missing", "hash", "duplicate", "reused", "overlap"])
+def test_candidate_rejects_leakage_and_misaligned_inputs(change):
+    import pandas as pd
+    from experiments.calibration_policy import calibrate_candidate
+    provenance, scores = candidate_inputs()
+    if change == "test_score":
+        scores = pd.concat([scores, pd.DataFrame([dict(source="heldout", frame_id=3, sha256="d"*64, score=99., label=1)])])
+    elif change == "missing":
+        scores = scores.iloc[:1]
+    elif change == "hash":
+        scores.loc[0, "sha256"] = "e"*64
+    elif change == "duplicate":
+        scores = pd.concat([scores, scores.iloc[:1]])
+    elif change == "reused":
+        provenance.loc[1, "prior_use"] = 1
+    else:
+        provenance.loc[3, "recording_id"] = "r1"
+    with pytest.raises(ValueError):
+        calibrate_candidate(provenance, scores, 5.)
+
+
+def test_calibration_cli_records_inputs_and_preserves_candidate(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    from experiments.calibration_policy import main
+    provenance, scores = candidate_inputs()
+    provenance.to_csv(tmp_path / "provenance.csv", index=False)
+    scores.to_csv(tmp_path / "scores.csv", index=False)
+    checkpoint = tmp_path / "checkpoint"
+    checkpoint.write_bytes(b"synthetic test checkpoint")
+    output = tmp_path / "candidate.json"
+    monkeypatch.setattr("sys.argv", ["calibration_policy",
+        "--provenance", str(tmp_path / "provenance.csv"),
+        "--scores", str(tmp_path / "scores.csv"),
+        "--checkpoint", str(checkpoint), "--caution", "5",
+        "--output", str(output)])
+    main()
+    original = output.read_bytes()
+    report = json.loads(original)
+    assert report["inputs"]["checkpoint"]["sha256"] == hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+    assert report["halt"] == 10.
+    with pytest.raises(SystemExit):
+        main()
+    assert output.read_bytes() == original

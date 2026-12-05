@@ -57,3 +57,70 @@ def pick_halt(s, y, theta1, min_precision, min_frames=20):
     if not valid.any():
         return float(np.nextafter(max(scores.max(), theta1), np.inf))
     return float(values[ends[np.flatnonzero(valid)[-1]]])
+
+
+def calibrate_candidate(provenance, scored, caution):
+    """Fit only declared calibration frames; never consume test scores or labels.
+
+    Provenance declarations still require external verification. This produces
+    a candidate, not deployment approval or an independent validation result.
+    """
+    import pandas as pd
+    from experiments.split_audit import validate_provenance
+
+    audit = validate_provenance(provenance)
+    required = {"source", "frame_id", "sha256", "score", "label"}
+    if not required.issubset(scored):
+        raise ValueError(f"Missing score columns: {sorted(required - set(scored))}")
+    if scored.empty or scored[list(required)].isna().any().any():
+        raise ValueError("Calibration scores must be nonempty and complete")
+    scored = scored.copy()
+    scored["frame_id"] = pd.to_numeric(scored.frame_id, errors="raise")
+    if scored.duplicated(["source", "frame_id"]).any():
+        raise ValueError("Duplicate calibration score identity")
+    calibration = provenance.loc[provenance.split == "calibration"].copy()
+    if calibration.prior_use.any():
+        raise ValueError("Calibration frames were already used; supply fresh calibration data")
+    calibration["frame_id"] = pd.to_numeric(calibration.frame_id, errors="raise")
+    joined = calibration.merge(scored, on=["source", "frame_id", "sha256"],
+                               how="outer", indicator=True, validate="one_to_one",
+                               suffixes=("_provenance", ""))
+    if not joined["_merge"].eq("both").all():
+        raise ValueError("Scores must match exactly the calibration identities and image hashes")
+    result = fit_halt_f1(joined.score, joined.label, caution)
+    return {**result, "status": "calibration_candidate",
+            "provenance": audit, "independent_validation": False,
+            "test_evaluated": False,
+            "limitation": "Declared provenance is structurally checked only. Verify image hashes, recording boundaries, complete checkpoint training membership and score generation externally. Freeze this candidate before untouched test evaluation."}
+
+
+def main():
+    import argparse
+    from pathlib import Path
+    import pandas as pd
+    from experiments.artifacts import sha256, write_json
+
+    parser = argparse.ArgumentParser(description="Fit a HALT-F1 candidate using calibration-only scores; never deploy it.")
+    parser.add_argument("--provenance", type=Path, required=True,
+                        help="CSV: source,frame_id,recording_id,split,sha256,prior_use")
+    parser.add_argument("--scores", type=Path, required=True,
+                        help="Calibration-only CSV: source,frame_id,sha256,score,label (binary)")
+    parser.add_argument("--checkpoint", type=Path, required=True,
+                        help="Model used to generate scores; its content hash is recorded")
+    parser.add_argument("--caution", type=float, required=True,
+                        help="Previously fixed Caution threshold")
+    parser.add_argument("--output", type=Path, default=Path("results/_work/calibration/candidate.json"))
+    args = parser.parse_args()
+    if args.output.exists():
+        parser.error("Output already exists; choose a new path to preserve the frozen candidate")
+    result = calibrate_candidate(pd.read_csv(args.provenance), pd.read_csv(args.scores), args.caution)
+    result["inputs"] = {name: {"sha256": sha256(path)}
+                        for name, path in [("provenance", args.provenance),
+                                           ("scores", args.scores), ("checkpoint", args.checkpoint)]}
+    result["implementation_sha256"] = sha256(Path(__file__))
+    write_json(args.output, result)
+    print(f"Saved calibration candidate to {args.output}; no test evaluation or deployment performed.")
+
+
+if __name__ == "__main__":
+    main()
