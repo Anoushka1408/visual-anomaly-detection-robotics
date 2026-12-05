@@ -1,30 +1,19 @@
-venv/
-data/
-datasets/
-results/sanity_check/
+# Local datasets and installed dependencies
+/data/
+/venv/
+/node_modules/
+
+# Runtime, test and editor caches
 __pycache__/
 *.pyc
-.DS_Store
-app/_work/
-
-# Large resumable score caches and model runtime files
-results/**/_work/
-results/**/*_cache.json
-results/**/*.tmp
-
-# Small smoke runs are checks, not scientific results
-results/temporal_robustness/smoke/
-results/mvtec_reference/smoke/
-
-node_modules/
-
-# Local test and lint caches
 .pytest_cache/
 .ruff_cache/
 .coverage
 htmlcov/
+.DS_Store
+/app/_work/
 
-# Published results are compact; restore or generate loose artifacts locally.
+# Only compact verified evidence belongs in Git.
 /results/*
 !/results/evidence.zip
 !/results/summary.csv

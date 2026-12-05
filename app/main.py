@@ -45,7 +45,7 @@ if cfg_path.exists():
 elif MOCK:
     CONFIG = DEFAULT_CFG
 else:
-    raise SystemExit("app/config.json not found. Run scripts/make_thresholds.py first "
+    raise SystemExit("app/config.json not found. Restore the supplied configuration "
                      "(or set MOCK=1 to test with a fake model).")
 
 

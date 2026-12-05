@@ -1,111 +1,188 @@
-# Visual anomaly detection for robotic perception
+# Robot-camera anomaly detection
 
-A research prototype using anomalib PatchCore with WideResNet-50 on robot-camera
-images, causal temporal scoring, a Normal / Caution / Halt state machine, and a
-FastAPI + React/TypeScript dashboard for images and video clips.
+Detect unusual conditions in a mobile robot's camera images: people in its path,
+hanging cables, water and other dataset-labelled hazards. The model learns normal
+appearance, returns an anomaly score and heatmap, and displays a Normal / Caution /
+Halt recommendation. It does not classify every object or control a physical robot.
 
-The implementation and several experimental studies are complete. The matched
-published-autoencoder comparison and independent policy validation remain open.
-This is a behaviour-recommendation demo, not a validated robot safety controller.
+**This README is the only usage guide.** The separate [project report](docs/report.md)
+contains protocols, detailed results, limitations and the original proposal checklist.
+The [original proposal](docs/Revised_Proposal_Visual_Anomaly_Detection.pdf) is unchanged.
 
-## Start here
+## Results we are presenting
 
-- [Project guide](docs/guide.md): setup, dashboard, code structure and experiment commands.
-- [Research report](docs/research.md): findings, limitations, protocols and remaining work.
-- [Original proposal](docs/Revised_Proposal_Visual_Anomaly_Detection.pdf).
+All rows below use the same 17,971 original Corridors test frame identities.
+Thresholds use each model's 95th-percentile normal-validation score.
 
-Results are compact: results/summary.csv contains combined summary tables and
-results/evidence.zip preserves all 109 original artifacts. Before reproducing an
-analysis that reads saved results, run `python scripts/restore_results.py`.
-Expanded results are ignored by Git; no experiment evidence was discarded.
+| Method | AUROC | Accuracy | Hazard recall | False-positive rate |
+| --- | ---: | ---: | ---: | ---: |
+| Full-budget adapted autoencoder | 0.6958 | 64.21% | 27.57% | **3.76%** |
+| Matched PatchCore 256px | 0.8854 | 82.25% | 69.27% | 6.41% |
+| Matched PatchCore 512px | 0.9396 | 87.32% | 77.98% | 4.51% |
+| DINOv2 patch memory, three-seed mean | **0.9593** | **88.46%** | **90.88%** | 13.66% |
+
+- **Resolution finding:** 512px detects more hazards with fewer false alarms than
+  the matched 256px control, but median CPU app processing rises from 356 to 885 ms.
+- **Foundation-feature finding:** DINOv2 improves ranking and recall with a 9.44 MB
+  memory bank versus 37.75 MB. Human recall rises from 61.2% to 97.7%, but normal
+  false alarms increase and water detection worsens. Its predeclared overall
+  success rule fails; it has not replaced the app's model.
+- **Required supporting studies:** temporal filtering reduces short false alarms
+  at a delay cost; frozen source thresholds fail on Factory/Tunnel; corruption
+  and three-category MVTec studies provide robustness/localisation context.
+
+These are exploratory results on exposed data. Training/pretraining and scoring
+methods differ between AE, PatchCore and DINOv2. Exact historical AE reproduction,
+independent HALT-F1 validation and actual Docker execution remain open. Negative
+results are retained, not removed to make the experiment look better.
+
+AUROC measures ranking across thresholds; accuracy measures correct decisions at
+one threshold. Recall is the fraction of hazards flagged. False-positive rate is
+the fraction of normal frames incorrectly flagged. A score is not a probability.
 
 ## Run the dashboard
 
-From the repository root, with the project virtual environment activated:
-
-```text
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --port 8000
-```
-
-Open http://127.0.0.1:8000. Set `PATCHCORE_CKPT` to your checkpoint path; the
-checked-in `app/config.json` contains a historical local path and exploratory
-thresholds. The checkpoint and raw datasets are not included in Git.
-
-For a mock-model demonstration in PowerShell:
+On this computer, open PowerShell in the project root:
 
 ```powershell
-$env:MOCK = "1"
-python -m uvicorn app.main:app --port 8000
+.\venv\Scripts\Activate.ps1
+Remove-Item Env:MOCK -ErrorAction SilentlyContinue
+$env:PATCHCORE_CKPT = "C:\hazards_raw_subset\patchcore_run\Patchcore\v1\weights\lightning\model.ckpt"
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Mock scores have no scientific meaning. For this mode, the lightweight test
-requirements plus `uvicorn` suffice; no PyTorch or checkpoint is needed.
+Wait for `Model ready`, then open **http://127.0.0.1:8000**. Keep the terminal
+running; Ctrl+C stops it. The historical demo checkpoint matches the existing
+exploratory app policy. Do not substitute DINOv2 or the 512px candidate weights
+without a compatible adapter and candidate-specific calibration.
 
-The dashboard supports image upload and bounded clip analysis with mean, median
-or EMA smoothing and configurable FSM persistence. It shows raw, smoothed, FSM
-and camera-health-adjusted decisions separately. Each clip starts with fresh state.
+Three rehearsed examples are in `results/_work/demo_images/`: a normal image,
+a detected hazard and a missed hazard. Their `demo.json` records source labels,
+selection and real API responses. They illustrate behaviour, not accuracy.
 
-`POST /predict` accepts an image up to 15 MB. `POST /predict/clip` accepts MP4,
-AVI, MOV, MKV or WebM, subject to local decoders, up to 50 MB and 120 analysed
-frames. Clip form fields are `method`, `window`, `alpha`, `caution_frames`,
-`halt_frames`, `release_frames`, `frame_step`, and `max_frames`. Defaults analyse
-every third frame, up to 60 frames, with raw scores and one-frame persistence.
-Responses arrive after processing; this is not live streaming. Container FPS
-provides approximate timestamps for variable-rate clips. The legacy `crop_png`
-response key contains a full-frame view aligned with the heatmap.
+For interface-only testing without weights, set `$env:MOCK = "1"` before starting
+the server. Mock scores have no scientific meaning. Remove `MOCK` and restart to
+return to real inference. React is bundled locally; model setup may need downloads.
 
-## Principal measured findings
+Images: up to 15 MB. Clips: up to 50 MB and 120 analysed frames, with supported
+MP4/AVI/MOV/MKV/WebM decoders. Clip results return after processing, not as a live
+stream. The dashboard separates raw, smoothed, FSM and camera-quality decisions.
 
-| Study | Finding | Qualification |
-| --- | --- | --- |
-| v3 robot sample, 5,194 test frames | PatchCore AUROC 0.961, accuracy 89.4%; same-memory CLIP AUROC 0.915 | One 600-image training sample; uncertainty uses unverified label/environment stretches |
-| Temporal sample, 18 windows | Median-5 reduces clean false Halt episodes from 3 to 1; median delay rises from 4 to 6 frames | Six hazard onsets; existing Halt threshold used test labels |
-| Original Corridors to Factory/Tunnel | Both WRN and CLIP source thresholds flag every target frame | 100% normal-frame false positives; no successful zero-shot policy |
-| MVTec reference | Bottle/cable/carpet image AUROC 1.000/0.985/0.984, with pixel metrics | Three categories and declared 224-pixel crop, not the full benchmark |
-| CPU serving benchmark | Median 454 ms, p95 484 ms; peak sampled RSS about 1.09 GiB | Historical pre-refactor run; excludes HTTP/upload decoding |
+For a new environment:
 
-See the report for complete results, paired comparisons, robustness conditions,
-and limits. The original published baseline is not numerically interchangeable
-with these results. Image ranking quality does not establish a safe operating threshold.
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
-## Development checks
+Windows Python 3.12 and 3.13 have been tested. Dataset images and fitted weights
+are not included in Git. For lightweight tests use `requirements-ci.txt` instead.
+The archived package inventories describe measured environments; requirements are
+not a complete cross-platform dependency lock.
 
-```text
-python -m pip install -r requirements-ci.txt
+## Where everything lives
+
+| Folder | One purpose |
+| --- | --- |
+| `app/` | The running API, model adapter, decisions and dashboard |
+| `experiments/` | The retained research runners and shared analysis code |
+| `scripts/` | Result restoration, browser check and one Colab notebook |
+| `tests/` | Checks that calculations, data handling and app behaviour remain correct |
+| `data/` | Local datasets, ignored by Git |
+| `results/` | `summary.csv`, `evidence.zip`, and ignored `_work/` storage |
+| `docs/` | One project report and the original proposal |
+
+There is now **one dataset directory inside the repository: `data/`**.
+
+| Data subfolder | What to find there |
+| --- | --- |
+| `hazards_original_subset/Corridors/test/` | Actual 512px robot JPEGs; start here to view examples |
+| `hazards_original_subset/Factory/`, `Tunnel/` | Original scenario-transfer image samples |
+| `hazards_corridors_s8/` | 64px images used by the autoencoder study |
+| `hazards_robots/` | Later-release metadata, precomputed embeddings and validation data |
+| `MVTecAD/` | Industrial reference images and pixel masks; moved from the old `datasets/` folder |
+
+`train`, `val` and `test` mean normal fitting data, calibration data and evaluation
+data respectively. A manifest records image identities and labels. These datasets
+serve different experiments, so they are not interchangeable duplicates.
+The older demo/temporal data remains at `C:\hazards_raw_subset` outside the repository;
+it was not moved because the installed checkpoint and historical manifests use it.
+`venv` and `node_modules` are local installed dependencies, not project source.
+
+## Inspect results without training or a GPU
+
+```powershell
+python -m experiments.summarize_transfer --resolution
+python -m experiments.summarize_transfer --full-corridors
+python scripts/restore_results.py
+```
+
+The first two commands verify saved evidence and regenerate tables and figures in
+`results/_work/`. Restoration now defaults to `results/_work/restored/`, keeping
+`results/` tidy. It refuses to overwrite different files; use a fresh `--output`
+if needed. It does not execute archived code.
+
+After restoration, inspect:
+
+- `foundation_review/comparison.png`, `statistics.csv`, `class_comparison.csv`:
+  the verified DINOv2 findings, including false alarms and water failures.
+- `resolution_comparison/`: matched PatchCore scores and budgets.
+- `autoencoder_full_budget/`, `patchcore_full_corridors/`: the baseline comparison.
+- `temporal/`, `temporal_robustness/`, `scenario_comparison/`, `mvtec_reference/`:
+  the remaining proposal studies.
+
+These paths are relative to `results/_work/restored/`. `summary.csv` combines
+study tables; check `source_file` rather than mixing different dataset releases.
+Large checkpoints and working caches stay under ignored `results/_work/` or the
+existing external demo folder.
+
+## Retained research commands
+
+Use `python -m experiments.<module> --help` for inputs and output options.
+New runs write into `results/_work/`; use fresh directories after code/protocol changes.
+
+| Purpose | Module |
+| --- | --- |
+| Original robot scenarios / full Corridors images | `scenario_data` |
+| Later-release metadata and embeddings | `download_data` |
+| Full-budget author AE comparison | `run_autoencoder` |
+| PatchCore baseline / scenario transfer | `run_transfer` |
+| Controlled 256px/512px experiment | `run_resolution` |
+| DINOv2 memory study | `run_foundation` |
+| CLIP transfer reference | `run_transfer_clip` |
+| Temporal, corruption and industrial studies | `run_temporal`, `run_robustness`, `run_mvtec` |
+| Decision persistence / calibration exposure | `fsm`, `split_audit` |
+| CPU app timing / offline tracking | `benchmark_runtime`, `export_tracking` |
+
+Only `scripts/colab.ipynb` remains as the visible notebook. It reproduces the
+completed DINOv2 study using its **frozen** `colab_foundation.zip` bundle. Its code
+is the measured snapshot, not automatically replaced by repository cleanup. The
+old AE/resolution notebook sections and numbered phase scripts are archived.
+Do not rerun completed GPU experiments just to view their findings.
+
+## Development and history
+
+```powershell
 python -m pytest -q
-npm ci
 npm run check:ui
 npm run build:ui
+python scripts/check_dashboard_browser.py --output results/_work/ui
 ```
 
-Edit `app/static/app.ts`; `app.js` is its committed generated asset so serving
-needs no Node runtime. CI checks Python tests, TypeScript and generated-JS parity.
-React itself is loaded from a CDN, so the dashboard currently needs network access.
-Optional desktop/mobile checks: `python scripts/check_dashboard_browser.py`
-(requires Playwright and an installed browser; see the completed-studies guide).
+The browser check uses a mock model and blocks external requests. It requires
+Playwright and installed Edge, or an explicit `--browser` path. Edit
+`app/static/app.ts`; `app.js` is its generated serving asset. Tests remain because
+they protect the results and app during further development.
 
-## Layout and artifact policy
+Old experiments were removed from the active tree only after their exact source
+was preserved in `results/evidence.zip`, under `archive/2026-12-06/source/`.
+The complete pre-cleanup backup is
+`results/_work/before_concise_cleanup_2026-12-06.zip`. Earlier scientific archive
+entries and summary rows are unchanged. Restore historical code into a separate
+work folder if you need it; do not overwrite current files with old snapshots.
+The source backup does not include raw datasets or model weights.
 
-```text
-app/          API, detector adapters, rendering, decision policy and dashboard
-experiments/  reusable research logic and resumable study runners
-scripts/      setup tools, plotting and historical experiment entry points
-tests/        lightweight automated checks; no dataset/model download
-docs/         proposal, methods, report, review and completion tracker
-results/      summary.csv and evidence.zip; expanded outputs are ignored
-```
-
-Older `phase2` through `phase7` scripts reproduce reported studies and remain
-supported. Raw data, checkpoints, model work directories, caches and smoke runs
-are excluded. Historical results and source hashes describe the code that produced
-them; refactoring does not retroactively update those measurements.
-
-## Data and model references
-
-The proposal and report retain the research references. Data sources are
-[Hazards&Robots v3](https://zenodo.org/records/7859211) and
-[original scenarios](https://zenodo.org/records/7035788), under CC-BY-4.0.
-MVTec AD is used as a non-commercial reference under CC BY-NC-SA 4.0.
-The adopted model is [anomalib PatchCore](https://github.com/open-edge-platform/anomalib).
-No raw dataset is redistributed here.
+**Next research priority:** diagnose DINOv2's normal-scene false alarms and water
+failures, then obtain representative independent calibration/test evidence.
+The deployed app and its thresholds remain unchanged during this research.

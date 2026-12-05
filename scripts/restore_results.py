@@ -42,7 +42,7 @@ def restore(archive, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, default=ROOT / "results/evidence.zip")
-    parser.add_argument("--output", type=Path, default=ROOT / "results")
+    parser.add_argument("--output", type=Path, default=ROOT / "results/_work/restored")
     args = parser.parse_args()
     count = restore(args.archive, args.output)
     print(f"Restored {count} files into {args.output.resolve()}; matching existing files retained.")

@@ -10,8 +10,8 @@ push the score up), so we check the image itself. Four measurements:
   brightness     mean grey level
   dark_fraction  share of almost-black pixels (a blocked lens)
   sharpness      variance of the Laplacian (kept for display / older configs)
-Thresholds are calibrated on CLEAN images by scripts/phase6_gate_eval.py and stored in
-app/config.json.
+Historical thresholds are stored in app/config.json. Their original calibration
+script is archived; the policy is exploratory, not independently validated.
 """
 import cv2
 

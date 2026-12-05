@@ -59,6 +59,8 @@ def main():
             page=browser.new_page(viewport={"width":1200,"height":950})
             errors=[]
             page.on("pageerror",lambda error:errors.append(str(error)))
+            # Prove the installed dashboard needs no external CDN requests.
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url + "/") else route.abort())
             page.goto(url)
             expect(page.get_by_text("WAITING",exact=True)).to_be_visible(timeout=30000)
             page.get_by_label("Upload images").set_input_files(str(image))
@@ -79,7 +81,7 @@ def main():
             page.screenshot(path=str(args.output/"mobile.png"),full_page=True)
             assert not errors, errors
             browser.close()
-            print("Browser smoke passed: image upload, mean-smoothed clip, six frames, timeline selection, desktop/mobile, no JavaScript errors.")
+            print("Browser smoke passed: image upload, mean-smoothed clip, six frames, timeline selection, desktop/mobile, external requests blocked, no JavaScript errors.")
     finally:
         server.terminate()
         try: server.wait(timeout=10)
