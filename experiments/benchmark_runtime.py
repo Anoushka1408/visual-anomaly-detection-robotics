@@ -18,11 +18,20 @@ from experiments.artifacts import sha256, write_csv, write_json
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dest",type=Path,required=True)
-    parser.add_argument("--manifest",type=Path,default=Path("results/temporal/manifest.csv"))
-    parser.add_argument("--output",type=Path,default=Path("results/runtime"))
+    parser.add_argument("--manifest",type=Path,default=Path("results/_work/temporal/manifest.csv"))
+    parser.add_argument("--output",type=Path,default=Path("results/_work/runtime"))
     parser.add_argument("--samples",type=int,default=30)
     parser.add_argument("--warmup",type=int,default=3)
+    parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--image-size", type=int, choices=[256,512], default=256)
+    parser.add_argument("--accelerator", choices=["auto","cpu","gpu"], default="auto")
+    parser.add_argument("--expected-sha256")
+    parser.add_argument("--normal-validation", action="store_true")
     args=parser.parse_args()
+    if args.expected_sha256 and (args.checkpoint is None or sha256(args.checkpoint) != args.expected_sha256):
+        parser.error("Checkpoint checksum differs from expected fitted model")
+    if args.output.joinpath("summary.json").exists():
+        parser.error("Benchmark output exists; choose a fresh output directory")
     if args.samples<2 or args.warmup<1:
         parser.error("Need at least two samples and one warmup")
     busy=[]
@@ -30,13 +39,17 @@ def main():
         try:
             command=" ".join(process.info["cmdline"] or [])
             if process.pid!=os.getpid() and any(f"-m experiments.{name}" in command for name in
-                ["run_robustness","run_mvtec","run_transfer","run_transfer_clip"]):
+                ["run_robustness","run_mvtec","run_transfer","run_transfer_clip","run_resolution"]):
                 busy.append(process.pid)
         except (psutil.NoSuchProcess,psutil.AccessDenied):
             continue
     if busy:
         raise SystemExit(f"Wait for concurrent model experiments before benchmarking: {busy}")
     manifest=pd.read_csv(args.manifest)
+    if args.normal_validation:
+        manifest=manifest[(manifest.scenario=="Corridors") & (manifest.split=="val")]
+        if manifest.empty or (manifest.label!=0).any():
+            raise ValueError("Need normal Corridors validation frames")
     if len(manifest)<args.samples:
         raise ValueError("Not enough distinct benchmark frames")
     selected=manifest.iloc[np.linspace(0,len(manifest)-1,args.samples).round().astype(int)]
@@ -60,7 +73,8 @@ def main():
             torch.cuda.reset_peak_memory_stats()
         start=time.perf_counter()
         from app.detectors import PatchcoreDetector
-        api.detector=PatchcoreDetector(os.environ.get("PATCHCORE_CKPT") or api.CONFIG["ckpt"], api.HERE / "_work")
+        api.detector=PatchcoreDetector(args.checkpoint or os.environ.get("PATCHCORE_CKPT") or api.CONFIG["ckpt"],
+            args.output / "_work", image_size=args.image_size, accelerator=args.accelerator, pre_trained=False)
         initialization_ms=(time.perf_counter()-start)*1000
         start=time.perf_counter()
         api.analyse_frame(images[0])
@@ -70,7 +84,10 @@ def main():
         rows=[]
         for row,image in zip(selected.itertuples(),images):
             start=time.perf_counter()
+            if torch.cuda.is_available(): torch.cuda.synchronize()
+            start=time.perf_counter()
             result=api.analyse_frame(image)
+            if torch.cuda.is_available(): torch.cuda.synchronize()
             elapsed=(time.perf_counter()-start)*1000
             rows.append(dict(frame_id=int(row.frame_id),frame_pipeline_ms=elapsed,
                              model_call_ms=result["latency_ms"]))
@@ -88,6 +105,9 @@ def main():
             "model_parameters_bytes":sum(p.numel()*p.element_size() for p in model.parameters()),
             "model_buffers_bytes":sum(b.numel()*b.element_size() for b in model.buffers()),
             "gpu_peak_allocated_bytes":torch.cuda.max_memory_allocated() if torch.cuda.is_available() else None,
+            "input_image_size":args.image_size, "requested_accelerator":args.accelerator,
+            "normal_validation_only":args.normal_validation,
+            "decision_policy_note":"Existing application policy used only to measure execution cost; not calibrated for candidate model",
             "device":str(next(model.parameters()).device),"torch_threads":torch.get_num_threads(),
             "platform":platform.platform(),"processor":platform.processor(),
             "logical_cpus":psutil.cpu_count(),"physical_cpus":psutil.cpu_count(logical=False),

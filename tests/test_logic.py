@@ -4,7 +4,7 @@ import numpy as np
 
 from app.quality import quality_flags, quality_metrics
 from experiments.calibration_policy import pick_halt
-from scripts.phase5_robustness import degrade
+from experiments.robustness import corrupt
 
 
 def scene(seed=0):
@@ -67,10 +67,10 @@ def test_halt_never_triggers_when_no_threshold_is_precise_enough():
 def test_degradations_do_what_they_say():
     img = np.full((512, 512, 3), 200, np.uint8)
     img[:, ::8] = 80  # vertical stripes: the blur is horizontal, so it can smooth these
-    assert degrade(img, "blur", 25, 0).std() < img.std()
-    assert abs(degrade(img, "brightness", 0.5, 0).mean() - img.mean() * 0.5) < 2
+    assert corrupt(img, "motion_25", 0).std() < img.std()
+    assert abs(corrupt(img, "dark_0.5", 0).mean() - img.mean() * 0.5) < 2
     flat = np.full((512, 512, 3), 200, np.uint8)
-    occluded = degrade(flat, "occlusion", 0.25, 7)
+    occluded = corrupt(flat, "occlusion_25", 7)
     black = (occluded[..., 0] == 0).mean()
     assert 0.24 < black < 0.26
-    assert (degrade(flat, "occlusion", 0.25, 7) == occluded).all()  # same seed, same square
+    assert (corrupt(flat, "occlusion_25", 7) == occluded).all()  # same seed, same square

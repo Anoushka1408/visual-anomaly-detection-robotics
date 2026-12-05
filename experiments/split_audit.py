@@ -4,6 +4,9 @@ Run: python -m experiments.split_audit --dest C:/hazards_raw_subset
 Optional --provenance validates a proposed recording-level assignment.
 """
 import argparse
+import hashlib
+import io
+import zipfile
 import json
 from pathlib import Path
 
@@ -52,18 +55,34 @@ def validate_provenance(rows):
             "limitation": "Requires external verification of recording IDs, prior-use declarations, image hashes and complete checkpoint training membership."}
 
 
+def read_audit_input(path, archive, member):
+    """Read current local evidence or its preserved archive copy; never execute it."""
+    if path.is_file():
+        return path.read_bytes()
+    with zipfile.ZipFile(archive) as bundle:
+        return bundle.read(member)
+
+
 def audit(root, dest):
     root, dest = Path(root), Path(dest)
     paths = {"subset_manifest": dest / "manifest.csv",
              "phase4_scores": root / "results/phase4_scores.csv",
-             "temporal_scores": root / "results/temporal/scores.csv",
+             "temporal_scores": root / "results/_work/temporal/scores.csv",
              "threshold_script": root / "scripts/make_thresholds.py",
              "stretch_script": root / "scripts/phase4_bootstrap.py",
              "clip_script": root / "scripts/phase2_clip_knn_baseline.py",
              "clip_results": root / "results/phase2_results.json"}
-    manifest = pd.read_csv(paths["subset_manifest"])
-    scores = pd.read_csv(paths["phase4_scores"])
-    temporal = pd.read_csv(paths["temporal_scores"])
+    archived = {
+        "phase4_scores": "phase4_scores.csv", "temporal_scores": "temporal/scores.csv",
+        "clip_results": "phase2_results.json",
+        **{name: "archive/2026-12-06/source/" + path.relative_to(root).as_posix()
+           for name, path in paths.items() if name.endswith("_script")},
+    }
+    data = {name: (read_audit_input(path, root / "results/evidence.zip", archived[name])
+                   if name in archived else path.read_bytes()) for name, path in paths.items()}
+    manifest = pd.read_csv(io.BytesIO(data["subset_manifest"]))
+    scores = pd.read_csv(io.BytesIO(data["phase4_scores"]))
+    temporal = pd.read_csv(io.BytesIO(data["temporal_scores"]))
     test = scores[scores.split == "test"]
     selected = test[test.frame_id % 25 == 0]  # historical default, not new calibration
     exposed = set(test.frame_id)
@@ -72,7 +91,9 @@ def audit(root, dest):
     windows["phase4_exact_frame_overlap"] = temporal.assign(exposed=temporal.frame_id.isin(exposed)).groupby("window").exposed.sum()
     metadata = root / "data/hazards_robots/metadata/metadata"
     inventory = {p.name: list(pd.read_csv(p, nrows=0).columns) for p in sorted(metadata.glob("*.csv"))}
-    inputs = {name: {"path": str(path), "sha256": sha256(path)} for name, path in paths.items()}
+    inputs = {name: {"path": str(path), "sha256": hashlib.sha256(data[name]).hexdigest(),
+                     "archive_member": archived.get(name) if not path.is_file() else None}
+              for name, path in paths.items()}
     report = {
         "status": "blocked_for_independent_calibration",
         "inputs": inputs,
@@ -86,7 +107,7 @@ def audit(root, dest):
             "previously_evaluated_frames": len(temporal)},
         "metadata_columns": inventory,
         "metadata_sha256": {p.name: sha256(p) for p in sorted(metadata.glob("*.csv"))},
-        "previous_clip_test_frames": json.loads(paths["clip_results"].read_text())["n_test"],
+        "previous_clip_test_frames": json.loads(data["clip_results"])["n_test"],
         "blockers": [
             "Existing Halt threshold uses phase4 test labels; those labels cannot form a fresh final test.",
             "Existing temporal windows have already been evaluated and compared across settings.",
@@ -106,7 +127,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dest", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--output", type=Path, default=Path("results/calibration_audit"))
+    parser.add_argument("--output", type=Path, default=Path("results/_work/calibration_audit"))
     parser.add_argument("--provenance", type=Path)
     args = parser.parse_args()
     report, windows = audit(args.root, args.dest)

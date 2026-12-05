@@ -10,24 +10,37 @@ from experiments.artifacts import sha256, write_json
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--results", type=Path, default=Path("results"))
-    parser.add_argument("--output", type=Path, default=Path("results/tracking/_work"))
-    parser.add_argument("--receipt", type=Path, default=Path("results/tracking/export.json"))
+    parser.add_argument("--results", type=Path, default=Path("results/_work/restored"))
+    parser.add_argument("--output", type=Path, default=Path("results/_work/tracking"))
+    parser.add_argument("--receipt", type=Path, default=Path("results/_work/tracking/export.json"))
+    parser.add_argument("--archive", type=Path, help="Read compact archived evidence into ignored working storage")
     args = parser.parse_args()
+    if args.archive:
+        from scripts.restore_results import restore
+        args.results = args.output / "inputs"
+        restore(args.archive, args.results)
     # Explicit allowlist excludes raw datasets, images, checkpoints and credentials.
     folders = ["temporal_robustness", "mvtec_reference/bottle",
                "mvtec_reference/cable", "mvtec_reference/carpet",
-               "scenario_transfer", "scenario_transfer_clip", "scenario_comparison"]
+               "scenario_transfer", "scenario_transfer_clip", "scenario_comparison",
+               "autoencoder_subset", "autoencoder_full_budget", "patchcore_full_corridors",
+               "resolution_comparison"]
     sources = []
     for folder in folders:
         directory = args.results / folder
         status = directory / "run.json"
-        if status.exists() and json.loads(status.read_text())["status"] == "complete":
+        if status.exists() and json.loads(status.read_text())["status"] in {"complete", "adapted_subset_complete",
+                "full_budget_complete", "full_corridors_complete", "resolution_comparison_complete"}:
             sources.extend(p for p in [status, directory / "identity.json",
-                                       directory / "comparison.csv"] if p.is_file())
+                                       directory / "comparison.csv", directory / "metrics.csv",
+                                       directory / "per_class.csv", directory / "runtime.csv",
+                                       directory / "protocol.json"] if p.is_file())
     runtime = args.results / "runtime/summary.json"
     if runtime.is_file():
         sources.append(runtime)
+    for size in [256, 512]:
+        runtime = args.results / "runtime_resolution" / str(size) / "summary.json"
+        if runtime.is_file(): sources.append(runtime)
     if not sources:
         raise SystemExit("No completed measurements to export")
     import wandb

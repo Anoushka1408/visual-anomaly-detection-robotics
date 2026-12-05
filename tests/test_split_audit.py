@@ -47,3 +47,16 @@ def test_duplicate_identity_rejected():
 def test_missing_provenance_rejected():
     with pytest.raises(ValueError, match="Missing"):
         validate_provenance(manifest().drop(columns="recording_id"))
+
+
+def test_audit_can_read_retired_source_from_archive(tmp_path):
+    from zipfile import ZipFile
+    from experiments.split_audit import read_audit_input
+    archive = tmp_path / "evidence.zip"
+    member = "archive/2026-12-06/source/scripts/make_thresholds.py"
+    with ZipFile(archive, "w") as z:
+        z.writestr(member, b"historical source, not executed")
+    path = tmp_path / "removed.py"
+    assert read_audit_input(path, archive, member) == b"historical source, not executed"
+    path.write_bytes(b"local override")
+    assert read_audit_input(path, archive, member) == b"local override"

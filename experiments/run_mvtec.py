@@ -52,8 +52,8 @@ def crop_mask(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path("datasets/MVTecAD"))
-    parser.add_argument("--output", type=Path, default=Path("results/mvtec_reference"))
+    parser.add_argument("--root", type=Path, default=Path("data/MVTecAD"))
+    parser.add_argument("--output", type=Path, default=Path("results/_work/mvtec_reference"))
     parser.add_argument("--categories", nargs="+", default=["bottle","cable","carpet"])
     parser.add_argument("--conditions", nargs="*", choices=list(CONDITIONS), default=[])
     parser.add_argument("--batch", type=int, default=8)

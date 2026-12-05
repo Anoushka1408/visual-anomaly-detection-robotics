@@ -22,8 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dest", type=Path, required=True)
-    parser.add_argument("--source", type=Path, default=ROOT / "results/temporal")
-    parser.add_argument("--output", type=Path, default=ROOT / "results/temporal_robustness")
+    parser.add_argument("--source", type=Path, default=ROOT / "results/_work/temporal")
+    parser.add_argument("--output", type=Path, default=ROOT / "results/_work/temporal_robustness")
     parser.add_argument("--config", type=Path, default=ROOT / "app/config.json")
     parser.add_argument("--conditions", nargs="+", choices=list(CONDITIONS), default=list(CONDITIONS))
     parser.add_argument("--batch", type=int, default=8)

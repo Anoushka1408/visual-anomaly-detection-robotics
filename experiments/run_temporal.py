@@ -27,7 +27,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dest", type=Path, required=True)
     ap.add_argument("--meta-dir", type=Path, default=ROOT / "data/hazards_robots/metadata/metadata")
-    ap.add_argument("--output", type=Path, default=ROOT / "results/temporal")
+    ap.add_argument("--output", type=Path, default=ROOT / "results/_work/temporal")
     ap.add_argument("--ckpt", type=Path)
     ap.add_argument("--config", type=Path, default=ROOT / "app/config.json")
     ap.add_argument("--seed", type=int, default=0)

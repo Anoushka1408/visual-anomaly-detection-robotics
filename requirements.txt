@@ -2,7 +2,7 @@
 # Observed historical pins: requirements-tested.txt (not a portable lockfile).
 
 # Model and numerical evaluation
-anomalib[core]>=2.6.2
+anomalib>=2.6.2
 torch>=2.1.0
 torchvision>=0.16.0
 numpy>=1.26.0
