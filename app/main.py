@@ -57,7 +57,8 @@ lock = threading.Lock()
 async def lifespan(app):
     global detector
     detector = (MockDetector(CONFIG["caution"]) if MOCK else
-                PatchcoreDetector(os.environ.get("PATCHCORE_CKPT") or CONFIG["ckpt"], HERE / "_work"))
+                PatchcoreDetector(os.environ.get("PATCHCORE_CKPT") or CONFIG["ckpt"], HERE / "_work",
+                                  pre_trained=False))
     if not MOCK:  # warm-up: loads the checkpoint now, so the first upload is not slow
         print("Loading model checkpoint...")
         detector.run(np.full((512, 512, 3), 128, np.uint8))

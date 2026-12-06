@@ -31,6 +31,8 @@ class PatchcoreDetector:
             raise ValueError("Supported image sizes are 256 and 512")
         if accelerator not in ("auto", "cpu", "gpu"):
             raise ValueError("Unsupported accelerator")
+        if not Path(checkpoint).is_file():
+            raise FileNotFoundError(f"PatchCore checkpoint not found: {checkpoint}")
         from anomalib.engine import Engine
         from anomalib.models import Patchcore
         self.model = Patchcore(pre_trained=pre_trained, post_processor=False,

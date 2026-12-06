@@ -50,6 +50,33 @@ jobs:
           done
           docker logs hazard-api-check
           exit 1
+      - name: Prepare real-model integration fixture offline
+        run: |
+          mkdir -p "$RUNNER_TEMP/model-check"
+          docker run --rm --network none \
+            -v "$RUNNER_TEMP/model-check:/check" \
+            -v "$PWD/tests/check_container.py:/check_runner.py:ro" \
+            -e PYTHONPATH=/srv -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 \
+            hazard-api python /check_runner.py --prepare --output /check
+      - name: Start real-model container offline
+        run: |
+          docker run -d --name hazard-api-real --network none \
+            -v "$RUNNER_TEMP/model-check:/check" \
+            -v "$PWD/tests/check_container.py:/check_runner.py:ro" \
+            -e PATCHCORE_CKPT=/check/model.ckpt -e PYTHONPATH=/srv \
+            -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 hazard-api
+      - name: Check real image and clip inference parity
+        run: docker exec hazard-api-real python /check_runner.py --verify --output /check
+      - name: Preserve integration receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-inference-check
+          path: |
+            ${{ runner.temp }}/model-check/reference.json
+            ${{ runner.temp }}/model-check/verification.json
+      - name: Real-model logs
+        if: always()
+        run: docker logs hazard-api-real || true
       - name: Stop container
         if: always()
-        run: docker rm -f hazard-api-check || true
+        run: docker rm -f hazard-api-check hazard-api-real || true

@@ -5,8 +5,8 @@
 # Run:    docker run -p 8000:8000 -v <folder containing model.ckpt>:/model hazard-api
 # Then open http://127.0.0.1:8000
 #
-# The model checkpoint is not part of the image (137 MB). Mount the folder that holds it,
-# named model.ckpt. The first start also downloads the WideResNet-50 weights, so it needs internet.
+# The complete fitted checkpoint is not part of the image. Mount its folder with
+# the file named model.ckpt. Inference restores all weights without downloading them.
 FROM python:3.12-slim
 
 WORKDIR /srv
