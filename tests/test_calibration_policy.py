@@ -118,3 +118,85 @@ def test_calibration_cli_records_inputs_and_preserves_candidate(tmp_path, monkey
     with pytest.raises(SystemExit):
         main()
     assert output.read_bytes() == original
+
+
+def evaluation_inputs():
+    import pandas as pd
+    provenance, calibration = candidate_inputs()
+    extra = dict(source="heldout", frame_id=4, recording_id="r2", split="test", sha256="e"*64, prior_use=0)
+    provenance = pd.concat([provenance, pd.DataFrame([extra])], ignore_index=True)
+    test = pd.DataFrame([
+        dict(source="heldout", frame_id=3, sha256="d"*64, score=9., label=1),
+        dict(source="heldout", frame_id=4, sha256="e"*64, score=11., label=0),
+    ])
+    return provenance, calibration, test
+
+
+def test_frozen_evaluation_does_not_optimize_on_test():
+    from experiments.calibration_policy import calibrate_candidate, evaluate_candidate
+    provenance, calibration, test = evaluation_inputs()
+    candidate = calibrate_candidate(provenance, calibration, 5.)
+    result = evaluate_candidate(provenance, test, candidate)
+    assert result["halt"] == candidate["halt"] == 10.
+    assert (result["tp"], result["fp"], result["fn"], result["tn"]) == (0, 1, 1, 0)
+    assert result["halt_f1"] == 0.
+    assert not result["threshold_optimized_on_test"]
+    assert not result["independent_validation"]
+
+
+def test_frozen_evaluation_rejects_calibration_scores():
+    from experiments.calibration_policy import calibrate_candidate, evaluate_candidate
+    provenance, calibration, test = evaluation_inputs()
+    candidate = calibrate_candidate(provenance, calibration, 5.)
+    with pytest.raises(ValueError, match="test identities"):
+        evaluate_candidate(provenance, calibration, candidate)
+
+
+@pytest.mark.parametrize("changed", ["checkpoint", "provenance"])
+def test_evaluation_cli_rejects_changed_frozen_inputs(tmp_path, monkeypatch, changed):
+    import json
+    from experiments.artifacts import sha256
+    from experiments.calibration_policy import calibrate_candidate, main
+    provenance, calibration, test = evaluation_inputs()
+    provenance.to_csv(tmp_path / "provenance.csv", index=False)
+    test.to_csv(tmp_path / "scores.csv", index=False)
+    checkpoint = tmp_path / "checkpoint"
+    checkpoint.write_bytes(b"synthetic checkpoint")
+    candidate = calibrate_candidate(provenance, calibration, 5.)
+    candidate["inputs"] = {"provenance": {"sha256": sha256(tmp_path / "provenance.csv")},
+                           "checkpoint": {"sha256": sha256(checkpoint)}}
+    (tmp_path / "candidate.json").write_text(json.dumps(candidate))
+    path = checkpoint if changed == "checkpoint" else tmp_path / "provenance.csv"
+    path.write_bytes(path.read_bytes() + b"changed")
+    monkeypatch.setattr("sys.argv", ["calibration_policy", "--evaluate", str(tmp_path / "candidate.json"),
+        "--provenance", str(tmp_path / "provenance.csv"), "--scores", str(tmp_path / "scores.csv"),
+        "--checkpoint", str(checkpoint), "--output", str(tmp_path / "evaluation.json")])
+    with pytest.raises(SystemExit):
+        main()
+    assert not (tmp_path / "evaluation.json").exists()
+
+
+def test_evaluation_cli_keeps_candidate_unchanged(tmp_path, monkeypatch):
+    import json
+    from experiments.artifacts import sha256
+    from experiments.calibration_policy import calibrate_candidate, main
+    provenance, calibration, test = evaluation_inputs()
+    provenance.to_csv(tmp_path / "provenance.csv", index=False)
+    test.to_csv(tmp_path / "scores.csv", index=False)
+    checkpoint = tmp_path / "checkpoint"
+    checkpoint.write_bytes(b"synthetic checkpoint")
+    candidate = calibrate_candidate(provenance, calibration, 5.)
+    candidate["inputs"] = {"provenance": {"sha256": sha256(tmp_path / "provenance.csv")},
+                           "checkpoint": {"sha256": sha256(checkpoint)}}
+    candidate_path = tmp_path / "candidate.json"
+    candidate_path.write_text(json.dumps(candidate))
+    original = candidate_path.read_bytes()
+    output = tmp_path / "evaluation.json"
+    monkeypatch.setattr("sys.argv", ["calibration_policy", "--evaluate", str(candidate_path),
+        "--provenance", str(tmp_path / "provenance.csv"), "--scores", str(tmp_path / "scores.csv"),
+        "--checkpoint", str(checkpoint), "--output", str(output)])
+    main()
+    report = json.loads(output.read_text())
+    assert report["candidate_sha256"] == sha256(candidate_path)
+    assert report["halt_f1"] == 0.
+    assert candidate_path.read_bytes() == original
