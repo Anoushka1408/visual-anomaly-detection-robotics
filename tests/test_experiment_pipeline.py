@@ -128,3 +128,24 @@ def test_infeasible_delay_cap_is_reported_as_fallback():
     chosen = choose(grid, delay_cap=20, max_loss=0.1)
     assert not chosen.selection_feasible
     assert chosen.halt_frames == 1
+
+
+def test_halt_f1_crossfit_fits_only_opposite_fold(tmp_path):
+    from experiments.fsm import halt_f1_crossfit
+    metadata(tmp_path)
+    man = plan_sequences(tmp_path, windows=3, normal_windows=3, pre=6, post=12, min_hazard=6)
+    man["score"] = np.where(man.label == 0, 40., 70.)
+    results, predictions, fitted, assignment = halt_f1_crossfit(man)
+    assert len(results) == 4 and len(predictions) == 2*len(man)
+    assert (results.halt_f1 == 1).all()
+    for model in fitted:
+        assert set(model["calibration_windows"]).isdisjoint(model["evaluation_windows"])
+        assert model["caution"] == 40. and model["halt"] == 70.
+    # Change only fold 0 scores; its own fitted thresholds/settings must not change.
+    changed = man.copy()
+    held_names = set(assignment.loc[assignment.test_fold == 0, "window"])
+    changed.loc[changed.window.isin(held_names), "score"] += 100
+    _, _, refitted, _ = halt_f1_crossfit(changed)
+    assert refitted[0] == fitted[0]
+    for _, rows in predictions.groupby("rule"):
+        assert not rows.frame_id.duplicated().any()

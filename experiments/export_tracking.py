@@ -24,17 +24,19 @@ def main():
                "mvtec_reference/cable", "mvtec_reference/carpet",
                "scenario_transfer", "scenario_transfer_clip", "scenario_comparison",
                "autoencoder_subset", "autoencoder_full_budget", "patchcore_full_corridors",
-               "resolution_comparison"]
+               "resolution_comparison", "false_alarm_study", "halt_f1_retrospective"]
     sources = []
     for folder in folders:
         directory = args.results / folder
         status = directory / "run.json"
         if status.exists() and json.loads(status.read_text())["status"] in {"complete", "adapted_subset_complete",
-                "full_budget_complete", "full_corridors_complete", "resolution_comparison_complete"}:
+                "full_budget_complete", "full_corridors_complete", "resolution_comparison_complete", "retrospective_complete"}:
             sources.extend(p for p in [status, directory / "identity.json",
                                        directory / "comparison.csv", directory / "metrics.csv",
                                        directory / "per_class.csv", directory / "runtime.csv",
-                                       directory / "protocol.json"] if p.is_file())
+                                       directory / "protocol.json", directory / "pooled.csv",
+                                       directory / "calibration.json", directory / "means.csv",
+                                       directory / "thresholds.json"] if p.is_file())
     runtime = args.results / "runtime/summary.json"
     if runtime.is_file():
         sources.append(runtime)
