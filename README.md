@@ -33,8 +33,20 @@ Thresholds use each model's 95th-percentile normal-validation score.
 
 These are exploratory results on exposed data. Training/pretraining and scoring
 methods differ between AE, PatchCore and DINOv2. Exact historical AE reproduction,
-independent HALT-F1 validation and actual Docker execution remain open. Negative
+independent recording-level HALT-F1 validation remain open. Docker build and offline
+real-model integration checks have passed. Negative
 results are retained, not removed to make the experiment look better.
+
+The completed retrospective HALT-F1 study fits thresholds on one group of windows
+and evaluates the other, then swaps groups. Across 2,700 frames, FSM persistence
+reduces false-HALT episodes from 15 to 3 while hazardous-frame recall falls from
+69.33% to 66.33%. Both rules detect all six annotated onsets. These windows were
+previously examined; this is not independent validation, and no policy was deployed.
+
+A separate normal-validation threshold study reduces DINOv2 false positives from
+13.66% to 5.39%, with recall changing from 90.88% to 85.04% and accuracy to 90.15%.
+The combined DINO/PatchCore confirmation rule loses too much recall and is rejected.
+All three seeds and the failed candidate are preserved in the evidence archive.
 
 AUROC measures ranking across thresholds; accuracy measures correct decisions at
 one threshold. Recall is the fraction of hazards flagged. False-positive rate is
@@ -101,7 +113,7 @@ There is now **one dataset directory inside the repository: `data/`**.
 | `hazards_original_subset/Factory/`, `Tunnel/` | Original scenario-transfer image samples |
 | `hazards_corridors_s8/` | 64px images used by the autoencoder study |
 | `hazards_robots/` | Later-release metadata, precomputed embeddings and validation data |
-| `MVTecAD/` | Industrial reference images and pixel masks; moved from the old `datasets/` folder |
+| `MVTecAD/` | Bottle, cable and carpet reference images and pixel masks |
 
 `train`, `val` and `test` mean normal fitting data, calibration data and evaluation
 data respectively. A manifest records image identities and labels. These datasets
@@ -116,6 +128,7 @@ it was not moved because the installed checkpoint and historical manifests use i
 python -m experiments.summarize_transfer --resolution
 python -m experiments.summarize_transfer --full-corridors
 python scripts/restore_results.py
+python -m experiments.fsm --halt-f1 --output results/_work/halt_f1_new
 ```
 
 The first two commands verify saved evidence and regenerate tables and figures in

@@ -8,6 +8,6 @@
   },
   "ckpt": "C:\\hazards_raw_subset\\patchcore_run\\Patchcore\\v1\\weights\\lightning\\model.ckpt",
   "min_halt_precision": 0.99,
-  "note": "Caution = 95th pct of clean validation scores. Halt = lowest score with >= min_halt_precision of flagged frames being real hazards.",
-  "quality_note": "Cross-fitted calibration on train+val+test recordings, margin 0.0. Pooled held-out clean false flags 3.3%. Reliably caught: bright_1.6, dark_0.5, occlusion_10%, occlusion_25%. Not reliably caught: blur_25, blur_9."
+  "note": "Historical exploratory policy: Caution uses normal validation; Halt was selected using previously evaluated test labels. The retrospective HALT-F1 study does not replace this demo policy.",
+  "quality_note": "Retrospective quality calibration used train/val/test data; recording independence is unverified. Reported held-out clean false flags: 3.3%. Reliable within that study: bright_1.6, dark_0.5, occlusion_10%, occlusion_25%. Not reliable: blur_25, blur_9."
 }

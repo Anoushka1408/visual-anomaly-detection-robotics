@@ -24,11 +24,11 @@ reproduction of the historical published baseline are not complete.
 | Corridors ? Factory/Tunnel | WRN50 and CLIP evaluated on identical original-scenario samples | Measured; source thresholds fail on target normal frames |
 | Blur, illumination and occlusion robustness | Eight conditions, persistent/burst schedules, raw plus temporal variants | Measured; assumptions and exposure limits below |
 | FSM and false-alarm/delay trade-off | State logic, persistence grid and exploratory cross-fit | Implemented and measured retrospectively |
-| Validation-calibrated HALT F1 (section 7.7) | Tie-safe F1 optimisation and provenance checks | **Not complete:** needs appropriate labelled calibration and untouched test recordings |
+| Validation-calibrated HALT F1 (section 7.7) | Threshold fitting and FSM selection on calibration folds; held-out-window metrics | Retrospective experiment complete; independent recording-level validation remains unfulfilled |
 | API + React/TypeScript demo | Image/clip upload, heatmap, separate raw/smoothed/FSM/quality states | Implemented; behaviour recommendations, not physical robot control |
 | Runtime and memory | Paired CPU app timings and separate T4 batch measurements | Measured; no numeric speed target is specified in the proposal |
 | Python 3.12 | Full test suite and both real checkpoints checked on Windows CPU | Verified inference smoke; not a full retraining study |
-| Docker + CI | Container definition and build/mock-startup CI job | **Execution unverified:** no local Docker runtime or successful job evidence |
+| Docker + CI | Linux container build, mock startup and offline real-model image/clip parity with synthetic fixture | CI verified; trained research checkpoint also checked through local Windows API, not cross-platform checkpoint parity |
 | Experiment tracking | Checksummed JSON/CSV provenance and W&B offline export | Complete offline; no external upload claimed |
 | Final submission/public repo | One README, separate report, original proposal, compact evidence and source | Final formatting, professor feedback and publication still require completion |
 
@@ -256,7 +256,7 @@ current temporal windows have been evaluated, and metadata does not establish
 original recording IDs. The user reported no new recordings. Normal-only validation
 cannot optimise HALT F1 because it has no positive hazard examples.
 
-To finish section 7.7 defensibly:
+To establish independent validation beyond the retrospective section 7.7 experiment:
 
 1. Obtain verified recording identities, checkpoint training membership, labelled
    calibration recordings and untouched labelled test recordings.
@@ -270,6 +270,30 @@ quality gate may escalate a recommendation separately from anomaly scoring; its
 historical calibration also does not establish independence. No threshold or app
 checkpoint was replaced to make selected demo images look better.
 
+The completed HALT-F1 study uses two deterministic folds of the 18 existing
+nonoverlapping windows. Within each fold, Caution is the 95th percentile of
+calibration normal scores; Halt maximizes frame-level F1 on calibration labels,
+strictly above Caution. The existing persistence grid is selected on that same
+calibration fold. Each window is evaluated once per rule using the opposite
+fold's thresholds and settings. The app configuration is unchanged.
+
+| Pooled out-of-fold measurement | Calibrated per-frame cutoff | Calibrated FSM |
+| --- | ---: | ---: |
+| HALT F1 | 0.7894 | 0.7804 |
+| Hazardous-frame recall | 69.33% | 66.33% |
+| HALT precision | 91.63% | 94.76% |
+| Normal frames in HALT | 1.81% | 1.05% |
+| False-HALT episodes | 15 | 3 |
+| Detected annotated onsets | 6/6 | 6/6 |
+
+Fold-specific median HALT delays increase from 0 to 4 and from 24 to 25 sampled
+frames. These medians are not averaged into a pooled latency. Only six onsets are
+available. No verified source frame rate or independent recording identities are
+claimed. F1 maximization applies to the per-frame threshold on calibration data;
+the persistence rule trades recall/F1 for fewer false stops. Evidence, fold
+assignments, per-frame predictions and calibration receipts are under
+`halt_f1_retrospective/` in `results/evidence.zip`.
+
 The API supports bounded frame/clip analysis and shows a behaviour recommendation.
 There is no physical robot integration, live streaming or proven safe closed loop.
 The 512px candidate is not the default deployed app model. A demo illustrates
@@ -277,7 +301,7 @@ behaviour; the saved full-test tables establish the reported performance.
 
 Other submission limits: one exploratory resolution seed; correlated frames;
 limited temporal/MVTec coverage; disputed class names; incomplete historical AE
-settings; no actual Docker build/run evidence. Expected hypotheses need not all be
+settings; no cross-platform parity measurement for the trained research checkpoint. Expected hypotheses need not all be
 confirmed. Negative transfer results and accuracy/speed trade-offs are valid findings.
 
 ## 8. Reproducibility and evidence map
@@ -498,3 +522,9 @@ image/clip browser checks pass with external requests blocked. The archived-sour
 calibration audit, restored-evidence path, main resolution comparison and consolidated
 FSM command were exercised successfully. Model weights and deployment thresholds
 were not changed.
+
+The later data cleanup retained the three measured MVTec categories and removed
+twelve unused categories plus three byte-verified redundant Hazards&Robots ZIPs.
+It removed 4,663,810,864 logical bytes. All retained MVTec images/masks and the
+demo checkpoint were checked; model weights and thresholds were unchanged.
+The cleanup inventory and receipt are archived under `data_cleanup/2026-12-06/`.
