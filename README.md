@@ -68,9 +68,17 @@ running; Ctrl+C stops it. The historical demo checkpoint matches the existing
 exploratory app policy. Do not substitute DINOv2 or the 512px candidate weights
 without a compatible adapter and candidate-specific calibration.
 
-Three rehearsed examples are in `results/_work/demo_images/`: a normal image,
-a detected hazard and a missed hazard. Their `demo.json` records source labels,
-selection and real API responses. They illustrate behaviour, not accuracy.
+The dashboard has two views: **Live inspection** runs uploaded images, clips or
+three built-in labelled examples through the API. **Research findings** compares
+verified model results, detection/false-alarm trade-offs and per-hazard failures.
+Clip analysis includes raw/smoothed score traces and a state timeline. The selected
+examples include a missed hazard and are illustrations, not an accuracy estimate.
+Dataset attribution and image hashes accompany the small example assets.
+
+Research charts are generated from `results/evidence.zip` using
+`python -m experiments.dashboard_data`. Rebuild them after changing the cited
+evidence; tests check that displayed values match the archive. They represent
+research candidates, not the historical model running in the live demo.
 
 For interface-only testing without weights, set `$env:MOCK = "1"` before starting
 the server. Mock scores have no scientific meaning. Remove `MOCK` and restart to
@@ -105,15 +113,36 @@ not a complete cross-platform dependency lock.
 | `results/` | `summary.csv`, `evidence.zip`, and ignored `_work/` storage |
 | `docs/` | One project report and the original proposal |
 
-There is now **one dataset directory inside the repository: `data/`**.
+Data is organised into two independent study groups:
 
-| Data subfolder | What to find there |
+```text
+data/
+  robot/
+    original_64/     # Older Corridors images: autoencoder baseline
+    original_512/    # Older robot images: PatchCore and scenario transfer
+    corridors_v3/   # Newer robot release: separate experiments
+  industrial/
+    mvtec/           # Bottle, cable and carpet: industrial reference only
+```
+
+**What should be compared with what?**
+
+| Question | Correct comparison |
 | --- | --- |
-| `hazards_original_subset/Corridors/test/` | Actual 512px robot JPEGs; start here to view examples |
-| `hazards_original_subset/Factory/`, `Tunnel/` | Original scenario-transfer image samples |
-| `hazards_corridors_s8/` | 64px images used by the autoencoder study |
-| `hazards_robots/` | Later-release metadata, precomputed embeddings and validation data |
-| `MVTecAD/` | Bottle, cable and carpet reference images and pixel masks |
+| Is PatchCore better than the adapted autoencoder? | Compare predictions for the **same original Corridors test-frame IDs**; disclose different training budgets and image sizes. |
+| Does higher resolution help? | PatchCore 256px vs 512px using the **same training/test images and memory-vector budget**. |
+| Do DINOv2 features help? | DINOv2 vs PatchCore within the **same dataset release and test identities**; show both detection and false alarms. |
+| Does the robot model transfer to another environment? | Fit on original Corridors; evaluate separately on original Factory and Tunnel. This measures transfer, not interchangeable test sets. |
+| Does the method work on industrial defects? | Evaluate MVTec separately, within each industrial category. Never mix its scores with robot scores. |
+
+**Do not mix older and newer robot releases into one performance comparison.**
+The pending v3.1 study fits, calibrates and tests within v3.1. Earlier v1 results
+stay separate. Likewise, a high MVTec score does not establish robot performance.
+
+Training teaches normal appearance; validation sets thresholds; testing measures
+performance. A local folder may contain only a selected subset, not every image
+used by every historical experiment. For robot examples, start with
+`data/robot/original_512/Corridors/test/`, or use the dashboard's built-in examples.
 
 `train`, `val` and `test` mean normal fitting data, calibration data and evaluation
 data respectively. A manifest records image identities and labels. These datasets
@@ -150,6 +179,23 @@ study tables; check `source_file` rather than mixing different dataset releases.
 Large checkpoints and working caches stay under ignored `results/_work/` or the
 existing external demo folder.
 
+## Code organisation
+
+- `app/main.py`: API routes; `detectors.py`: model adapters.
+- `app/decisions.py`: smoothing, persistent states and decision rules together.
+- `app/video.py`, `quality.py`, `rendering.py`: clip handling, camera checks and visual output.
+- `app/static/`: dashboard source, generated JavaScript and small findings/example assets.
+- `experiments/runtime.py`: artifact writing, inference and cached scoring together.
+- `experiments/sequences.py`: sequence selection and integrity checks together.
+- `experiments/metrics.py`: event and pixel evaluation together.
+- Other experiment files represent distinct studies or substantive calibration/data tasks.
+
+There are only two maintained Markdown documents: this README and `docs/report.md`.
+Dependency/dataset documentation and frozen archive contents are not project guides.
+Frozen Colab bundles retain their original code, so repository cleanup does not
+change a running experiment. Use fresh output directories for new-code reruns;
+old protocol-bound caches must use their original frozen code.
+
 ## Retained research commands
 
 Use `python -m experiments.<module> --help` for inputs and output options.
@@ -168,11 +214,17 @@ New runs write into `results/_work/`; use fresh directories after code/protocol 
 | Decision persistence / calibration exposure | `fsm`, `split_audit` |
 | CPU app timing / offline tracking | `benchmark_runtime`, `export_tracking` |
 
-Only `scripts/colab.ipynb` remains as the visible notebook. It reproduces the
-completed DINOv2 study using its **frozen** `colab_foundation.zip` bundle. Its code
-is the measured snapshot, not automatically replaced by repository cleanup. The
-old AE/resolution notebook sections and numbered phase scripts are archived.
-Do not rerun completed GPU experiments just to view their findings.
+Only `scripts/colab.ipynb` remains as the visible notebook. It now runs the
+matched v3.1 study with **`colab_consistent_release.zip`**: 600 shared normal
+training images, the official normal validation split, and a fixed stratified
+test subset. Both PatchCore512 and all three DINOv2 seeds refit their memories.
+The paired bundle is generated locally under `results/_work/` and is not in Git.
+The notebook exports `colab_consistent_release_results.zip`; GPU results are pending.
+Completed calibration code, notebook and results are in `results/evidence.zip`
+under `public_calibration/`. Its cross-release thresholds were rejected: original
+Corridors recall fell to 3.10% for PatchCore and 19.29% on average for DINOv2,
+despite zero false positives. Do not mix those thresholds with the older test set.
+Old experiments remain archived; there is no need to rerun them to view findings.
 
 ## Development and history
 
@@ -196,6 +248,7 @@ entries and summary rows are unchanged. Restore historical code into a separate
 work folder if you need it; do not overwrite current files with old snapshots.
 The source backup does not include raw datasets or model weights.
 
-**Next research priority:** diagnose DINOv2's normal-scene false alarms and water
-failures, then obtain representative independent calibration/test evidence.
+**Next research priority:** complete the matched public v3.1 comparison.
+Use one release throughout fitting, calibration and evaluation. This remains
+retrospective: no verified recording-independent test set is claimed.
 The deployed app and its thresholds remain unchanged during this research.

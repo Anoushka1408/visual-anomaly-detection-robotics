@@ -1,6 +1,6 @@
 # Research report and proposal checklist
 
-Current project review: **6 December 2026**. Read the [README](../README.md)
+Current project review: **7 December 2026**. Read the [README](../README.md)
 for setup, data locations, demo commands and result inspection.
 The [original proposal](Revised_Proposal_Visual_Anomaly_Detection.pdf) is preserved.
 All numbers below are measured results, not targets or promises.
@@ -528,3 +528,64 @@ twelve unused categories plus three byte-verified redundant Hazards&Robots ZIPs.
 It removed 4,663,810,864 logical bytes. All retained MVTec images/masks and the
 demo checkpoint were checked; model weights and thresholds were unchanged.
 The cleanup inventory and receipt are archived under `data_cleanup/2026-12-06/`.
+
+
+## Public-data calibration and current completion boundary (7 December 2026)
+
+The returned public-calibration run was verified against its frozen bundle, image
+manifest, model parity checks and recomputed metrics. It used 400 additional v3.1
+images only for calibration and retained the original v1 test scores. It failed:
+PatchCore recall fell from 77.98% to 3.10%; DINOv2 mean recall fell to 19.29%,
+compared with 85.04% under its original normal-validation 99th-percentile rule.
+Both new policies produced zero normal false positives by missing most hazards.
+The new normal-image score distribution was much higher. This is evidence against
+transferring these thresholds across releases, not proof of the specific visual
+cause. These policies were rejected; app settings remain unchanged. Evidence and
+the verification receipt are under `public_calibration/` in the archive.
+
+The next protocol refits both methods on the same 600 v3.1 normal training images,
+calibrates using that release's normal validation split, and evaluates a fixed
+stratified subset of up to 5,344 test images. Validation metadata lists 2,802 IDs,
+but frame 2777 is absent from the published archive: 2,801 are available before
+image-hash screening. The repair preserves the old preparation protocol and
+records the source change. All three DINOv2 seeds and both declared percentile
+policies must be reported. GPU fitting and evaluation are pending Colab access.
+No performance improvement is claimed for this unfinished experiment.
+
+Public data replaces any dependency on private recordings or author replies for
+this extension. This does not fulfil the original independent-recording validation
+claim: official split names and unique hashes cannot prove recording independence.
+Likewise, the adapted AE is retained as an explicitly adapted baseline; unknown
+historical training details are not invented. These are scope limitations to state
+in the submission, not missing code that can be solved by further threshold tuning.
+
+Local work focuses on the dashboard, reproducible result inspection and final
+presentation. Optional portable packaging was removed to keep the maintained
+workflow compact. The dashboard now exposes live examples, raw/smoothed clip traces,
+verified comparisons and class-level gains and failures without new UI dependencies. The existing app demonstrates the historical PatchCore model; a
+future candidate requires its own compatible adapter and calibrated policy before
+deployment. Publication, final submission formatting and any professor-requested
+changes remain separate from completion of the exploratory research software.
+
+
+### Dataset organisation (7 December 2026)
+
+The active local data now has two groups: `data/robot/` and `data/industrial/`.
+The robot group contains `original_64`, `original_512` and `corridors_v3`; the
+industrial group contains `mvtec`. This is a folder reorganisation, not a resplit
+or a new experiment. Active command defaults were updated. Existing relative
+image manifests remain valid; archived absolute paths are preserved as historical
+provenance and must not be interpreted as current local paths. The original
+versus newer release boundary and robot versus industrial boundary are maintained.
+The README contains the short comparison guide.
+
+
+### Module consolidation (7 December 2026)
+
+Seven small helper files were folded into broader responsibility modules:
+`app/decisions.py`, `experiments/runtime.py`, `experiments/sequences.py` and
+`experiments/metrics.py`. Imports and provenance code-file lists were updated.
+The pre-cleanup source and active notebook are preserved under
+`archive/2026-12-07/pre_module_cleanup/` in the evidence archive. Model weights,
+thresholds and frozen Colab input bundles were not changed. The README and this
+report remain the only maintained Markdown documents.

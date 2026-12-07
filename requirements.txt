@@ -1,5 +1,5 @@
 # Full research environment. For lightweight tests use requirements-ci.txt.
-# Observed historical pins: requirements-tested.txt (not a portable lockfile).
+# Historical environment inventories are preserved in results/evidence.zip.
 
 # Model and numerical evaluation
 anomalib>=2.6.2

@@ -1,5 +1,5 @@
 # Not locally validated: Docker is unavailable on the development machine.
-# CI builds this image and smoke-tests mock API startup; real-model container parity remains separate.
+# CI verifies mock startup and offline real-model parity using a synthetic fixture.
 #
 # Build:  docker build -t hazard-api .
 # Run:    docker run -p 8000:8000 -v <folder containing model.ckpt>:/model hazard-api
