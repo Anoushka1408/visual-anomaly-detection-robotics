@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from experiments.localization import localization_metrics
+from experiments.metrics import localization_metrics
 
 
 def test_perfect_and_reversed_maps():

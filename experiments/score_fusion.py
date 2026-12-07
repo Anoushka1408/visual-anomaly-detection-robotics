@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from experiments.artifacts import sha256, write_csv, write_json
+from experiments.runtime import sha256, write_csv, write_json
 
 KEYS = ["scenario", "split", "source_frame_id", "sha256"]
 PROTOCOL = {

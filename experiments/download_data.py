@@ -80,7 +80,7 @@ def download_file(name: str, url: str, expected_md5: str, dest_dir: Path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dest", default="./data/hazards_robots", help="Destination folder")
+    parser.add_argument("--dest", default="./data/robot/corridors_v3", help="Destination folder")
     parser.add_argument("--full", action="store_true", help="Also download training_set.zip (2.9 GB)")
     args = parser.parse_args()
 

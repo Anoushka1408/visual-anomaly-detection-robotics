@@ -137,7 +137,7 @@ def main():
     import json
     from pathlib import Path
     import pandas as pd
-    from experiments.artifacts import sha256, write_json
+    from experiments.runtime import sha256, write_json
 
     parser = argparse.ArgumentParser(description="Fit HALT-F1 on calibration scores, or evaluate a frozen candidate on separate test scores; never deploy it.")
     parser.add_argument("--provenance", type=Path, required=True,

@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 
 from experiments.downloads import fetch_from_zip
-from experiments.planning import plan_sequences
-from experiments.scoring import score_cached
+from experiments.sequences import plan_sequences
+from experiments.runtime import score_cached
 from experiments.sequences import validate_sequences
 
 

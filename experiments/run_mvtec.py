@@ -13,9 +13,9 @@ import pandas as pd
 from PIL import Image
 from sklearn.metrics import accuracy_score, recall_score, roc_auc_score
 
-from experiments.artifacts import sha256, write_csv, write_json
-from experiments.inference import make_loader
-from experiments.localization import localization_metrics
+from experiments.runtime import sha256, write_csv, write_json
+from experiments.runtime import make_loader
+from experiments.metrics import localization_metrics
 from experiments.robustness import CONDITIONS, corrupt, window_seed
 
 
@@ -52,7 +52,7 @@ def crop_mask(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path("data/MVTecAD"))
+    parser.add_argument("--root", type=Path, default=Path("data/industrial/mvtec"))
     parser.add_argument("--output", type=Path, default=Path("results/_work/mvtec_reference"))
     parser.add_argument("--categories", nargs="+", default=["bottle","cable","carpet"])
     parser.add_argument("--conditions", nargs="*", choices=list(CONDITIONS), default=[])
@@ -77,7 +77,7 @@ def main():
             "anomalib": version("anomalib"), "torch": version("torch"),
             "implementation_sha256": sha256(Path(__file__)),
             "corruptions_sha256": sha256(Path(__file__).with_name("robustness.py")),
-            "localization_sha256": sha256(Path(__file__).with_name("localization.py")),
+            "localization_sha256": sha256(Path(__file__).with_name("metrics.py")),
             "preprocessing": "resize 256 square, center crop 224, ImageNet normalization"}
         identity_path = output / "identity.json"
         if identity_path.exists() and json.loads(identity_path.read_text()) != identity:

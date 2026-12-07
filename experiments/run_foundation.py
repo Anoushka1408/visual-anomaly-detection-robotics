@@ -15,9 +15,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from experiments.artifacts import sha256, write_csv, write_json
+from experiments.runtime import sha256, write_csv, write_json
 from experiments.run_resolution import check_manifest, patch_indices, save_tensor
-from experiments.scoring import score_cached
+from experiments.runtime import score_cached
 from experiments.transfer import compare_full_corridors, transfer_metrics
 
 MODEL = "vit_small_patch14_dinov2.lvd142m"
@@ -177,7 +177,7 @@ def main():
         "input_hashes": {"training": sha256(args.training / "manifest.csv"),
                          "evaluation": sha256(args.dest / "manifest.csv"), "reference": sha256(args.reference)},
         "code": {name: sha256(Path(__file__).parent / name) for name in
-                 ["run_foundation.py", "run_resolution.py", "scoring.py", "transfer.py", "artifacts.py"]},
+                 ["run_foundation.py", "run_resolution.py", "runtime.py", "transfer.py", "runtime.py"]},
         "versions": {name: version(name) for name in ["torch", "torchvision", "timm", "anomalib", "numpy", "Pillow"]},
         "scope": "Adapted foundation-feature memory; no paper reproduction or independent test claim"}
     freeze(args.output / "protocol.json", protocol)

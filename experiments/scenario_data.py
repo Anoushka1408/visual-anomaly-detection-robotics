@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from experiments.artifacts import sha256, write_csv, write_json
+from experiments.runtime import sha256, write_csv, write_json
 from experiments.downloads import open_zip
 
 SCENARIOS = ("Corridors", "Factory", "Tunnel")
@@ -180,7 +180,7 @@ def prepare_s8(dest, scale=8):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dest", type=Path, default=Path("data/hazards_original_subset"))
+    parser.add_argument("--dest", type=Path, default=Path("data/robot/original_512"))
     parser.add_argument("--test-stride", type=int, default=25)
     parser.add_argument("--train-count", type=int, default=600)
     parser.add_argument("--val-count", type=int, default=200)
@@ -191,7 +191,7 @@ def main():
     scale_mode.add_argument("--corridors-s1-eval", action="store_true", help="All original Corridors validation/test images at 512px")
     args = parser.parse_args()
     if args.corridors_s8 or args.corridors_s1_eval:
-        if args.plan_only or args.dest.resolve() == Path("data/hazards_original_subset").resolve():
+        if args.plan_only or args.dest.resolve() == Path("data/robot/original_512").resolve():
             parser.error("S8 requires a separate --dest and does not support --plan-only")
         prepare_s8(args.dest, 1 if args.corridors_s1_eval else 8)
         return

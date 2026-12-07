@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from experiments.artifacts import sha256, write_csv, write_json
-from experiments.inference import PatchcorePredictor, make_loader
-from experiments.scoring import score_cached
+from experiments.runtime import sha256, write_csv, write_json
+from experiments.runtime import PatchcorePredictor, make_loader
+from experiments.runtime import score_cached
 from experiments.transfer import transfer_metrics, compare_full_corridors
 
 
@@ -203,7 +203,7 @@ def main():
                       "checkpoint":sha256(args.checkpoint), "reference":sha256(args.reference)},
         versions={name:version(name) for name in ["torch","torchvision","anomalib","numpy","scikit-learn"]},
         device=args.device, batch=args.batch,
-        code={name:sha256(Path(__file__).with_name(name)) for name in ["run_resolution.py","inference.py","scoring.py","transfer.py"]})
+        code={name:sha256(Path(__file__).with_name(name)) for name in ["run_resolution.py","runtime.py","runtime.py","transfer.py"]})
     protocol_path = args.output / "protocol.json"
     if protocol_path.exists() and json.loads(protocol_path.read_text()) != protocol:
         raise ValueError("Resolution protocol changed; use a fresh output directory")

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from experiments.artifacts import sha256, write_csv, write_json
+from experiments.runtime import sha256, write_csv, write_json
 
 
 def validate_provenance(rows):
@@ -89,7 +89,7 @@ def audit(root, dest):
     windows = temporal.groupby("window").agg(kind=("kind", "first"), env=("env", "first"),
         first_frame=("frame_id", "min"), last_frame=("frame_id", "max"), frames=("frame_id", "size"))
     windows["phase4_exact_frame_overlap"] = temporal.assign(exposed=temporal.frame_id.isin(exposed)).groupby("window").exposed.sum()
-    metadata = root / "data/hazards_robots/metadata/metadata"
+    metadata = root / "data/robot/corridors_v3/metadata/metadata"
     inventory = {p.name: list(pd.read_csv(p, nrows=0).columns) for p in sorted(metadata.glob("*.csv"))}
     inputs = {name: {"path": str(path), "sha256": hashlib.sha256(data[name]).hexdigest(),
                      "archive_member": archived.get(name) if not path.is_file() else None}

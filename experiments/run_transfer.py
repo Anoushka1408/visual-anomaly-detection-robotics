@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from experiments.artifacts import sha256, write_csv, write_json
-from experiments.inference import PatchcorePredictor, make_loader
-from experiments.scoring import score_cached
+from experiments.runtime import sha256, write_csv, write_json
+from experiments.runtime import PatchcorePredictor, make_loader
+from experiments.runtime import score_cached
 from experiments.transfer import transfer_metrics, validate_transfer_manifest
 
 
@@ -42,7 +42,7 @@ def full_corridors(args):
         reference_sha256=sha256(args.reference), anomalib=version("anomalib"),
         torch=version("torch"), accelerator=args.accelerator, batch=args.batch,
         code={name: sha256(Path(__file__).with_name(name)) for name in
-              ["run_transfer.py", "transfer.py", "scoring.py", "inference.py"]})
+              ["run_transfer.py", "transfer.py", "runtime.py", "runtime.py"]})
     identity_path = args.output / "identity.json"
     if identity_path.exists() and json.loads(identity_path.read_text()) != identity:
         raise ValueError("Full evaluation inputs changed; choose a new output directory")
@@ -74,7 +74,7 @@ def full_corridors(args):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dest",type=Path,default=Path("data/hazards_original_subset"))
+    parser.add_argument("--dest",type=Path,default=Path("data/robot/original_512"))
     parser.add_argument("--output",type=Path,default=Path("results/_work/scenario_transfer"))
     parser.add_argument("--batch",type=int,default=8)
     parser.add_argument("--coreset",type=float,default=.01)

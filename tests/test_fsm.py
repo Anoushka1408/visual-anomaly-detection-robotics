@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.fsm import CAUTION, HALT, NORMAL, StreamFSM
+from app.decisions import CAUTION, HALT, NORMAL, StreamFSM
 from experiments.metrics import simulate
 
 T1, T2 = 56.0, 60.0

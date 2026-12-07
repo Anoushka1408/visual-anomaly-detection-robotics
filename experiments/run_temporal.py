@@ -12,11 +12,11 @@ import time
 from importlib.metadata import version
 from pathlib import Path
 
-from experiments.artifacts import sha256, write_csv, write_json
+from experiments.runtime import sha256, write_csv, write_json
 from experiments.downloads import TEST_URL, fetch_from_zip
-from experiments.inference import PatchcorePredictor
-from experiments.planning import plan_sequences
-from experiments.scoring import score_cached
+from experiments.runtime import PatchcorePredictor
+from experiments.sequences import plan_sequences
+from experiments.runtime import score_cached
 from experiments.sequences import validate_sequences
 from experiments.temporal import evaluate
 
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dest", type=Path, required=True)
-    ap.add_argument("--meta-dir", type=Path, default=ROOT / "data/hazards_robots/metadata/metadata")
+    ap.add_argument("--meta-dir", type=Path, default=ROOT / "data/robot/corridors_v3/metadata/metadata")
     ap.add_argument("--output", type=Path, default=ROOT / "results/_work/temporal")
     ap.add_argument("--ckpt", type=Path)
     ap.add_argument("--config", type=Path, default=ROOT / "app/config.json")

@@ -155,7 +155,7 @@ def test_frozen_evaluation_rejects_calibration_scores():
 @pytest.mark.parametrize("changed", ["checkpoint", "provenance"])
 def test_evaluation_cli_rejects_changed_frozen_inputs(tmp_path, monkeypatch, changed):
     import json
-    from experiments.artifacts import sha256
+    from experiments.runtime import sha256
     from experiments.calibration_policy import calibrate_candidate, main
     provenance, calibration, test = evaluation_inputs()
     provenance.to_csv(tmp_path / "provenance.csv", index=False)
@@ -178,7 +178,7 @@ def test_evaluation_cli_rejects_changed_frozen_inputs(tmp_path, monkeypatch, cha
 
 def test_evaluation_cli_keeps_candidate_unchanged(tmp_path, monkeypatch):
     import json
-    from experiments.artifacts import sha256
+    from experiments.runtime import sha256
     from experiments.calibration_policy import calibrate_candidate, main
     provenance, calibration, test = evaluation_inputs()
     provenance.to_csv(tmp_path / "provenance.csv", index=False)

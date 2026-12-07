@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, recall_score, roc_auc_score
-from app.temporal import TemporalScorer
+from app.decisions import TemporalScorer
 from experiments.metrics import simulate
 from experiments.sequences import validate_sequences
 

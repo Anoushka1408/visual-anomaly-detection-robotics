@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, recall_score, roc_auc_score
 
-from experiments.artifacts import sha256
+from experiments.runtime import sha256
 
 
 def validate_transfer_manifest(manifest, dest):

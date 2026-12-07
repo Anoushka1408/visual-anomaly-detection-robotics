@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
-from experiments.artifacts import sha256, write_csv, write_json
+from experiments.runtime import sha256, write_csv, write_json
 from experiments.transfer import cosine_scores, transfer_metrics, validate_transfer_manifest
 
 
@@ -44,7 +44,7 @@ def encode_files(model,preprocess,files):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dest",type=Path,default=Path("data/hazards_original_subset"))
+    parser.add_argument("--dest",type=Path,default=Path("data/robot/original_512"))
     parser.add_argument("--output",type=Path,default=Path("results/_work/scenario_transfer_clip"))
     parser.add_argument("--batch",type=int,default=16)
     args=parser.parse_args()

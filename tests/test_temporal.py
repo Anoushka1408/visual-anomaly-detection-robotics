@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.temporal import TemporalScorer
+from app.decisions import TemporalScorer
 from experiments.sequences import validate_sequences
 from experiments.temporal import evaluate
 

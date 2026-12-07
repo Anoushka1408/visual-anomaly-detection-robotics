@@ -1,0 +1,36 @@
+{
+  "source": "https://zenodo.org/records/7859211",
+  "license": "CC BY 4.0",
+  "attribution": "Hazards&Robots, Mantegazza et al., IDSIA and collaborators",
+  "scope": "Three deliberately selected demo examples, not an accuracy estimate or independent validation",
+  "images": [
+    {
+      "file": "01_normal.jpg",
+      "sha256": "f9565c235eba7ee60a945e8eb6177cd2bc8f6c04254eb0090922478cb1515832",
+      "label": 0,
+      "class_name": "normal",
+      "selection": "First normal validation frame",
+      "split": "val",
+      "frame_id": 0
+    },
+    {
+      "file": "02_hazard_high_score.jpg",
+      "sha256": "c28d9f91f243977a0814e4830bc4001aeb8b1d2f231581d9541aa55bd2f0303c",
+      "label": 7,
+      "class_name": "floor",
+      "selection": "Highest historical hazard score",
+      "split": "test",
+      "frame_id": 31200
+    },
+    {
+      "file": "03_hazard_low_score.jpg",
+      "sha256": "9eada8cfbd263034edb544a53b69cbce0800b8e1a99a1785fbe8ce534dcb6618",
+      "label": 4,
+      "class_name": "debris",
+      "selection": "Lowest historical hazard score; deliberate failure example",
+      "split": "test",
+      "frame_id": 112075
+    }
+  ],
+  "release": "3.1; live-demo examples are separate from the original-v1 research comparison"
+}

@@ -2,7 +2,7 @@
 import pandas as pd
 import pytest
 
-from experiments.artifacts import sha256
+from experiments.runtime import sha256
 from experiments.transfer import validate_transfer_manifest
 
 

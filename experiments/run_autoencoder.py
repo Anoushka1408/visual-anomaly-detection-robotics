@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from experiments.artifacts import sha256, write_csv, write_json
+from experiments.runtime import sha256, write_csv, write_json
 from experiments.transfer import validate_transfer_manifest
 
 REVISION = "0c4814f86d155c75d1699d4f903ec3951dc1f6db"
@@ -146,7 +146,7 @@ def atomic_checkpoint(state, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dest", type=Path, default=Path("data/hazards_original_subset"))
+    parser.add_argument("--dest", type=Path, default=Path("data/robot/original_512"))
     parser.add_argument("--output", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")

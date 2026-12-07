@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import psutil
 
-from experiments.artifacts import sha256, write_csv, write_json
+from experiments.runtime import sha256, write_csv, write_json
 
 
 def main():

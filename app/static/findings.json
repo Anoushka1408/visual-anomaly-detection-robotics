@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "test_frames": 17971,
+  "normal_frames": 9591,
+  "hazard_frames": 8380,
+  "training_frames": 600,
+  "validation_frames": 2040,
+  "models": [
+    {
+      "name": "PatchCore 256px",
+      "policy": "Normal validation 95th percentile",
+      "seeds": 1,
+      "auroc": 0.885407268249943,
+      "accuracy": 0.8224917923320906,
+      "recall": 0.6927207637231504,
+      "false_positive_rate": 0.06412261495151705
+    },
+    {
+      "name": "PatchCore 512px",
+      "policy": "Normal validation 95th percentile",
+      "seeds": 1,
+      "auroc": 0.939568295555524,
+      "accuracy": 0.8732402203550164,
+      "recall": 0.7798329355608592,
+      "false_positive_rate": 0.04514649150245021
+    },
+    {
+      "name": "DINOv2",
+      "policy": "Normal validation 95th percentile",
+      "seeds": 3,
+      "auroc": 0.9593313519776686,
+      "accuracy": 0.8845547456086659,
+      "recall": 0.9087509944311853,
+      "false_positive_rate": 0.13658638306745907,
+      "ranges": {
+        "auroc": [
+          0.9570944157820989,
+          0.9611466062181904
+        ],
+        "accuracy": [
+          0.879917645094875,
+          0.8871515218963886
+        ],
+        "recall": [
+          0.9053699284009546,
+          0.9125298329355609
+        ],
+        "false_positive_rate": [
+          0.12980919612136377,
+          0.14492753623188406
+        ]
+      }
+    },
+    {
+      "name": "DINOv2 (higher threshold)",
+      "policy": "Normal validation 99th percentile",
+      "seeds": 3,
+      "auroc": 0.9593313519776686,
+      "accuracy": 0.9014523398809192,
+      "recall": 0.8503977724741448,
+      "false_positive_rate": 0.053939457129948215
+    }
+  ],
+  "classes": [
+    {
+      "name": "Water",
+      "patchcore": 0.7228144989339019,
+      "dino": 0.5671641791044776,
+      "dino_min": 0.55863539445629,
+      "dino_max": 0.582089552238806,
+      "patchcore_auroc": 0.9001781609847007,
+      "dino_auroc": 0.7530495118135582
+    },
+    {
+      "name": "Class 2 (label naming unresolved)",
+      "patchcore": 0.8285714285714286,
+      "dino": 0.9221611721611721,
+      "dino_min": 0.9115384615384615,
+      "dino_max": 0.9318681318681319,
+      "patchcore_auroc": 0.9605031216307413,
+      "dino_auroc": 0.964682186405677
+    },
+    {
+      "name": "Class 3 (label naming unresolved)",
+      "patchcore": 0.6797346200241254,
+      "dino": 0.889827100924809,
+      "dino_min": 0.8841978287092883,
+      "dino_max": 0.8932448733413751,
+      "patchcore_auroc": 0.9209505317548028,
+      "dino_auroc": 0.9583033001930129
+    },
+    {
+      "name": "Defects",
+      "patchcore": 1.0,
+      "dino": 1.0,
+      "dino_min": 1.0,
+      "dino_max": 1.0,
+      "patchcore_auroc": 0.9957579416188104,
+      "dino_auroc": 0.9999679821108748
+    },
+    {
+      "name": "Hanging cable",
+      "patchcore": 0.4683098591549295,
+      "dino": 0.789906103286385,
+      "dino_min": 0.7605633802816901,
+      "dino_max": 0.8204225352112676,
+      "patchcore_auroc": 0.8393619458383079,
+      "dino_auroc": 0.928064407016946
+    },
+    {
+      "name": "Floor",
+      "patchcore": 0.7631184407796102,
+      "dino": 0.8995502248875562,
+      "dino_min": 0.8935532233883059,
+      "dino_max": 0.904047976011994,
+      "patchcore_auroc": 0.9328995964951524,
+      "dino_auroc": 0.9574572530229517
+    },
+    {
+      "name": "Human",
+      "patchcore": 0.6120401337792643,
+      "dino": 0.9774247491638796,
+      "dino_min": 0.9732441471571907,
+      "dino_max": 0.9816053511705686,
+      "patchcore_auroc": 0.888503462171371,
+      "dino_auroc": 0.9902643538796999
+    },
+    {
+      "name": "Screws",
+      "patchcore": 0.8228980322003577,
+      "dino": 0.8503279666070364,
+      "dino_min": 0.8372093023255814,
+      "dino_max": 0.8622540250447227,
+      "patchcore_auroc": 0.9542042340305248,
+      "dino_auroc": 0.9444238029503286
+    }
+  ],
+  "sources": {
+    "resolution_comparison/comparison.csv": "a6d2306046df748cdf3100c3567309004cb1b95f873743f1d48430a24cc2845f",
+    "foundation_review/statistics.csv": "b4e5a4b192f5a0fd56e82f0955f7dcd3ea4b0c85a49169391191ba61dd8e2a46",
+    "foundation_review/class_comparison.csv": "d63d0144624c96ce82caa647f7a3dffd5240ff29e8f40eb4f43b5be27fd5e325",
+    "public_calibration/comparison.csv": "a78c14f64f28bdb8594eeb72315eff0203f6ef091e5eaed1dd05888797b9b9d7"
+  },
+  "archive_sha256": "c7816b603e1f3a1a471147724ce0b6521ae9d59034ad9e7c783cfa6431252cab",
+  "scope": "Original Corridors v1; retrospective evaluation on previously examined frames",
+  "pending": "Matched v3.1 experiment: GPU fitting and evaluation pending; no results yet"
+}
