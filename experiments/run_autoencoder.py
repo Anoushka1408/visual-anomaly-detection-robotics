@@ -160,7 +160,7 @@ def main():
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--source-cache", type=Path,
-                        default=Path("results/_work/autoencoder_smoke/author_autoencoder.py"))
+                        default=Path("results/_work/author_source_review/author_autoencoder.py"))
     parser.add_argument("--reference", type=Path, default=Path("results/evidence.zip"))
     args = parser.parse_args()
     if args.epochs < 1 or args.batch < 1:
