@@ -77,3 +77,27 @@ def localization_metrics(masks, maps, fpr_limit=.3):
     return {"pixel_auroc": float(roc_auc_score(y, scores)),
             "aupro": float(auc(x, z) / fpr_limit), "aupro_fpr_limit": fpr_limit,
             "regions": regions, "evaluated_pixels": int(masks.size)}
+
+
+def normal_threshold(scores, percentile=95):
+    """Set a fixed operating point using normal validation scores only."""
+    values=np.asarray(scores,dtype=float)
+    if values.ndim!=1 or not len(values) or not np.isfinite(values).all() or not 0<percentile<100:
+        raise ValueError("Need finite normal-validation scores and percentile between 0 and 100")
+    return float(np.percentile(values,percentile))
+
+
+def binary_metrics(labels, scores, threshold):
+    """Explicit confusion counts and classification/ranking metrics."""
+    from sklearn.metrics import average_precision_score, matthews_corrcoef
+    y=np.asarray(labels);s=np.asarray(scores,dtype=float)
+    if y.ndim!=1 or y.shape!=s.shape or set(np.unique(y))!={0,1} or not np.isfinite(s).all() or not np.isfinite(threshold):
+        raise ValueError("Need aligned finite scores, both binary classes and a finite threshold")
+    y=y.astype(bool);p=s>=threshold
+    tp,fp,fn,tn=[int(x.sum()) for x in [p&y,p&~y,~p&y,~p&~y]]
+    recall=tp/(tp+fn);specificity=tn/(tn+fp)
+    return dict(tp=tp,fp=fp,fn=fn,tn=tn,precision=tp/(tp+fp) if tp+fp else 0.,
+                recall=recall,miss_rate=1-recall,specificity=specificity,false_positive_rate=1-specificity,
+                accuracy=(tp+tn)/len(y),balanced_accuracy=(recall+specificity)/2,
+                f1=2*tp/(2*tp+fp+fn),mcc=float(matthews_corrcoef(y,p)),
+                auroc=float(roc_auc_score(y,s)),average_precision=float(average_precision_score(y,s)))

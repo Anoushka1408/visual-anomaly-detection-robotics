@@ -13,7 +13,34 @@
       "auroc": 0.885407268249943,
       "accuracy": 0.8224917923320906,
       "recall": 0.6927207637231504,
-      "false_positive_rate": 0.06412261495151705
+      "false_positive_rate": 0.06412261495151705,
+      "precision": 0.9042056074766355,
+      "f1": 0.7844594594594595,
+      "miss_rate": 0.3072792362768496,
+      "specificity": 0.935877385048483,
+      "balanced_accuracy": 0.8142990743858167,
+      "average_precision": 0.9015553588175585,
+      "mcc": 0.6544097278487881,
+      "runs": [
+        {
+          "threshold": 45.51433868408203,
+          "tp": 5805,
+          "fp": 615,
+          "fn": 2575,
+          "tn": 8976,
+          "precision": 0.9042056074766355,
+          "recall": 0.6927207637231504,
+          "miss_rate": 0.3072792362768496,
+          "specificity": 0.935877385048483,
+          "false_positive_rate": 0.06412261495151705,
+          "accuracy": 0.8224917923320906,
+          "balanced_accuracy": 0.8142990743858167,
+          "f1": 0.7844594594594595,
+          "mcc": 0.6544097278487881,
+          "auroc": 0.885407268249943,
+          "average_precision": 0.9015553588175585
+        }
+      ]
     },
     {
       "name": "PatchCore 512px",
@@ -22,7 +49,34 @@
       "auroc": 0.939568295555524,
       "accuracy": 0.8732402203550164,
       "recall": 0.7798329355608592,
-      "false_positive_rate": 0.04514649150245021
+      "false_positive_rate": 0.04514649150245021,
+      "precision": 0.9378587830080367,
+      "f1": 0.8515767526713578,
+      "miss_rate": 0.2201670644391408,
+      "specificity": 0.9548535084975498,
+      "balanced_accuracy": 0.8673432220292046,
+      "average_precision": 0.9424756534282681,
+      "mcc": 0.7522225594419104,
+      "runs": [
+        {
+          "threshold": 52.78530712127685,
+          "tp": 6535,
+          "fp": 433,
+          "fn": 1845,
+          "tn": 9158,
+          "precision": 0.9378587830080367,
+          "recall": 0.7798329355608592,
+          "miss_rate": 0.2201670644391408,
+          "specificity": 0.9548535084975498,
+          "false_positive_rate": 0.0451464915024502,
+          "accuracy": 0.8732402203550164,
+          "balanced_accuracy": 0.8673432220292046,
+          "f1": 0.8515767526713578,
+          "mcc": 0.7522225594419104,
+          "auroc": 0.939568295555524,
+          "average_precision": 0.9424756534282681
+        }
+      ]
     },
     {
       "name": "DINOv2",
@@ -49,7 +103,70 @@
           0.12980919612136377,
           0.14492753623188406
         ]
-      }
+      },
+      "precision": 0.8532676691916232,
+      "f1": 0.8801220885056443,
+      "miss_rate": 0.09124900556881461,
+      "specificity": 0.8634136169325409,
+      "balanced_accuracy": 0.8860823056818631,
+      "average_precision": 0.9639600391694422,
+      "mcc": 0.7704505508460651,
+      "runs": [
+        {
+          "threshold": 0.21419350802898407,
+          "tp": 7612,
+          "fp": 1390,
+          "fn": 768,
+          "tn": 8201,
+          "precision": 0.8455898689180182,
+          "recall": 0.9083532219570406,
+          "miss_rate": 0.0916467780429594,
+          "specificity": 0.855072463768116,
+          "false_positive_rate": 0.14492753623188404,
+          "accuracy": 0.879917645094875,
+          "balanced_accuracy": 0.8817128428625782,
+          "f1": 0.8758485789897595,
+          "mcc": 0.7616916704492971,
+          "auroc": 0.9570944157820989,
+          "average_precision": 0.9621553589354978
+        },
+        {
+          "threshold": 0.215355534106493,
+          "tp": 7647,
+          "fp": 1295,
+          "fn": 733,
+          "tn": 8296,
+          "precision": 0.8551778125698949,
+          "recall": 0.9125298329355609,
+          "miss_rate": 0.08747016706443911,
+          "specificity": 0.8649775831508706,
+          "false_positive_rate": 0.1350224168491294,
+          "accuracy": 0.8871515218963886,
+          "balanced_accuracy": 0.8887537080432157,
+          "f1": 0.882923449948043,
+          "mcc": 0.7757491987325663,
+          "auroc": 0.9611466062181904,
+          "average_precision": 0.9654085039778346
+        },
+        {
+          "threshold": 0.2168433830142021,
+          "tp": 7587,
+          "fp": 1245,
+          "fn": 793,
+          "tn": 8346,
+          "precision": 0.8590353260869565,
+          "recall": 0.9053699284009546,
+          "miss_rate": 0.09463007159904535,
+          "specificity": 0.8701908038786362,
+          "false_positive_rate": 0.12980919612136377,
+          "accuracy": 0.8865950698347337,
+          "balanced_accuracy": 0.8877803661397954,
+          "f1": 0.8815942365791308,
+          "mcc": 0.7739107833563315,
+          "auroc": 0.9597530339327168,
+          "average_precision": 0.9643162545949941
+        }
+      ]
     },
     {
       "name": "DINOv2 (higher threshold)",
@@ -58,7 +175,70 @@
       "auroc": 0.9593313519776686,
       "accuracy": 0.9014523398809192,
       "recall": 0.8503977724741448,
-      "false_positive_rate": 0.053939457129948215
+      "false_positive_rate": 0.053939457129948215,
+      "precision": 0.932367415407422,
+      "f1": 0.8894625376369909,
+      "miss_rate": 0.1496022275258552,
+      "specificity": 0.9460605428700518,
+      "balanced_accuracy": 0.8982291576720982,
+      "average_precision": 0.9639600391694422,
+      "mcc": 0.8037045835247155,
+      "runs": [
+        {
+          "threshold": 0.2342900948226451,
+          "tp": 7040,
+          "fp": 490,
+          "fn": 1340,
+          "tn": 9101,
+          "precision": 0.9349269588313412,
+          "recall": 0.8400954653937948,
+          "miss_rate": 0.15990453460620524,
+          "specificity": 0.948910436867897,
+          "false_positive_rate": 0.051089563132103,
+          "accuracy": 0.8981692727171554,
+          "balanced_accuracy": 0.8945029511308459,
+          "f1": 0.884978001257071,
+          "mcc": 0.7977479022442332,
+          "auroc": 0.9570944157820989,
+          "average_precision": 0.9621553589354978
+        },
+        {
+          "threshold": 0.23335122600197789,
+          "tp": 7147,
+          "fp": 487,
+          "fn": 1233,
+          "tn": 9104,
+          "precision": 0.936206444851978,
+          "recall": 0.8528639618138425,
+          "miss_rate": 0.1471360381861575,
+          "specificity": 0.949223230111563,
+          "false_positive_rate": 0.050776769888437046,
+          "accuracy": 0.9042902453953592,
+          "balanced_accuracy": 0.9010435959627028,
+          "f1": 0.8925939802672661,
+          "mcc": 0.8094726884294954,
+          "auroc": 0.9611466062181904,
+          "average_precision": 0.9654085039778346
+        },
+        {
+          "threshold": 0.23135512113571163,
+          "tp": 7192,
+          "fp": 575,
+          "fn": 1188,
+          "tn": 9016,
+          "precision": 0.9259688425389468,
+          "recall": 0.8582338902147971,
+          "miss_rate": 0.14176610978520288,
+          "specificity": 0.9400479616306955,
+          "false_positive_rate": 0.05995203836930452,
+          "accuracy": 0.9018975015302432,
+          "balanced_accuracy": 0.8991409259227463,
+          "f1": 0.8908156313866353,
+          "mcc": 0.8038931599004183,
+          "auroc": 0.9597530339327168,
+          "average_precision": 0.9643162545949941
+        }
+      ]
     }
   ],
   "classes": [
@@ -135,13 +315,60 @@
       "dino_auroc": 0.9444238029503286
     }
   ],
+  "sensitivity": [
+    {
+      "policy": "val95",
+      "threshold": 52.78530712127685,
+      "tp": 6535,
+      "fp": 433,
+      "fn": 1845,
+      "tn": 9158,
+      "precision": 0.9378587830080367,
+      "recall": 0.7798329355608592,
+      "miss_rate": 0.2201670644391408,
+      "specificity": 0.9548535084975498,
+      "false_positive_rate": 0.0451464915024502,
+      "accuracy": 0.8732402203550164,
+      "balanced_accuracy": 0.8673432220292046,
+      "f1": 0.8515767526713578,
+      "mcc": 0.7522225594419104,
+      "auroc": 0.939568295555524,
+      "average_precision": 0.9424756534282681
+    },
+    {
+      "policy": "val90",
+      "threshold": 50.75941200256348,
+      "tp": 7052,
+      "fp": 895,
+      "fn": 1328,
+      "tn": 8696,
+      "precision": 0.8873788851138794,
+      "recall": 0.841527446300716,
+      "miss_rate": 0.15847255369928404,
+      "specificity": 0.9066833489729955,
+      "false_positive_rate": 0.09331665102700448,
+      "accuracy": 0.8763007066941183,
+      "balanced_accuracy": 0.8741053976368558,
+      "f1": 0.863845164451522,
+      "mcc": 0.7515463834756879,
+      "auroc": 0.939568295555524,
+      "average_precision": 0.9424756534282681
+    }
+  ],
   "sources": {
     "resolution_comparison/comparison.csv": "a6d2306046df748cdf3100c3567309004cb1b95f873743f1d48430a24cc2845f",
     "foundation_review/statistics.csv": "b4e5a4b192f5a0fd56e82f0955f7dcd3ea4b0c85a49169391191ba61dd8e2a46",
     "foundation_review/class_comparison.csv": "d63d0144624c96ce82caa647f7a3dffd5240ff29e8f40eb4f43b5be27fd5e325",
-    "public_calibration/comparison.csv": "a78c14f64f28bdb8594eeb72315eff0203f6ef091e5eaed1dd05888797b9b9d7"
+    "public_calibration/comparison.csv": "a78c14f64f28bdb8594eeb72315eff0203f6ef091e5eaed1dd05888797b9b9d7",
+    "resolution_comparison/256/scores.csv": "2bf6262fb35ef0439285d1e00e67c3750950136c9c6d637cc5c8ba1cc5da1a37",
+    "resolution_comparison/512/scores.csv": "48aa36d87aa5a173b1fc0cc264856c90d8c738aff337a845ac91d053ceb5e5c0",
+    "foundation_comparison/seed_0/scores.csv": "74ea9132156e1a71544180b5f2de9110d9d57d5607a8623feac93eddfb86877f",
+    "foundation_comparison/seed_1/scores.csv": "276f9412220759a2e99215e8898347d3c15fb12586170f9e080f2ecf3a590bb5",
+    "foundation_comparison/seed_2/scores.csv": "45aa44dbde94017a634b9b3aef68d31f1d9cd975f7cccb916dbb64e7ae152c34",
+    "patchcore_sensitivity/comparison.csv": "354ec78d843812a60aeabaeea327b1ea768d3cad336fd3737026dd70bbc5420b",
+    "patchcore_sensitivity/protocol.json": "405083acde6488f74f7d75db7e5daa5c1d2bc7cf9aa6b69f48006cde1f14e83b"
   },
-  "archive_sha256": "c7816b603e1f3a1a471147724ce0b6521ae9d59034ad9e7c783cfa6431252cab",
+  "archive_sha256": "1a3c6203a59ab42bcefbdc943ea15eb3402e7080f2621eba37c106ef8a853fd5",
   "scope": "Original Corridors v1; retrospective evaluation on previously examined frames",
   "pending": "Matched v3.1 experiment: GPU fitting and evaluation pending; no results yet"
 }
