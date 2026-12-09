@@ -45,7 +45,7 @@ function loadImage(b64: string) {
   });
 }
 
-function HeatCanvas(props: {result: FrameResult; opacity: number; showBox: boolean}) {
+function HeatCanvas(props: {result: Pick<FrameResult,"crop_png"|"heatmap_png"|"region">; opacity: number; showBox: boolean}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
@@ -107,12 +107,39 @@ function StateCard(props: {result: FrameResult | null}) {
       ? h("div", { className: "why" }, "Score alone says " + r.state) : null);
 }
 
-type Metric = "auroc" | "recall" | "false_positive_rate";
-interface FindingModel {name:string; policy:string; seeds:number; auroc:number; recall:number; false_positive_rate:number; accuracy:number;}
-interface FindingsData {test_frames:number; normal_frames:number; hazard_frames:number; training_frames:number;
+type Metric = "auroc" | "recall" | "false_positive_rate" | "precision" | "f1" | "miss_rate" | "average_precision";
+interface FindingModel {name:string; policy:string; seeds:number; auroc:number; recall:number; false_positive_rate:number; accuracy:number;precision:number;f1:number;miss_rate:number;average_precision:number;mcc:number;balanced_accuracy:number;runs:{tp:number;fp:number;fn:number;tn:number}[];}
+interface Sensitivity {policy:string;threshold:number;tp:number;fp:number;fn:number;tn:number;recall:number;false_positive_rate:number;precision:number;f1:number;accuracy:number;}
+interface FindingsData {sensitivity:Sensitivity[]|null;test_frames:number; normal_frames:number; hazard_frames:number; training_frames:number;
   validation_frames:number; scope:string; pending:string; models:FindingModel[]; sources:Record<string,string>;
   classes:{name:string;patchcore:number;dino:number;dino_min:number;dino_max:number;patchcore_auroc:number;dino_auroc:number}[];}
 const percent = (v:number) => (v*100).toFixed(1)+"%";
+
+interface ResearchCase {
+  title:string;source_frame_id:number;score:number;threshold:number;flag:string;expected:string;outcome:string;
+  selection:string;source_image:string;crop_png:string;heatmap_png:string;region:FrameResult["region"];
+}
+function ResearchScenes() {
+  const [data,setData]=useState<{model:string;dataset:string;scope:string;cases:ResearchCase[]}|null>(null);
+  const [selected,setSelected]=useState(0);
+  const [error,setError]=useState("");
+  useEffect(()=>{fetch("/static/research_scenarios.json").then(r=>{if(!r.ok)throw new Error("Scenario evidence unavailable");return r.json();}).then(setData).catch(e=>setError(String(e)));},[]);
+  if(error)return h("p",{role:"alert"},error);
+  if(!data)return h("p",{role:"status"},"Loading verified scenes...");
+  const scene=data.cases[selected];
+  return h("article",{className:"card research-scenes"},
+    h("h2",null,"See the same research model on four test scenes"),
+    h("p",null,data.model+" / "+data.dataset+". These images belong to the same test population as the comparison below."),
+    h("div",{className:"scene-buttons"},data.cases.map((c,i)=>h("button",{key:c.source_frame_id,"aria-pressed":selected===i,onClick:()=>setSelected(i)},c.title))),
+    h("div",{className:"scene-images"},
+      h("figure",null,h("img",{src:"/static/images/"+scene.source_image,alt:scene.title}),h("figcaption",null,"Original test image / frame "+scene.source_frame_id)),
+      h("figure",null,h(HeatCanvas,{result:scene,opacity:.55,showBox:false}),h("figcaption",null,"Verified prediction / heuristic anomaly heatmap"))),
+    h("div",{className:"scene-decision"},h("strong",{className:"pill "+(scene.flag==="ANOMALY"?"HALT":"NORMAL")},scene.flag),
+      h("strong",null,scene.outcome),h("span",null,"Score "+scene.score.toFixed(3)+" / anomaly threshold "+scene.threshold.toFixed(3))),
+    h("p",null,"Dataset expectation: "+scene.expected+". The score is "+(scene.score>=scene.threshold?"at or above":"below")+" the threshold. It is an anomaly score, not a probability or a predicted object category."),
+    h("p",{className:"note"},"These are recorded, checksum-verified predictions reproduced from the measured 512px checkpoint. ANOMALY is the binary decision used in the charts, not a physical robot command. No camera-quality override or temporal persistence is applied here."),
+    h("details",null,h("summary",null,"Selection and limitations"),h("p",{className:"note"},scene.selection+". "+data.scope+". Four scenes cannot estimate detection accuracy. Pixel localisation is not validated on this dataset.")));
+}
 
 function Findings() {
   const [data,setData] = useState<FindingsData|null>(null);
@@ -125,8 +152,18 @@ function Findings() {
   if(!data)return h("section",{className:"research-shell",role:"status"},"Loading verified findings...");
   const low=data.models[0],pc=data.models[1],dino=data.models[2],higher=data.models[3];
   const chosen=data.classes.find(c=>c.name===hazard)!;
-  const titles:Record<Metric,string>={auroc:"Ranking quality (AUROC)",recall:"Hazards detected",false_positive_rate:"Normal frames falsely flagged"};
-  const fmt=(v:number)=>metric==="auroc"?v.toFixed(4):percent(v);
+  const titles:Record<Metric,string>={auroc:"Ranking quality (AUROC)",recall:"Hazards detected",false_positive_rate:"Normal frames falsely flagged",precision:"Precision: flagged frames that are hazardous",f1:"F1: precision and recall balance",miss_rate:"Missed-hazard rate",average_precision:"Average precision (PR ranking)"};
+  const fmt=(v:number)=>["auroc","average_precision"].includes(metric)?v.toFixed(4):percent(v);
+  const metricHelp:Record<Metric,string>={
+    auroc:"Higher is better. AUROC measures ranking across thresholds, not percentage accuracy.",
+    recall:"Higher is better. Recall is the fraction of labelled hazard frames detected.",
+    false_positive_rate:"Lower is better. Fraction of normal frames incorrectly flagged.",
+    precision:"Higher is better. Of the frames flagged, how many were actually labelled hazardous? Depends on test prevalence.",
+    f1:"Higher is better. Harmonic mean of precision and recall at the stated threshold; it does not measure true negatives.",
+    miss_rate:"Lower is better. Fraction of labelled hazardous frames missed (1 minus recall).",
+    average_precision:"Higher is better. Summary of the precision-recall ranking curve, not accuracy. Hazard prevalence here is 46.6%."};
+  const counts=pc.runs[0];
+  const candidate=data.sensitivity?.find(r=>r.policy==="val90");
   return h("section",{className:"research-shell","aria-label":"Research findings"},
     h("div",{className:"section-heading"},h("div",null,h("p",{className:"eyebrow"},"MEASURED EVIDENCE"),
       h("h2",null,"Better detection. Visible trade-offs."),h("p",null,"A shared test set makes the comparisons meaningful. Failure cases keep them honest.")),
@@ -135,11 +172,13 @@ function Findings() {
       h("article",{className:"stat-card"},h("span",null,"Shared test frames"),h("strong",null,data.test_frames.toLocaleString()),h("small",null,"9,591 normal / 8,380 hazardous")),
       h("article",{className:"stat-card"},h("span",null,"Extra hazardous frames detected"),h("strong",null,"+"+Math.round((pc.recall-low.recall)*data.hazard_frames)),h("small",null,"Matched PatchCore 512px versus 256px")),
       h("article",{className:"stat-card"},h("span",null,"Fewer normal frames falsely flagged"),h("strong",null,Math.round((low.false_positive_rate-pc.false_positive_rate)*data.normal_frames)),h("small",null,"Same resolution comparison; higher compute cost"))),
+    h(ResearchScenes),
+    h("p",{className:"population-summary"},"Across the full test set, PatchCore 512px flags "+Math.round(pc.recall*data.hazard_frames).toLocaleString()+" of "+data.hazard_frames.toLocaleString()+" hazardous frames and falsely flags "+Math.round(pc.false_positive_rate*data.normal_frames).toLocaleString()+" of "+data.normal_frames.toLocaleString()+" normal frames. These counts, not the four examples, measure its performance."),
     h("div",{className:"research-grid"},
       h("article",{className:"card"},h("h2",null,"Compare operating points"),
         h("label",{className:"metric-select"},"Show metric ",h("select",{value:metric,onChange:(e:React.ChangeEvent<HTMLSelectElement>)=>setMetric(e.target.value as Metric)},
           Object.entries(titles).map(([v,label])=>h("option",{value:v,key:v},label)))),
-        h("p",{className:"note"},metric==="false_positive_rate"?"Lower is better. A normal frame flagged as hazardous is a false alarm.":metric==="auroc"?"Higher is better. AUROC measures ranking across thresholds, not percentage accuracy.":"Higher is better. Recall is the fraction of labelled hazard frames detected."),
+        h("p",{className:"note"},metricHelp[metric]),
         h("div",{className:"bar-chart",role:"img","aria-label":titles[metric]+" comparison; exact values listed on each bar"},data.models.map((m,i)=>
           h("div",{className:"bar-row",key:m.name},h("div",{className:"bar-label"},h("span",null,m.name),h("strong",null,fmt(m[metric]))),
             h("div",{className:"bar-track"},h("div",{className:"bar-value color-"+i,style:{width:(m[metric]*100)+"%"}})),
@@ -149,7 +188,7 @@ function Findings() {
         h("p",null,"Increasing PatchCore resolution improves both detection and false alarms in the controlled comparison. It also costs more CPU time."),
         h("p",null,"DINOv2 detects "+percent(dino.recall)+" of hazards, but falsely flags "+percent(dino.false_positive_rate)+" of normal frames. Its original overall success criterion failed."),
         h("p",null,"The higher validation threshold reduces false alarms to "+percent(higher.false_positive_rate)+", while detection falls to "+percent(higher.recall)+". This is a trade-off, not a universal win."),
-        h("div",{className:"callout"},"The live dashboard still uses the historical PatchCore model. These research candidates have not been deployed."))),
+        h("div",{className:"callout"},"The four scenes above use the measured 512px research model. The Live inspection tab remains the historical prototype with its separate decision policy."))),
     h("div",{className:"research-grid"},
       h("article",{className:"card"},h("h2",null,"Where does each model succeed?"),
         h("label",{className:"metric-select"},"Hazard category ",h("select",{value:hazard,onChange:(e:React.ChangeEvent<HTMLSelectElement>)=>setHazard(e.target.value)},
@@ -162,6 +201,20 @@ function Findings() {
         h("ol",{className:"study-steps"},h("li",null,"Fit both feature memories using the same 600 normal training images."),h("li",null,"Use 2,040 normal validation images to set the stated percentile thresholds."),h("li",null,"Evaluate the same 17,971 original Corridors test frames. Report gains and losses.")),
         h("p",{className:"note"},"The backbones, score definitions and input sizes differ. This is a system comparison, not an isolated backbone ablation. Adjacent video frames are correlated; seed ranges are not confidence intervals."),
         h("div",{className:"pending"},h("strong",null,"Next experiment / pending"),h("p",null,data.pending)))),
+    h("article",{className:"card error-analysis"},h("h2",null,"Every test frame accounted for / PatchCore 512px"),
+      h("div",{className:"confusion-grid"},[
+        ["Hazards detected (TP)",counts.tp],["Hazards missed (FN)",counts.fn],
+        ["Normal frames falsely flagged (FP)",counts.fp],["Normal frames accepted (TN)",counts.tn]
+      ].map(([label,count])=>h("div",{key:String(label)},h("span",null,String(label)),h("strong",null,Number(count).toLocaleString())))),
+      h("p",null,"Precision "+percent(pc.precision)+" / F1 "+pc.f1.toFixed(4)+" / balanced accuracy "+percent(pc.balanced_accuracy)+" / MCC "+pc.mcc.toFixed(4)+". These use the existing validation-p95 policy."),
+      h("p",{className:"note"},"Balanced accuracy gives normal and hazardous classes equal weight. MCC uses all four confusion counts: +1 is perfect, 0 indicates no correlation, and -1 is complete disagreement. These frame-level metrics do not establish recording independence.")),
+    candidate?h("article",{className:"card sensitivity-panel"},h("h2",null,"Same model, fewer misses: a measured threshold trade-off"),
+      h("p",null,"A single fixed candidate uses the 90th percentile of normal validation scores. The checkpoint, dataset and test scores are unchanged. No test-label threshold search was used."),
+      h("div",{className:"table-scroll"},h("table",null,
+        h("thead",null,h("tr",null,["Policy","Hazards detected","False alarms","Precision","F1"].map(t=>h("th",{key:t},t)))),
+        h("tbody",null,data.sensitivity!.map(r=>h("tr",{key:r.policy},h("td",null,r.policy==="val95"?"Existing p95":"Candidate p90"),h("td",null,percent(r.recall)),h("td",null,percent(r.false_positive_rate)),h("td",null,percent(r.precision)),h("td",null,r.f1.toFixed(4))))))),
+      h("p",null,(candidate.tp-counts.tp)+" additional hazardous frames detected, with "+(candidate.fp-counts.fp)+" additional normal false alarms. Misses fall from "+counts.fn.toLocaleString()+" to "+candidate.fn.toLocaleString()+"."),
+      h("p",{className:"callout"},"This improves sensitivity and F1, not every metric. AUROC and average precision are unchanged because the model's ranking has not changed. The default policy and four main scenarios remain p95; this retrospective candidate is not deployed.")):null,
     h("details",{className:"card source-details"},h("summary",null,"Evidence, provenance and limitations"),
       h("p",null,data.scope+". Recording independence is unverified. Image-level metrics do not validate robot safety or pixel-level localisation."),
       h("p",null,"Values are generated from preserved result tables, not from demo uploads. Rejected cross-release calibration is preserved in the archive; it is not an improved policy."),
@@ -261,7 +314,7 @@ function App() {
   async function example(file:string) {
     setBusy(true); setError("");
     try {
-      const response=await fetch("/static/examples/"+file);
+      const response=await fetch("/static/images/"+file);
       if(!response.ok)throw new Error("Example image unavailable");
       await analyse([new File([await response.blob()],file,{type:"image/jpeg"})]);
     } catch(e) {setError(String(e));} finally {setBusy(false);}
@@ -287,9 +340,10 @@ function App() {
         h("div",{className:"example-grid"},[
           ["01_normal.jpg","Normal scene","Normal reference"],
           ["02_hazard_high_score.jpg","Floor hazard","Known detection"],
-          ["03_hazard_low_score.jpg","Debris hazard","Known miss"]
+          ["03_hazard_low_score.jpg","Debris hazard","Known miss"],
+          ["04_human.jpg","Person in path","Verified HALT"]
         ].map(([file,label,description])=>h("button",{key:file,disabled:busy,className:"example-button",onClick:()=>example(file)},
-          h("img",{src:"/static/examples/"+file,alt:label,loading:"lazy"}),h("strong",null,label),h("small",null,description)))),
+          h("img",{src:"/static/images/"+file,alt:label,loading:"lazy"}),h("strong",null,label),h("small",null,description)))),
         h("p",{className:"note"},"Click an example to run inference, or upload your own image. These selected examples illustrate behaviour, not accuracy. Dataset: Hazards&Robots / CC BY 4.0."),
         result ? h(HeatCanvas, { result: result, opacity: opacity, showBox: showBox })
                : h("div", { className: "empty" }, "No frame yet. Choose one or more images below."),

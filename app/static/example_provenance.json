@@ -2,7 +2,7 @@
   "source": "https://zenodo.org/records/7859211",
   "license": "CC BY 4.0",
   "attribution": "Hazards&Robots, Mantegazza et al., IDSIA and collaborators",
-  "scope": "Three deliberately selected demo examples, not an accuracy estimate or independent validation",
+  "scope": "Four deliberately selected, verified illustration scenes; not an accuracy estimate or independent validation",
   "images": [
     {
       "file": "01_normal.jpg",
@@ -30,6 +30,15 @@
       "selection": "Lowest historical hazard score; deliberate failure example",
       "split": "test",
       "frame_id": 112075
+    },
+    {
+      "file": "04_human.jpg",
+      "split": "test",
+      "frame_id": 15500,
+      "label": 8,
+      "class_name": "human",
+      "selection": "First human-labelled test frame in the existing local manifest; not selected by this run's score",
+      "sha256": "333fa34b7486fb2915f93ed1d1ad6c8480e827b017a5e13e65ebd2e0f05b92d1"
     }
   ],
   "release": "3.1; live-demo examples are separate from the original-v1 research comparison"
