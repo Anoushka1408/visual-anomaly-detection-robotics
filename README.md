@@ -5,8 +5,10 @@ hanging cables, water and other dataset-labelled hazards. The model learns norma
 appearance, returns an anomaly score and heatmap, and displays a Normal / Caution /
 Halt recommendation. It does not classify every object or control a physical robot.
 
-**This README is the only usage guide.** The separate [project report](docs/report.md)
-contains protocols, detailed results, limitations and the original proposal checklist.
+**Professor review:** [Interim progress report (PDF)](docs/Intermediate_Report.pdf), with the method, measured results and four verified scenarios.
+
+**This README is the only maintained Markdown guide.** The interim PDF is a progress
+review for feedback, not the final submission.
 The [original proposal](docs/Revised_Proposal_Visual_Anomaly_Detection.pdf) is unchanged.
 
 ## Results we are presenting
@@ -69,8 +71,9 @@ exploratory app policy. Do not substitute DINOv2 or the 512px candidate weights
 without a compatible adapter and candidate-specific calibration.
 
 The dashboard has two views: **Live inspection** runs uploaded images, clips or
-three built-in labelled examples through the API. **Research findings** compares
-verified model results, detection/false-alarm trade-offs and per-hazard failures.
+four built-in labelled examples through the API. **Research findings** presents four verified scenes from the same original-v1
+test set and PatchCore512 checkpoint as the main comparison, alongside model
+results, detection/false-alarm trade-offs and per-hazard failures.
 Clip analysis includes raw/smoothed score traces and a state timeline. The selected
 examples include a missed hazard and are illustrations, not an accuracy estimate.
 Dataset attribution and image hashes accompany the small example assets.
@@ -151,12 +154,28 @@ The older demo/temporal data remains at `C:\hazards_raw_subset` outside the repo
 it was not moved because the installed checkpoint and historical manifests use it.
 `venv` and `node_modules` are local installed dependencies, not project source.
 
+## What the results files are for
+
+| File or folder | Purpose | Needed for normal use? |
+| --- | --- | --- |
+| `results/summary.csv` | Combined experiment tables; `source_file` identifies each study. | Useful for checking numbers, not required to operate the live detector. |
+| `results/evidence.zip` | Compact scientific record: per-image scores, settings, source hashes and study tables. | Keep it: tests and research summaries verify findings against it. |
+| `results/_work/` (ignored) | Local model checkpoints, unfinished Colab bundles and regenerable working outputs. | Only specific checkpoints/bundles are needed; it is not published to GitHub. |
+| `app/static/findings.json` | Small, verified metrics consumed by the dashboard. | Yes, for the research charts. |
+| `app/static/research_scenarios.json` | Four recorded predictions, thresholds and heatmaps. | Yes, for the research scenarios. |
+| `app/static/images/` | One shared folder for the eight distinct live/research example images. | Yes, for examples; these are not duplicate copies of each other. |
+
+CSV files store measured scores or tables. JSON files store settings and provenance,
+so a result can be checked later. They are evidence, not extra datasets or models.
+Do not combine studies just because they share a CSV format. Normal dashboard use
+does not require extracting the evidence archive. Duplicate previews and older
+report exports have been removed; trained weights and the unfinished Colab run are retained.
+
 ## Inspect results without training or a GPU
 
 ```powershell
 python -m experiments.summarize_transfer --resolution
 python -m experiments.summarize_transfer --full-corridors
-python scripts/restore_results.py
 python -m experiments.fsm --halt-f1 --output results/_work/halt_f1_new
 ```
 
@@ -165,6 +184,8 @@ The first two commands verify saved evidence and regenerate tables and figures i
 `results/` tidy. It refuses to overwrite different files; use a fresh `--output`
 if needed. It does not execute archived code.
 
+Only if you need individual historical files, run `python scripts/restore_results.py`.
+This expands the archive into an ignored working folder; it is not needed to use the dashboard.
 After restoration, inspect:
 
 - `foundation_review/comparison.png`, `statistics.csv`, `class_comparison.csv`:
@@ -190,7 +211,8 @@ existing external demo folder.
 - `experiments/metrics.py`: event and pixel evaluation together.
 - Other experiment files represent distinct studies or substantive calibration/data tasks.
 
-There are only two maintained Markdown documents: this README and `docs/report.md`.
+The README is the only maintained Markdown document; `docs/` keeps the interim PDF
+and the original proposal. Earlier Word/PDF exports and report images were removed.
 Dependency/dataset documentation and frozen archive contents are not project guides.
 Frozen Colab bundles retain their original code, so repository cleanup does not
 change a running experiment. Use fresh output directories for new-code reruns;
@@ -252,3 +274,45 @@ The source backup does not include raw datasets or model weights.
 Use one release throughout fitting, calibration and evaluation. This remains
 retrospective: no verified recording-independent test set is claimed.
 The deployed app and its thresholds remain unchanged during this research.
+
+
+## Prepare scenarios for presentation (no GPU)
+
+```powershell
+python -m experiments.presentation --robot-root C:/hazards_raw_subset --checkpoint C:/hazards_raw_subset/patchcore_run/Patchcore/v1/weights/lightning/model.ckpt --output results/_work/presentation_new
+```
+
+The main presentation is the existing dashboard's **Research findings** view,
+not a separate review site. Its four scenes and quantitative charts now use the
+same v1 study. Recorded predictions are clearly labelled; arbitrary uploads in
+Live inspection still use the historical prototype.
+
+For the historical live-demo preparation command above, use a fresh output
+directory. Its optional `scenarios.html` is a working review of four real
+scenes and one explicitly artificial camera-quality control. Each has the input,
+heatmap, real API response, source label, threshold values and flag explanation.
+`scenarios.csv` is the scenario table. `model_comparison.csv` and
+`class_comparison.csv` support the research graphs; `temporal_comparison.csv` and
+`temporal_fold_details.csv` preserve the separate retrospective temporal study.
+These are preparation materials, not the final professor-requested report.
+The live scenarios use the historical v3.1 demo; research plots use the explicitly
+labelled v1 comparison. Do not mix those populations or infer accuracy from four
+selected scenes. Dataset labels describe the source annotation, not a semantic
+class predicted by the model.
+
+To regenerate the main dashboard's same-study scenario evidence, run:
+
+```powershell
+python -m experiments.presentation --research-scenes --robot-root data/robot/original_512 --checkpoint results/_work/resolution_checkpoints/512/model.ckpt --output results/_work/research_scenes_new
+```
+
+This verifies predictions against the archived per-frame scores before exporting
+four explicit illustrations. The dashboard assets are under
+`app/static/images/` (shared images) and `app/static/research_scenarios.json`
+(verified predictions); tests validate their model, images and threshold.
+
+The findings view also reports precision, F1, missed-hazard rate, average precision,
+balanced accuracy, MCC and confusion counts. DINO metrics are calculated per seed
+before averaging. A separate fixed p90 PatchCore512 candidate improves recall and
+F1 but increases false alarms; it is displayed as a trade-off, not deployed.
+Reproduce with `python -m experiments.dashboard_data --sensitivity-output results/_work/sensitivity_new`.
