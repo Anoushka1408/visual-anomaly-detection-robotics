@@ -11,6 +11,7 @@ import zlib
 import threading
 import struct
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -109,7 +110,7 @@ def unpack_member(block, offset, info):
 
 
 def fetch_range(url, first, last):
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             request = Request(url + f"&range_start={first}&range_end={last}",
                               headers={"Range": f"bytes={first}-{last}", "Accept-Encoding": "identity"})
@@ -120,9 +121,15 @@ def fetch_range(url, first, last):
             if len(data) != last - first + 1:
                 raise ValueError("Incomplete byte range")
             return data
+        except HTTPError as error:
+            if error.code not in (429,500,502,503,504) or attempt==3:raise
+            retry=error.headers.get("Retry-After", "60")
+            try: delay=max(60,float(retry))
+            except ValueError: delay=60
+            print(f"Temporary dataset server error; waiting {delay:g}s before retry",flush=True)
+            time.sleep(delay)
         except Exception:
-            if attempt == 2:
-                raise
+            if attempt == 3:raise
             time.sleep(2 ** attempt)
 
 
@@ -178,6 +185,68 @@ def prepare_s8(dest, scale=8):
         verification="ZIP CRC and local SHA256", recording_independence="not established"))
 
 
+
+def expansion_plan(base, available, count=2400):
+    """Nested normal-only selection; never derive candidates from evaluation rows."""
+    original=base[(base.scenario=="Corridors")&(base.split=="train")].copy()
+    pool=available[(available.scenario=="Corridors")&(available.split=="train")&(available.label==0)].copy()
+    if len(original)!=600 or (original.label!=0).any() or count not in (1200,2400):
+        raise ValueError("Expansion requires the original 600 normal images and budget 1200 or 2400")
+    if original.source_frame_id.duplicated().any() or pool.source_frame_id.duplicated().any():raise ValueError("Duplicate training IDs")
+    if not set(original.source_frame_id).issubset(set(pool.source_frame_id)):raise ValueError("Original training identities missing")
+    heldout=set(available[available.split!="train"].sha256)
+    eligible=pool[~pool.source_frame_id.isin(original.source_frame_id)&~pool.sha256.isin(heldout)].sort_values("source_frame_id").drop_duplicates("sha256")
+    if len(eligible)<1800:raise ValueError("Insufficient unique normal candidates")
+    extra=eligible.iloc[np.linspace(0,len(eligible)-1,1800,dtype=int)].copy()
+    first=set(extra.iloc[np.linspace(0,len(extra)-1,600,dtype=int)].source_frame_id)
+    original["minimum_budget"]=600
+    extra["minimum_budget"]=[1200 if int(v) in first else 2400 for v in extra.source_frame_id]
+    extra["member"]=[f"Corridors v1.0/s1_frames/train_set/{int(v):06d}_512_512.jpg" for v in extra.source_frame_id]
+    extra["path"]=[f"Corridors/train/{int(v):06d}.jpg" for v in extra.source_frame_id]
+    extra["sha256"]=""  # 64px hashes must never masquerade as original 512px hashes.
+    result=pd.concat([original,extra],ignore_index=True)
+    result=result[result.minimum_budget<=count].sort_values(["minimum_budget","source_frame_id"]).reset_index(drop=True)
+    result["frame_id"]=np.arange(len(result))
+    return result
+
+
+def prepare_expansion(dest, available_root, count, plan_only):
+    base=pd.read_csv(dest/"manifest.csv");available=pd.read_csv(available_root/"manifest.csv")
+    plan=expansion_plan(base,available,count)
+    write_csv(dest/"training_expansion_plan.csv",plan)
+    write_json(dest/"training_expansion_protocol.json",dict(budgets=[600,1200,2400],planned_count=count,
+        selection="Original 600 plus nested evenly spaced normal training IDs; low-resolution content screened against evaluation",
+        base_manifest_sha256=sha256(dest/"manifest.csv"),pool_manifest_sha256=sha256(available_root/"manifest.csv"),
+        source=S8_URL,status="planned_not_fitted",scope="Original 512px training data only; validation/test unchanged; retrospective"))
+    if plan_only:
+        print(f"Planned {len(plan)} training images; {len(plan)-600} additional original 512px files required")
+        return
+    with open_zip(S8_URL) as archive:
+        infos={row.member:archive.getinfo(row.member) for row in plan.itertuples()}
+    def fetch(row):
+        target=(dest/row.path).resolve()
+        if not target.is_relative_to(dest.resolve()):raise ValueError("Unsafe image path")
+        info=infos[row.member];raw=target.read_bytes() if target.exists() else b""
+        if len(raw)!=info.file_size or zlib.crc32(raw)!=info.CRC:
+            # Bound the local extra field by ZIP's uint16 maximum; verify name and CRC.
+            end=info.header_offset+30+len(info.filename.encode())+65535+info.compress_size-1
+            time.sleep(1.5)  # Keep selected-image requests modest; honour server retry delays.
+            raw=unpack_member(fetch_range(S8_URL,info.header_offset,end),0,info)
+            target.parent.mkdir(parents=True,exist_ok=True)
+            tmp=target.with_suffix(".tmp");tmp.write_bytes(raw);tmp.replace(target)
+        digest=sha256(target)
+        if row.minimum_budget==600 and digest!=row.sha256:raise ValueError("Original training image changed")
+        return digest
+    hashes=[]
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        for i,digest in enumerate(pool.map(fetch,plan.itertuples()),1):
+            hashes.append(digest)
+            if i%50==0:print(f"Verified original training images {i}/{len(plan)}",flush=True)
+    plan["sha256"]=hashes
+    if plan.sha256.duplicated().any():raise ValueError("Duplicate training content: review before fitting")
+    write_csv(dest/"training_expansion.csv",plan)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dest", type=Path, default=Path("data/robot/original_512"))
@@ -189,7 +258,12 @@ def main():
     scale_mode = parser.add_mutually_exclusive_group()
     scale_mode.add_argument("--corridors-s8", action="store_true")
     scale_mode.add_argument("--corridors-s1-eval", action="store_true", help="All original Corridors validation/test images at 512px")
+    scale_mode.add_argument("--expand-training", action="store_true", help="Prepare nested 600/1200/2400 normal original training images")
+    parser.add_argument("--available-root",type=Path,default=Path("data/robot/original_64"))
     args = parser.parse_args()
+    if args.expand_training:
+        prepare_expansion(args.dest,args.available_root,args.train_count,args.plan_only)
+        return
     if args.corridors_s8 or args.corridors_s1_eval:
         if args.plan_only or args.dest.resolve() == Path("data/robot/original_512").resolve():
             parser.error("S8 requires a separate --dest and does not support --plan-only")

@@ -153,22 +153,145 @@ def benchmark(checkpoint, dest, val, output, size, device, batch):
     return result
 
 
+
+def growth_comparison(args):
+    """Fixed 512px learning curve with nested images and a constant memory budget."""
+    from experiments.run_foundation import freeze
+    manifest=args.training/"training_expansion.csv"
+    train=pd.read_csv(manifest)
+    if len(train)!=2400 or set(train.minimum_budget)!={600,1200,2400}:raise ValueError("Prepare the complete nested training expansion first")
+    check_manifest(train,args.training)
+    if set(train.split)!={"train"} or (train.label!=0).any() or train.sha256.duplicated().any():raise ValueError("Require unique normal training images")
+    original=pd.read_csv(args.training/"manifest.csv")
+    original=original[(original.scenario=="Corridors")&(original.split=="train")]
+    keys=["source_frame_id","sha256"]
+    pd.testing.assert_frame_equal(original[keys].sort_values(keys).reset_index(drop=True),train[train.minimum_budget==600][keys].sort_values(keys).reset_index(drop=True))
+    with zipfile.ZipFile(args.reference) as z:
+        baseline=pd.read_csv(io.BytesIO(z.read("resolution_comparison/512/scores.csv")))
+        fit=json.loads(z.read("resolution_comparison/512/fit.json"))
+    if sha256(args.checkpoint)!=fit["checkpoint_sha256"]:raise ValueError("Use the verified 512px checkpoint")
+    evaluation=pd.read_csv(args.dest/"manifest.csv")
+    check_manifest(evaluation,args.dest)
+    keys=["scenario","split","source_frame_id","label","sha256"]
+    pd.testing.assert_frame_equal(evaluation[keys].sort_values(keys).reset_index(drop=True),baseline[keys].sort_values(keys).reset_index(drop=True))
+    if set(train.sha256)&set(evaluation.sha256):raise ValueError("Training/evaluation content overlap")
+    protocol=dict(budgets=[600,1200,2400],image_size=512,memory_vectors=6144,candidates_per_image=256,seed=0,
+        threshold="Each model's normal-validation p95; unchanged 2040 validation / 17971 test images",
+        selection="Nested normal-only training, no test-guided settings",scope="Retrospective learning curve; no independent confirmation",
+        training_sha256=sha256(manifest),evaluation_sha256=sha256(args.dest/"manifest.csv"),checkpoint_sha256=sha256(args.checkpoint),
+        code={n:sha256(Path(__file__).with_name(n)) for n in ["run_resolution.py","runtime.py","transfer.py"]},
+        versions={n:version(n) for n in ["anomalib","torch","torchvision","numpy"]},device=args.device,batch=args.batch)
+    freeze(args.output/"protocol.json",protocol)
+    write_json(args.output/"run.json",dict(status="fitting",protocol_sha256=sha256(args.output/"protocol.json")))
+    checkpoints={}
+    # Freeze all fitted memories before test inference.
+    for count in protocol["budgets"]:
+        subset=train[train.minimum_budget<=count].sort_values("source_frame_id")
+        if len(subset)!=count:raise ValueError("Training budget mismatch")
+        checkpoints[count]=build_memory(args.checkpoint,subset,args.training,args.output/str(count),512,6144,args.device,args.batch)
+    from experiments.metrics import binary_metrics, normal_threshold
+    val=evaluation[evaluation.split=="val"].copy()
+    test=evaluation[evaluation.split=="test"].copy()
+    if len(val)!=2040 or len(test)!=17971 or (val.label!=0).any():raise ValueError("Wrong evaluation population")
+    policies={};runtimes=[]
+    def score(count,subset,split):
+        folder=args.output/str(count);checkpoint=checkpoints[count]
+        scores=score_cached(subset,args.dest,checkpoint,folder/(split+"_cache.json"),
+            lambda:PatchcorePredictor(checkpoint,folder/"_work/inference",args.batch,0,
+                accelerator="gpu" if args.device=="cuda" else "cpu",pre_trained=False,image_size=512),
+            sha256(args.output/"protocol.json"),64)
+        scored=subset.assign(score=subset.frame_id.map(scores))
+        write_csv(folder/(split+".csv"),scored)
+        return scored
+    for count in protocol["budgets"]:
+        folder=args.output/str(count)
+        validation=score(count,val,"validation")
+        policies[str(count)]=normal_threshold(validation.score,95)
+        runtime_path=folder/"runtime.json"
+        if runtime_path.exists():runtime=json.loads(runtime_path.read_text())
+        else:
+            runtime=benchmark(checkpoints[count],args.dest,val,folder,512,args.device,args.batch)
+            write_json(runtime_path,runtime)
+        runtimes.append(dict(training_images=count,**runtime))
+    freeze(args.output/"frozen_policies.json",dict(thresholds=policies,
+        checkpoints={str(k):sha256(v) for k,v in checkpoints.items()}))
+    tables=[];classes=[]
+    for count in protocol["budgets"]:
+        scored=score(count,test,"test");threshold=policies[str(count)]
+        fit=json.loads((args.output/str(count)/"fit.json").read_text())
+        tables.append(dict(training_images=count,threshold=threshold,memory_vectors=fit["memory_vectors"],memory_bytes=fit["memory_bytes"],
+            **binary_metrics((scored.label!=0).astype(int),scored.score,threshold)))
+        for label in sorted(scored.label.unique()):
+            if label==0:continue
+            group=scored[(scored.label==0)|(scored.label==label)]
+            classes.append(dict(training_images=count,label=int(label),**binary_metrics((group.label!=0).astype(int),group.score,threshold)))
+        write_csv(args.output/"comparison.csv",pd.DataFrame(tables))
+        write_csv(args.output/"per_class.csv",pd.DataFrame(classes))
+    write_csv(args.output/"runtime.csv",pd.DataFrame(runtimes))
+    write_json(args.output/"run.json",dict(status="training_growth_complete",protocol_sha256=sha256(args.output/"protocol.json"),
+        frozen_policies_sha256=sha256(args.output/"frozen_policies.json"),
+        checkpoint_sha256={str(k):sha256(v) for k,v in checkpoints.items()},
+        independent_validation=False,deployment_ready=False))
+
+
+def make_growth_bundle(destination):
+    """One reproducible Colab input, with no copy of full validation/test imagery."""
+    root=Path(__file__).resolve().parents[1]
+    training=root/"data/robot/original_512"
+    frame=pd.read_csv(training/"training_expansion_plan.csv").fillna("")
+    if len(frame)!=2400:raise ValueError("Prepare the 2400-image plan first")
+    checkpoint=root/"results/_work/resolution_checkpoints/512/model.ckpt"
+    reference=root/"results/evidence.zip"
+    with zipfile.ZipFile(reference) as z:
+        if sha256(checkpoint)!=json.loads(z.read("resolution_comparison/512/fit.json"))["checkpoint_sha256"]:raise ValueError("Wrong checkpoint")
+    if destination.exists():raise ValueError("Refuse to replace an already issued bundle")
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    temporary=destination.with_suffix(".tmp")
+    members={}
+    with zipfile.ZipFile(temporary,"w",compression=zipfile.ZIP_DEFLATED) as z:
+        def add(path,name):
+            z.write(path,name);members[name]=sha256(path)
+        for folder in ["experiments","app"]:
+            for path in sorted((root/folder).glob("*.py")):add(path,str(path.relative_to(root)).replace("\\","/"))
+        for name in ["manifest.csv","training_expansion_plan.csv","training_expansion_protocol.json"]:add(training/name,"training/"+name)
+        add(root/"data/robot/original_64/manifest.csv","pool/manifest.csv")
+        for row in frame.itertuples():
+            path=training/row.path
+            if not path.exists():continue
+            if row.minimum_budget==600 and sha256(path)!=row.sha256:raise ValueError("Original training image changed")
+            add(path,"training/"+row.path)
+        add(checkpoint,"baseline.ckpt");add(reference,"results/evidence.zip")
+        z.writestr("bundle_manifest.json",json.dumps(members,indent=2))
+    temporary.replace(destination)
+    print(f"Growth bundle: {destination} SHA256={sha256(destination)}",flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--training", type=Path, required=True)
-    parser.add_argument("--dest", type=Path, required=True)
-    parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--reference", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--training", type=Path)
+    parser.add_argument("--dest", type=Path)
+    parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--reference", type=Path)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     parser.add_argument("--batch", type=int, default=4)
+    parser.add_argument("--training-growth",action="store_true",help="Run nested 600/1200/2400 comparison at 512px")
+    parser.add_argument("--make-growth-bundle",type=Path)
     args = parser.parse_args()
+    if args.make_growth_bundle:
+        make_growth_bundle(args.make_growth_bundle)
+        return
+    if any(v is None for v in [args.training,args.dest,args.checkpoint,args.reference,args.output]):
+        parser.error("--training, --dest, --checkpoint, --reference and --output are required")
     if args.batch != 4: parser.error("This fixed protocol uses batch 4")
     import torch
     if args.device == "cuda" and not torch.cuda.is_available():
         parser.error("CUDA unavailable; select a GPU runtime")
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
+    if args.training_growth:
+        growth_comparison(args)
+        return
     with zipfile.ZipFile(args.reference) as z:
         original = json.loads(z.read("scenario_transfer/run.json"))
         identity = json.loads(z.read("scenario_transfer/identity.json"))

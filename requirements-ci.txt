@@ -8,3 +8,6 @@ fastapi
 httpx
 python-multipart
 pytest
+
+# Exercise remote archive retry handling against a local test server.
+remotezip
