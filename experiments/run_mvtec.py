@@ -50,6 +50,72 @@ def crop_mask(path):
                            .crop((16,16,240,240))) > 0).astype(np.uint8)
 
 
+
+def review(archive, output, cache_root):
+    """Audit the fixed p95/p99 policies; never choose thresholds using test labels."""
+    import io
+    import zipfile
+    from experiments.metrics import binary_metrics
+    output.mkdir(parents=True, exist_ok=True)
+    protocol = {"policies": [95, 99], "selection": "Fixed p99 candidate for every category; thresholds use normal validation only",
+                "scope": "Retrospective three-category study; no new model or independent confirmation",
+                "archive_sha256": sha256(archive), "source_sha256": sha256(Path(__file__))}
+    target = output / "protocol.json"
+    if target.exists() and json.loads(target.read_text()) != protocol:
+        raise ValueError("Use a fresh review output")
+    write_json(target, protocol)  # Freeze candidate before inspecting test outcomes.
+    rows=[]; defects=[]; conditions=[]; sources={}; validation=[]
+    with zipfile.ZipFile(archive) as z:
+        def read(name):
+            import hashlib
+            raw=z.read(name);sources[name]=hashlib.sha256(raw).hexdigest();return raw
+        for category in ["bottle", "cable", "carpet"]:
+            prefix=f"mvtec_reference/{category}/"
+            manifest=pd.read_csv(io.BytesIO(read(prefix+"manifest.csv"))).fillna("")
+            run=json.loads(read(prefix+"run.json"))
+            scores=pd.read_csv(io.BytesIO(read(prefix+"clean_scores.csv")))
+            comparison=pd.read_csv(io.BytesIO(read(prefix+"comparison.csv")))
+            clean=comparison[comparison.condition=="clean"].iloc[0]
+            local=cache_root/category
+            if sha256(local/"_work/model.ckpt")!=run["checkpoint_sha256"]:
+                raise ValueError("Checkpoint differs from archived run")
+            import hashlib
+            raw_identity=read(prefix+"identity.json")
+            if hashlib.sha256(raw_identity).hexdigest()!=run["identity_sha256"]:raise ValueError("Identity differs from archived run")
+            identity=json.loads(raw_identity)
+            pd.testing.assert_frame_equal(pd.DataFrame(identity["inputs"]).fillna("").reset_index(drop=True), manifest, check_dtype=False)
+            val=manifest[manifest.split=="val"].reset_index(drop=True)
+            arrays=[];cache_sources={}
+            cache=local/"_work/predictions"/run["checkpoint_sha256"] / "validation"
+            for start in range(0,len(val),32):
+                file=cache/f"{start:06d}.npz"
+                cache_sources[file.name]=sha256(file)
+                with np.load(file,allow_pickle=False) as stored: arrays.extend(stored["scores"].tolist())
+            values=np.asarray(arrays)
+            if len(values)!=len(val) or not np.isfinite(values).all():raise ValueError("Invalid validation cache")
+            if not np.isclose(np.percentile(values,95),clean.threshold,rtol=0,atol=1e-6):raise ValueError("Archived p95 does not reproduce")
+            test=manifest[manifest.split=="test"].reset_index(drop=True)
+            if list(test.image_sha256)!=list(scores.image_sha256) or list(test.label)!=list(scores.label):raise ValueError("Test identities differ")
+            validation.extend(dict(category=category,image_sha256=r.image_sha256,score=float(v)) for r,v in zip(val.itertuples(),values))
+            for percentile in protocol["policies"]:
+                threshold=float(np.percentile(values,percentile));m=binary_metrics(scores.label,scores.score,threshold)
+                rows.append(dict(category=category,policy=f"p{percentile}",threshold=threshold,train_images=int((manifest.split=="train").sum()),validation_images=len(val),test_images=len(test),pixel_auroc=float(clean.pixel_auroc),aupro=float(clean.aupro),**m))
+                if percentile==95:
+                    for key,archived in [("auroc","image_auroc"),("recall","recall"),("false_positive_rate","false_positive_rate")]:
+                        if not np.isclose(m[key],clean[archived],atol=1e-10):raise ValueError("Metrics do not reproduce")
+                frame=scores.copy();frame["defect"]=frame.path.str.replace("\\","/",regex=False).str.split("/").str[-2]
+                for name,group in frame.groupby("defect"):
+                    defects.append(dict(category=category,policy=f"p{percentile}",defect=name,images=len(group),flagged=int((group.score>=threshold).sum()),flag_rate=float((group.score>=threshold).mean())))
+            for r in comparison.itertuples():conditions.append(dict(category=category,condition=r.condition,auroc=float(r.image_auroc),recall=float(r.recall),false_positive_rate=float(r.false_positive_rate),aupro=float(r.aupro)))
+            sources[prefix+"validation_cache"]=cache_sources
+    result=dict(protocol=protocol,categories=rows,defects=defects,conditions=conditions,sources=sources,
+        limitations="Category-specific models; three of 15 categories; 256 resize / 224 center crop. Pixel AUROC and AUPRO are archived crop metrics, not newly computed. AUPRO integrates to FPR 0.30. No pooled raw-score AUROC. Corruption labels retain the original mask, including under occlusion.")
+    write_csv(output/"validation_scores.csv",pd.DataFrame(validation))
+    write_json(output/"review.json",result)
+    write_csv(output/"comparison.csv",pd.DataFrame(rows))
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("data/industrial/mvtec"))
@@ -59,7 +125,13 @@ def main():
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--smoke", action="store_true", help="Small pipeline check; no scientific comparison saved")
     parser.add_argument("--coreset", type=float, default=.01)
+    parser.add_argument("--review", action="store_true", help="Review saved models and fixed validation policies without training")
+    parser.add_argument("--archive", type=Path, default=Path("results/evidence.zip"))
+    parser.add_argument("--cache-root", type=Path, default=Path("results/_work/previous/mvtec_reference"))
     args = parser.parse_args()
+    if args.review:
+        review(args.archive, args.output, args.cache_root)
+        return
     if args.batch < 1 or not 0 < args.coreset <= 1:
         parser.error("Invalid batch or coreset ratio")
     from anomalib.engine import Engine

@@ -54,3 +54,30 @@ def test_planner_excludes_known_missing_validation_image(tmp_path):
     assert len(val)==2999
     assert 2777 not in set(val.source_frame_id)
     assert 2776 in set(val.source_frame_id) and 2778 in set(val.source_frame_id)
+
+
+def test_returned_colab_metrics_and_primary_claim_reproduce():
+    import io,json,zipfile,hashlib
+    from pathlib import Path
+    import numpy as np
+    import pandas as pd
+    from experiments.metrics import binary_metrics
+    root=Path(__file__).resolve().parents[1]
+    with zipfile.ZipFile(root/"results/evidence.zip") as z:
+        prefix="consistent_release/"
+        review=json.loads(z.read(prefix+"verified_review.json"))
+        manifest=pd.read_csv(io.BytesIO(z.read(prefix+"manifest.csv")))
+        assert manifest.groupby("split").size().to_dict()=={"train":600,"val":2801,"test":5341}
+        assert not manifest.sha256.duplicated().any()
+        for row in review["rows"]:
+            val=pd.read_csv(io.BytesIO(z.read(prefix+row["model"]+"/validation.csv")))
+            test=pd.read_csv(io.BytesIO(z.read(prefix+row["model"]+"/test.csv")))
+            q=int(row["rule"][3:]);threshold=float(np.percentile(val.score,q))
+            np.testing.assert_allclose(threshold,row["threshold"],rtol=0,atol=1e-12)
+            result=binary_metrics((test.label!=0).astype(int),test.score,threshold)
+            for k,v in result.items():np.testing.assert_allclose(v,row[k],atol=1e-10)
+        assert review["primary_success"] is False and review["seeds_passing"]==2
+        assert review["checkpoint_files_included"] is False
+        protocol=json.loads(z.read(prefix+"protocol.json"))
+        for name,value in protocol["code"].items():
+            assert hashlib.sha256(z.read(prefix+"code/experiments/"+name)).hexdigest()==value

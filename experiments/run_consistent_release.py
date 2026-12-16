@@ -243,13 +243,103 @@ def run(bundle, output, frame, device):
     print(table.to_string(index=False),flush=True)
 
 
+
+def review_export(export, bundle):
+    """Validate a returned ZIP as data, without executing any exported source."""
+    import io, hashlib, zipfile
+    from experiments.metrics import binary_metrics
+    digest=lambda b:hashlib.sha256(b).hexdigest()
+    expected="ac3bf1ad6579d24839307917622ccc96441af85966d9e49cba0a5545bf28041b"
+    if sha256(bundle)!=expected:raise ValueError("Wrong frozen input bundle")
+    with zipfile.ZipFile(export) as z, zipfile.ZipFile(bundle) as original:
+        names=z.namelist()
+        if len(set(names))!=len(names) or z.testzip() is not None:raise ValueError("Invalid export ZIP")
+        def js(n):return json.loads(z.read(n))
+        def csv(n):return pd.read_csv(io.BytesIO(z.read(n)))
+        if z.read("input_bundle_sha256.txt").decode().strip()!=expected:raise ValueError("Input bundle hash differs")
+        protocol=js("protocol.json");run_info=js("run.json");data_protocol=js("data_protocol.json")
+        for name,expected_hash in [("protocol.json",run_info["protocol_sha256"]),("manifest.csv",protocol["manifest_sha256"]),("data_protocol.json",protocol["data_protocol_sha256"])]:
+            if digest(z.read(name))!=expected_hash:raise ValueError(f"Checksum mismatch: {name}")
+        if run_info["status"]!="consistent_release_complete":raise ValueError("Incomplete experiment")
+        for name,checksum in protocol["code"].items():
+            if digest(z.read("code/experiments/"+name))!=checksum:raise ValueError("Exported source checksum differs")
+        repaired="e33a1757bc7ec546271f518f3455bceda8a4ced7374bcfc38627aacd5749b5ca"
+        for name in names:
+            if name.startswith("code/"):
+                relative=name[5:]
+                if relative=="experiments/run_consistent_release.py":
+                    if digest(z.read(name))!=repaired:raise ValueError("Unrecognised missing-image repair")
+                elif z.read(name)!=original.read(relative):raise ValueError(f"Frozen bundle member changed: {relative}")
+        repair=js("missing_frame_repair.json")
+        if digest(repair["source"].encode())!=repaired or data_protocol["implementation_sha256"]!=repaired:raise ValueError("Repair receipt differs")
+        for name,checksum in data_protocol["inputs"].items():
+            if digest(z.read("code/metadata/"+name))!=checksum:raise ValueError("Metadata changed")
+        manifest=csv("manifest.csv");requested=csv("requested.csv");excluded=csv("excluded_images.csv")
+        planned=pd.read_csv(io.BytesIO(original.read("planned_manifest.csv")))
+        planned=planned[~((planned.split=="val")&(planned.source_frame_id==2777))]
+        keys=["split","source_frame_id","env","label"]
+        pd.testing.assert_frame_equal(requested[keys].sort_values(keys).reset_index(drop=True),planned[keys].sort_values(keys).reset_index(drop=True))
+        if manifest.groupby("split").size().to_dict()!={"train":600,"val":2801,"test":5341}:raise ValueError("Unexpected split counts")
+        if manifest.sha256.duplicated().any():raise ValueError("Overlapping image content")
+        combined=pd.concat([manifest,excluded]).sort_values("frame_id")
+        clean,rejected=remove_duplicates(combined)
+        pd.testing.assert_frame_equal(clean.reset_index(drop=True),manifest.reset_index(drop=True))
+        pd.testing.assert_frame_equal(rejected.reset_index(drop=True),excluded.reset_index(drop=True))
+        if len(excluded)!=3 or set(excluded.split)!={"test"}:raise ValueError("Unexpected exclusions")
+        counts=manifest.groupby(["split","env","label"]).size().reset_index(name="frames")
+        pd.testing.assert_frame_equal(counts,csv("split_counts.csv"))
+        policies=js("frozen_policies.json");table=csv("comparison.csv");per_class=csv("per_class.csv");per_env=csv("per_environment.csv")
+        recomputed=[]
+        for model in ["patchcore512","dino_seed_0","dino_seed_1","dino_seed_2"]:
+            fit=js(model+"/fit.json")
+            if fit["training_images"]!=600 or fit["memory_vectors"]!=6144:raise ValueError("Training/memory budget differs")
+            if fit.get("checkpoint_sha256",fit.get("memory_sha256"))!=policies["checkpoints"][model]:raise ValueError("Checkpoint receipt differs")
+            frames={}
+            for split,name in [("val","validation"),("test","test")]:
+                frame=csv(model+"/"+name+".csv")
+                pd.testing.assert_frame_equal(frame.drop(columns="score").reset_index(drop=True),manifest[manifest.split==split].reset_index(drop=True))
+                if not np.isfinite(frame.score).all():raise ValueError("Nonfinite scores")
+                frames[split]=frame
+            for rule,q in [("val95",95),("val99",99)]:
+                threshold=float(np.percentile(frames["val"].score,q))
+                np.testing.assert_allclose(threshold,policies["thresholds"][model][rule],rtol=0,atol=1e-12)
+                computed=binary_metrics((frames["test"].label!=0).astype(int),frames["test"].score,threshold)
+                row=table[(table.model==model)&(table.rule==rule)]
+                if len(row)!=1:raise ValueError("Missing/duplicate comparison")
+                for key in ["tp","fp","fn","tn","recall","false_positive_rate","auroc","balanced_accuracy","f1"]:
+                    np.testing.assert_allclose(computed[key],row.iloc[0][key],atol=1e-10)
+                recomputed.append(dict(model=model,rule=rule,threshold=threshold,**computed))
+                for grouped,column,group_table in [(frames["test"][frames["test"].label!=0].groupby("label"),"label",per_class),(frames["test"].groupby("env"),"env",per_env)]:
+                    for group_id,part in grouped:
+                        if column=="label":part=frames["test"][(frames["test"].label==0)|(frames["test"].label==group_id)]
+                        m=binary_metrics((part.label!=0).astype(int),part.score,threshold)
+                        saved=group_table[(group_table.model==model)&(group_table.rule==rule)&(group_table[column]==group_id)]
+                        if len(saved)!=1:raise ValueError("Missing subgroup")
+                        for k in ["tp","fp","fn","tn","auroc","recall","false_positive_rate"]:np.testing.assert_allclose(m[k],saved.iloc[0][k],atol=1e-10)
+        if len(table)!=8:raise ValueError("Extra comparison rows")
+        baseline=next(r for r in recomputed if r["model"]=="patchcore512" and r["rule"]=="val95")
+        candidates=[r for r in recomputed if r["model"]!="patchcore512" and r["rule"]=="val99"]
+        passed=[r["auroc"]>baseline["auroc"] and r["recall"]>baseline["recall"] and r["false_positive_rate"]<=baseline["false_positive_rate"] for r in candidates]
+        if bool(run_info["primary_success"])!=all(passed):raise ValueError("Success claim differs")
+        return dict(status="verified_complete",export_sha256=sha256(export),input_bundle_sha256=expected,
+            split_counts={"train":600,"validation":2801,"test":5341},normal_test=1200,hazard_test=4141,
+            excluded_duplicate_test_images=3,primary_success=all(passed),seeds_passing=sum(passed),rows=recomputed,
+            mean_dino_val99={k:float(np.mean([r[k] for r in candidates])) for k in ["auroc","recall","false_positive_rate","f1","precision"]},
+            per_environment=per_env.to_dict("records"),per_class=per_class.to_dict("records"),
+            limitations=data_protocol["limitations"],checkpoint_files_included=False)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle",type=Path,required=True)
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--prepare-only",action="store_true")
+    parser.add_argument("--review-export",type=Path,help="Verify returned scores against the frozen input ZIP; --bundle must be that ZIP")
     parser.add_argument("--device",choices=["cpu","cuda"],default="cuda")
     args=parser.parse_args()
+    if args.review_export:
+        write_json(args.output/"review.json",review_export(args.review_export,args.bundle))
+        return
     frame=prepare(args.bundle,args.output)
     if not args.prepare_only: run(args.bundle,args.output,frame,args.device)
 

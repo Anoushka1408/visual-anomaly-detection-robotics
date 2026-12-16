@@ -1,0 +1,718 @@
+{
+  "protocol": {
+    "policies": [
+      95,
+      99
+    ],
+    "selection": "Fixed p99 candidate for every category; thresholds use normal validation only",
+    "scope": "Retrospective three-category study; no new model or independent confirmation",
+    "archive_sha256": "1a3c6203a59ab42bcefbdc943ea15eb3402e7080f2621eba37c106ef8a853fd5",
+    "source_sha256": "46e475fd828d6066caa70e3e4c8dc609852a475244e9b74e8e306c798acda719"
+  },
+  "categories": [
+    {
+      "category": "bottle",
+      "policy": "p95",
+      "threshold": 32.14680547714233,
+      "train_images": 167,
+      "validation_images": 42,
+      "test_images": 83,
+      "pixel_auroc": 0.9807662902488166,
+      "aupro": 0.9213243766162649,
+      "tp": 63,
+      "fp": 0,
+      "fn": 0,
+      "tn": 20,
+      "precision": 1.0,
+      "recall": 1.0,
+      "miss_rate": 0.0,
+      "specificity": 1.0,
+      "false_positive_rate": 0.0,
+      "accuracy": 1.0,
+      "balanced_accuracy": 1.0,
+      "f1": 1.0,
+      "mcc": 1.0,
+      "auroc": 1.0,
+      "average_precision": 0.9999999999999998
+    },
+    {
+      "category": "bottle",
+      "policy": "p99",
+      "threshold": 33.84555770874023,
+      "train_images": 167,
+      "validation_images": 42,
+      "test_images": 83,
+      "pixel_auroc": 0.9807662902488166,
+      "aupro": 0.9213243766162649,
+      "tp": 63,
+      "fp": 0,
+      "fn": 0,
+      "tn": 20,
+      "precision": 1.0,
+      "recall": 1.0,
+      "miss_rate": 0.0,
+      "specificity": 1.0,
+      "false_positive_rate": 0.0,
+      "accuracy": 1.0,
+      "balanced_accuracy": 1.0,
+      "f1": 1.0,
+      "mcc": 1.0,
+      "auroc": 1.0,
+      "average_precision": 0.9999999999999998
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "threshold": 46.88000335693359,
+      "train_images": 179,
+      "validation_images": 45,
+      "test_images": 150,
+      "pixel_auroc": 0.9756964406188071,
+      "aupro": 0.8986032182355301,
+      "tp": 88,
+      "fp": 5,
+      "fn": 4,
+      "tn": 53,
+      "precision": 0.946236559139785,
+      "recall": 0.9565217391304348,
+      "miss_rate": 0.04347826086956519,
+      "specificity": 0.9137931034482759,
+      "false_positive_rate": 0.08620689655172409,
+      "accuracy": 0.94,
+      "balanced_accuracy": 0.9351574212893554,
+      "f1": 0.9513513513513514,
+      "mcc": 0.8731832546579015,
+      "auroc": 0.985007496251874,
+      "average_precision": 0.9902201464732994
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "threshold": 49.165080871582035,
+      "train_images": 179,
+      "validation_images": 45,
+      "test_images": 150,
+      "pixel_auroc": 0.9756964406188071,
+      "aupro": 0.8986032182355301,
+      "tp": 80,
+      "fp": 2,
+      "fn": 12,
+      "tn": 56,
+      "precision": 0.975609756097561,
+      "recall": 0.8695652173913043,
+      "miss_rate": 0.13043478260869568,
+      "specificity": 0.9655172413793104,
+      "false_positive_rate": 0.03448275862068961,
+      "accuracy": 0.9066666666666666,
+      "balanced_accuracy": 0.9175412293853074,
+      "f1": 0.9195402298850575,
+      "mcc": 0.8169131540123006,
+      "auroc": 0.985007496251874,
+      "average_precision": 0.9902201464732994
+    },
+    {
+      "category": "carpet",
+      "policy": "p95",
+      "threshold": 29.439353466033936,
+      "train_images": 224,
+      "validation_images": 56,
+      "test_images": 117,
+      "pixel_auroc": 0.9877285701513823,
+      "aupro": 0.9279142707200854,
+      "tp": 88,
+      "fp": 12,
+      "fn": 1,
+      "tn": 16,
+      "precision": 0.88,
+      "recall": 0.9887640449438202,
+      "miss_rate": 0.011235955056179803,
+      "specificity": 0.5714285714285714,
+      "false_positive_rate": 0.4285714285714286,
+      "accuracy": 0.8888888888888888,
+      "balanced_accuracy": 0.7800963081861958,
+      "f1": 0.9312169312169312,
+      "mcc": 0.6782455274915344,
+      "auroc": 0.9839486356340288,
+      "average_precision": 0.9956984629796608
+    },
+    {
+      "category": "carpet",
+      "policy": "p99",
+      "threshold": 31.119420146942147,
+      "train_images": 224,
+      "validation_images": 56,
+      "test_images": 117,
+      "pixel_auroc": 0.9877285701513823,
+      "aupro": 0.9279142707200854,
+      "tp": 87,
+      "fp": 9,
+      "fn": 2,
+      "tn": 19,
+      "precision": 0.90625,
+      "recall": 0.9775280898876404,
+      "miss_rate": 0.022471910112359605,
+      "specificity": 0.6785714285714286,
+      "false_positive_rate": 0.3214285714285714,
+      "accuracy": 0.905982905982906,
+      "balanced_accuracy": 0.8280497592295345,
+      "f1": 0.9405405405405406,
+      "mcc": 0.7294549473263294,
+      "auroc": 0.9839486356340288,
+      "average_precision": 0.9956984629796608
+    }
+  ],
+  "defects": [
+    {
+      "category": "bottle",
+      "policy": "p95",
+      "defect": "broken_large",
+      "images": 20,
+      "flagged": 20,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "bottle",
+      "policy": "p95",
+      "defect": "broken_small",
+      "images": 22,
+      "flagged": 22,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "bottle",
+      "policy": "p95",
+      "defect": "contamination",
+      "images": 21,
+      "flagged": 21,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "bottle",
+      "policy": "p95",
+      "defect": "good",
+      "images": 20,
+      "flagged": 0,
+      "flag_rate": 0.0
+    },
+    {
+      "category": "bottle",
+      "policy": "p99",
+      "defect": "broken_large",
+      "images": 20,
+      "flagged": 20,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "bottle",
+      "policy": "p99",
+      "defect": "broken_small",
+      "images": 22,
+      "flagged": 22,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "bottle",
+      "policy": "p99",
+      "defect": "contamination",
+      "images": 21,
+      "flagged": 21,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "bottle",
+      "policy": "p99",
+      "defect": "good",
+      "images": 20,
+      "flagged": 0,
+      "flag_rate": 0.0
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "defect": "bent_wire",
+      "images": 13,
+      "flagged": 13,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "defect": "cable_swap",
+      "images": 12,
+      "flagged": 9,
+      "flag_rate": 0.75
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "defect": "combined",
+      "images": 11,
+      "flagged": 11,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "defect": "cut_inner_insulation",
+      "images": 14,
+      "flagged": 14,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "defect": "cut_outer_insulation",
+      "images": 10,
+      "flagged": 10,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "defect": "good",
+      "images": 58,
+      "flagged": 5,
+      "flag_rate": 0.08620689655172414
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "defect": "missing_cable",
+      "images": 12,
+      "flagged": 12,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "defect": "missing_wire",
+      "images": 10,
+      "flagged": 10,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p95",
+      "defect": "poke_insulation",
+      "images": 10,
+      "flagged": 9,
+      "flag_rate": 0.9
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "defect": "bent_wire",
+      "images": 13,
+      "flagged": 13,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "defect": "cable_swap",
+      "images": 12,
+      "flagged": 3,
+      "flag_rate": 0.25
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "defect": "combined",
+      "images": 11,
+      "flagged": 11,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "defect": "cut_inner_insulation",
+      "images": 14,
+      "flagged": 14,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "defect": "cut_outer_insulation",
+      "images": 10,
+      "flagged": 10,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "defect": "good",
+      "images": 58,
+      "flagged": 2,
+      "flag_rate": 0.034482758620689655
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "defect": "missing_cable",
+      "images": 12,
+      "flagged": 12,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "defect": "missing_wire",
+      "images": 10,
+      "flagged": 10,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "cable",
+      "policy": "p99",
+      "defect": "poke_insulation",
+      "images": 10,
+      "flagged": 7,
+      "flag_rate": 0.7
+    },
+    {
+      "category": "carpet",
+      "policy": "p95",
+      "defect": "color",
+      "images": 19,
+      "flagged": 19,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "carpet",
+      "policy": "p95",
+      "defect": "cut",
+      "images": 17,
+      "flagged": 17,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "carpet",
+      "policy": "p95",
+      "defect": "good",
+      "images": 28,
+      "flagged": 12,
+      "flag_rate": 0.42857142857142855
+    },
+    {
+      "category": "carpet",
+      "policy": "p95",
+      "defect": "hole",
+      "images": 17,
+      "flagged": 17,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "carpet",
+      "policy": "p95",
+      "defect": "metal_contamination",
+      "images": 17,
+      "flagged": 16,
+      "flag_rate": 0.9411764705882353
+    },
+    {
+      "category": "carpet",
+      "policy": "p95",
+      "defect": "thread",
+      "images": 19,
+      "flagged": 19,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "carpet",
+      "policy": "p99",
+      "defect": "color",
+      "images": 19,
+      "flagged": 19,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "carpet",
+      "policy": "p99",
+      "defect": "cut",
+      "images": 17,
+      "flagged": 17,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "carpet",
+      "policy": "p99",
+      "defect": "good",
+      "images": 28,
+      "flagged": 9,
+      "flag_rate": 0.32142857142857145
+    },
+    {
+      "category": "carpet",
+      "policy": "p99",
+      "defect": "hole",
+      "images": 17,
+      "flagged": 17,
+      "flag_rate": 1.0
+    },
+    {
+      "category": "carpet",
+      "policy": "p99",
+      "defect": "metal_contamination",
+      "images": 17,
+      "flagged": 16,
+      "flag_rate": 0.9411764705882353
+    },
+    {
+      "category": "carpet",
+      "policy": "p99",
+      "defect": "thread",
+      "images": 19,
+      "flagged": 18,
+      "flag_rate": 0.9473684210526315
+    }
+  ],
+  "conditions": [
+    {
+      "category": "bottle",
+      "condition": "clean",
+      "auroc": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.0,
+      "aupro": 0.9213243766162649
+    },
+    {
+      "category": "bottle",
+      "condition": "motion_9",
+      "auroc": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.25,
+      "aupro": 0.9213126700350709
+    },
+    {
+      "category": "bottle",
+      "condition": "motion_25",
+      "auroc": 0.9992063492063492,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.905385132864859
+    },
+    {
+      "category": "bottle",
+      "condition": "gaussian_1",
+      "auroc": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.05,
+      "aupro": 0.9210977327826338
+    },
+    {
+      "category": "bottle",
+      "condition": "gaussian_3",
+      "auroc": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.85,
+      "aupro": 0.9210466600509569
+    },
+    {
+      "category": "bottle",
+      "condition": "dark_0.5",
+      "auroc": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.3,
+      "aupro": 0.9221468284470552
+    },
+    {
+      "category": "bottle",
+      "condition": "bright_1.6",
+      "auroc": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.55,
+      "aupro": 0.9247553374198625
+    },
+    {
+      "category": "bottle",
+      "condition": "occlusion_10",
+      "auroc": 0.6166666666666666,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.581892910613079
+    },
+    {
+      "category": "bottle",
+      "condition": "occlusion_25",
+      "auroc": 0.5952380952380952,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.4436231316806638
+    },
+    {
+      "category": "cable",
+      "condition": "clean",
+      "auroc": 0.985007496251874,
+      "recall": 0.9565217391304348,
+      "false_positive_rate": 0.08620689655172414,
+      "aupro": 0.8986032182355301
+    },
+    {
+      "category": "cable",
+      "condition": "motion_9",
+      "auroc": 0.9778860569715142,
+      "recall": 0.9782608695652174,
+      "false_positive_rate": 0.2413793103448276,
+      "aupro": 0.8926919337161109
+    },
+    {
+      "category": "cable",
+      "condition": "motion_25",
+      "auroc": 0.8140929535232384,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.7839069656236163
+    },
+    {
+      "category": "cable",
+      "condition": "gaussian_1",
+      "auroc": 0.9850074962518741,
+      "recall": 0.9565217391304348,
+      "false_positive_rate": 0.08620689655172414,
+      "aupro": 0.8992087139464872
+    },
+    {
+      "category": "cable",
+      "condition": "gaussian_3",
+      "auroc": 0.9698275862068966,
+      "recall": 0.9891304347826086,
+      "false_positive_rate": 0.25862068965517243,
+      "aupro": 0.8922286352282016
+    },
+    {
+      "category": "cable",
+      "condition": "dark_0.5",
+      "auroc": 0.971326836581709,
+      "recall": 0.9891304347826086,
+      "false_positive_rate": 0.29310344827586204,
+      "aupro": 0.8863296574039722
+    },
+    {
+      "category": "cable",
+      "condition": "bright_1.6",
+      "auroc": 0.9413418290854573,
+      "recall": 1.0,
+      "false_positive_rate": 0.9137931034482759,
+      "aupro": 0.8438358222994504
+    },
+    {
+      "category": "cable",
+      "condition": "occlusion_10",
+      "auroc": 0.5067466266866566,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.48404673503003576
+    },
+    {
+      "category": "cable",
+      "condition": "occlusion_25",
+      "auroc": 0.5567841079460271,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.31473742646993064
+    },
+    {
+      "category": "carpet",
+      "condition": "clean",
+      "auroc": 0.9839486356340288,
+      "recall": 0.9887640449438202,
+      "false_positive_rate": 0.42857142857142855,
+      "aupro": 0.9279142707200854
+    },
+    {
+      "category": "carpet",
+      "condition": "motion_9",
+      "auroc": 0.9799357945425361,
+      "recall": 0.9887640449438202,
+      "false_positive_rate": 0.8214285714285714,
+      "aupro": 0.918718304969591
+    },
+    {
+      "category": "carpet",
+      "condition": "motion_25",
+      "auroc": 0.9004815409309791,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.7960214190501844
+    },
+    {
+      "category": "carpet",
+      "condition": "gaussian_1",
+      "auroc": 0.9847512038523274,
+      "recall": 0.9887640449438202,
+      "false_positive_rate": 0.42857142857142855,
+      "aupro": 0.9269452250491865
+    },
+    {
+      "category": "carpet",
+      "condition": "gaussian_3",
+      "auroc": 0.9891653290529696,
+      "recall": 1.0,
+      "false_positive_rate": 0.9285714285714286,
+      "aupro": 0.9266782139106693
+    },
+    {
+      "category": "carpet",
+      "condition": "dark_0.5",
+      "auroc": 0.9851524879614767,
+      "recall": 0.9887640449438202,
+      "false_positive_rate": 0.6071428571428571,
+      "aupro": 0.9263255985998625
+    },
+    {
+      "category": "carpet",
+      "condition": "bright_1.6",
+      "auroc": 0.992776886035313,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.9291368883601144
+    },
+    {
+      "category": "carpet",
+      "condition": "occlusion_10",
+      "auroc": 0.3896468699839486,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.5015648919196791
+    },
+    {
+      "category": "carpet",
+      "condition": "occlusion_25",
+      "auroc": 0.44542536115569825,
+      "recall": 1.0,
+      "false_positive_rate": 1.0,
+      "aupro": 0.26927556112449563
+    }
+  ],
+  "sources": {
+    "mvtec_reference/bottle/manifest.csv": "f17cb4594ca9e8a3e6d0abf313d115079fff42bb2bb6f1c001493f8226b403f4",
+    "mvtec_reference/bottle/run.json": "66ac51748f4fc3f8cf2f3b5c665d62156ed55854e1ae2f95747d4c07d43aeb91",
+    "mvtec_reference/bottle/clean_scores.csv": "d3dddc68183cfaf1969c3d305b0df8803a8023cff3e2fc4a815b9c11e55d86ff",
+    "mvtec_reference/bottle/comparison.csv": "6297a9c528202671e7e82db72d70d7d96b906a8ebc1d49c8d464b35029644638",
+    "mvtec_reference/bottle/identity.json": "d2a5363d44eafdd4681729812abe3f98b22e1c3f5dc75d4469be77616936a00c",
+    "mvtec_reference/bottle/validation_cache": {
+      "000000.npz": "2c3c848a4db107495ee13c151ab459323160f1e7844c09a733e4601e0cd14ae7",
+      "000032.npz": "97db2ff935ad7ba84dcf37b2ff5bf5265345d58e928595605e94b07e404d1b70"
+    },
+    "mvtec_reference/cable/manifest.csv": "69ad89b4e790ccd1783caec461b8689fde42a391d18ed905a5009c684bb5eacf",
+    "mvtec_reference/cable/run.json": "62674cd68b0116d96a47740cbf1a685b73a734b3dc3e7b944f9a3e4f8c67d8b3",
+    "mvtec_reference/cable/clean_scores.csv": "46082582dbe055cb8013ab44a6d2340c4761d6654d376ae3b8ac28e9a6ee87bd",
+    "mvtec_reference/cable/comparison.csv": "69a1c0983388cc13f4b170cf367e3dff060e0b3e03bf9bb461e76b1f506fe4a8",
+    "mvtec_reference/cable/identity.json": "417dc8ce6e7ad0a5cc5a49e02b810f7a6818237661c7635659f476068f520ba0",
+    "mvtec_reference/cable/validation_cache": {
+      "000000.npz": "66680e1c8ecbef8b74a953112e5d9d992afd3412fca9b13fa1859cc4af96f526",
+      "000032.npz": "a5e42532ad932e19c2f3958a6744366cd48aee829d5be0ad2a85b729a8530799"
+    },
+    "mvtec_reference/carpet/manifest.csv": "fed074b2fbc034c472577e33deffdf2231319eeaf2589a072ec38cb49fa941d2",
+    "mvtec_reference/carpet/run.json": "cf82a1ee4d2200dcd4727889a017fa8e0db4bb1138ae7d71469843abada70dac",
+    "mvtec_reference/carpet/clean_scores.csv": "8cdb06a3efa7bd1a8d44aa5ef5728bc9ae4fec8260cc770f68cb10f72d1bda35",
+    "mvtec_reference/carpet/comparison.csv": "efb5927109301adf405e55a01e9325353cb5eb1d15b3754e2019608386e65028",
+    "mvtec_reference/carpet/identity.json": "3a862de2420347358fcb6357aa5dab170b7b0bfe6ffd94db24791fcca8c2175f",
+    "mvtec_reference/carpet/validation_cache": {
+      "000000.npz": "a169cc29810791f9ded02dfc3a896499e244773c91ddc5f093e0b8dde86a7fcd",
+      "000032.npz": "12ee92e52bf5de59766deeccc4ed79ab643762018e4f20061dfb07297b2015e9"
+    }
+  },
+  "limitations": "Category-specific models; three of 15 categories; 256 resize / 224 center crop. Pixel AUROC and AUPRO are archived crop metrics, not newly computed. AUPRO integrates to FPR 0.30. No pooled raw-score AUROC. Corruption labels retain the original mask, including under occlusion."
+}
