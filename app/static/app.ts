@@ -110,7 +110,10 @@ function StateCard(props: {result: FrameResult | null}) {
 type Metric = "auroc" | "recall" | "false_positive_rate" | "precision" | "f1" | "miss_rate" | "average_precision";
 interface FindingModel {name:string; policy:string; seeds:number; auroc:number; recall:number; false_positive_rate:number; accuracy:number;precision:number;f1:number;miss_rate:number;average_precision:number;mcc:number;balanced_accuracy:number;runs:{tp:number;fp:number;fn:number;tn:number}[];}
 interface Sensitivity {policy:string;threshold:number;tp:number;fp:number;fn:number;tn:number;recall:number;false_positive_rate:number;precision:number;f1:number;accuracy:number;}
-interface FindingsData {sensitivity:Sensitivity[]|null;test_frames:number; normal_frames:number; hazard_frames:number; training_frames:number;
+interface GrowthRow {training_images:number;auroc:number;average_precision:number;recall:number;false_positive_rate:number;f1:number;tp:number;fp:number;fn:number;tn:number;}
+interface GrowthExample {title:string;file:string;source_frame_id:number;expected:string;selection:string;outputs:{training_images:number;score:number;threshold:number;flag:string}[];}
+interface GrowthData {examples:GrowthExample[];models:GrowthRow[];subsets:(GrowthRow & {name:string;hazard_frames:number;normal_frames:number})[];paired:{name:string;recovered:number;newly_missed:number}[];scope:string;checkpoint_status:string;}
+interface FindingsData {training_growth:GrowthData|null;autoencoder:{name:string;scope:string;accuracy:number;auroc:number;average_precision:number;recall:number;false_positive_rate:number;precision:number;f1:number;balanced_accuracy:number};sensitivity:Sensitivity[]|null;test_frames:number; normal_frames:number; hazard_frames:number; training_frames:number;
   validation_frames:number; scope:string; pending:string; models:FindingModel[]; sources:Record<string,string>;
   classes:{name:string;patchcore:number;dino:number;dino_min:number;dino_max:number;patchcore_auroc:number;dino_auroc:number}[];}
 const percent = (v:number) => (v*100).toFixed(1)+"%";
@@ -119,6 +122,57 @@ interface ResearchCase {
   title:string;source_frame_id:number;score:number;threshold:number;flag:string;expected:string;outcome:string;
   selection:string;source_image:string;crop_png:string;heatmap_png:string;region:FrameResult["region"];
 }
+
+interface IndustrialRow {category:string;policy:string;test_images:number;auroc:number;average_precision:number;recall:number;false_positive_rate:number;f1:number;tp:number;fp:number;fn:number;tn:number;pixel_auroc:number;aupro:number;}
+function IndustrialFindings(){
+  const [data,setData]=useState<{categories:IndustrialRow[];limitations:string;defects:{category:string;policy:string;defect:string;images:number;flagged:number}[];conditions:{category:string;condition:string;recall:number;false_positive_rate:number;auroc:number}[]}|null>(null);
+  const [category,setCategory]=useState("carpet");const [error,setError]=useState("");
+  useEffect(()=>{fetch("/static/mvtec_findings.json").then(r=>{if(!r.ok)throw new Error("Industrial evidence unavailable");return r.json();}).then(setData).catch(e=>setError(String(e)));},[]);
+  if(error)return h("p",{role:"alert"},error);if(!data)return h("p",null,"Loading industrial evidence...");
+  const rows=data.categories.filter(r=>r.category===category);const primary=rows[0];
+  return h("article",{className:"card industrial-findings"},h("p",{className:"eyebrow"},"SEPARATE INDUSTRIAL STUDY"),h("h2",null,"MVTec: detect defects, measure false alarms"),
+    h("p",null,"Three category-specific PatchCore models: bottle, cable and carpet. These scores are not comparable with robot-camera scores. 570 normal fitting images, 143 normal validation images and 350 test images across these categories."),
+    h("label",null,"Industrial category ",h("select",{value:category,onChange:(e:React.ChangeEvent<HTMLSelectElement>)=>setCategory(e.target.value)},["bottle","cable","carpet"].map(c=>h("option",{value:c,key:c},c)))),
+    h("p",null,"Image AUROC "+percent(primary.auroc)+" / average precision "+percent(primary.average_precision)+". Crop pixel AUROC "+percent(primary.pixel_auroc)+" / AUPRO "+percent(primary.aupro)+" (FPR limit 0.30). Pixel ranking and region overlap describe localisation, not the image-level flag."),
+    h("div",{className:"table-scroll"},h("table",null,h("thead",null,h("tr",null,["Policy","Recall","False alarms","F1","TP / FP / FN / TN"].map(t=>h("th",{key:t},t)))),h("tbody",null,rows.map(r=>h("tr",{key:r.policy},h("td",null,r.policy),h("td",null,percent(r.recall)),h("td",null,percent(r.false_positive_rate)),h("td",null,percent(r.f1)),h("td",null,[r.tp,r.fp,r.fn,r.tn].join(" / "))))))),
+    h("p",{className:"callout"},"Fixed p99 candidate, selected from normal validation only. Carpet: three fewer false alarms but one additional missed defect. Cable: three fewer false alarms but eight additional misses. Bottle: unchanged. No policy is automatically deployed."),
+    h("details",null,h("summary",null,"Defect types and corruption failures"),
+      h("p",null,"Standard p95: flagged / total for each test type; 'good' flags are false alarms."),
+      h("ul",null,data.defects.filter(r=>r.category===category&&r.policy==="p95").map(r=>h("li",{key:r.defect},r.defect+": "+r.flagged+" / "+r.images))),
+      h("div",{className:"table-scroll"},h("table",null,h("thead",null,h("tr",null,["Condition (p95)","AUROC","Recall","False alarms"].map(t=>h("th",{key:t},t)))),h("tbody",null,data.conditions.filter(r=>r.category===category).map(r=>h("tr",{key:r.condition},h("td",null,r.condition),h("td",null,percent(r.auroc)),h("td",null,percent(r.recall)),h("td",null,percent(r.false_positive_rate)))))))),
+    h("p",{className:"note"},data.limitations+" This is a retrospective threshold analysis, not new training or a full-benchmark superiority claim."));
+}
+
+function GrowthFindings({data}:{data:GrowthData}) {
+ const [subset,setSubset]=useState("Human-labelled frames excluded");
+ const [exampleIndex,setExampleIndex]=useState(0);
+ const example=data.examples[exampleIndex];
+ const selected=data.subsets.filter(r=>r.name===subset);
+ const paired=data.paired.find(r=>r.name===subset)!;
+ return h("article",{className:"card growth-findings"},
+  h("p",{className:"eyebrow"},"COMPLETED TRAINING-SIZE EXPERIMENT"),
+  h("h2",null,"Does learning more normal scenes help?"),
+  h("p",null,"Same PatchCore features, 512px images, 6,144 memory vectors and test frames. Only the nested normal training set grows. Each threshold uses its own 2,040 normal validation scores (p95)."),
+  h(EvidenceTable,{headers:["Normal training images","AUROC","Average precision","Recall","False alarms","F1","Missed / false alarms"],rows:data.models.map(r=>[String(r.training_images),percent(r.auroc),percent(r.average_precision),percent(r.recall),percent(r.false_positive_rate),percent(r.f1),r.fn+" / "+r.fp])}),
+  h("p",{className:"callout"},"600 ? 2,400 images: 654 additional hazard frames detected and 35.4% fewer misses, with 187 additional false alarms. Feature-memory storage stays at 36 MiB. This is a trade-off, not improvement in every metric."),
+  h("h3",null,"Is the improvement only about people?"),
+  h("label",null,"Inspect hazard group ",h("select",{value:subset,onChange:(e:React.ChangeEvent<HTMLSelectElement>)=>setSubset(e.target.value)},Array.from(new Set(data.subsets.map(r=>r.name))).map(name=>h("option",{value:name,key:name},name)))),
+  h("p",null,selected[0].hazard_frames.toLocaleString()+" hazard frames compared with the same "+selected[0].normal_frames.toLocaleString()+" normal frames. Class labels describe the scene; they do not measure anomaly area."),
+  h("div",{className:"growth-chart",role:"img","aria-label":"Hazard recall by training-set size"},selected.map(r=>h("div",{key:r.training_images,className:"growth-chart-row"},h("span",null,r.training_images+" images"),h("div",{className:"growth-track"},h("div",{className:"growth-fill",style:{width:(r.recall*100)+"%"}})),h("strong",null,percent(r.recall))))),
+  h(EvidenceTable,{headers:["Training images","Detected / hazards","Missed","AUROC","False-alarm rate"],rows:selected.map(r=>[String(r.training_images),r.tp+" / "+r.hazard_frames,String(r.fn),percent(r.auroc),percent(r.false_positive_rate)])}),
+  h("p",null,"Paired comparison of the same hazard frames: "+paired.recovered+" previous misses recovered; "+paired.newly_missed+" previously detected frames now missed (600 ? 2,400)."),
+  h("h3",null,"Inspect successes and failures"),
+  h("label",null,"Recorded growth scenario ",h("select",{value:exampleIndex,onChange:(e:React.ChangeEvent<HTMLSelectElement>)=>setExampleIndex(Number(e.target.value))},data.examples.map((row,i)=>h("option",{value:i,key:row.file},row.title)))),
+  h("div",{className:"growth-example"},h("img",{src:"/static/images/"+example.file,alt:example.title+"; dataset frame "+example.source_frame_id,loading:"lazy"}),h("div",null,
+    h("p",null,"Dataset label: "+example.expected+". Original Corridors test frame "+example.source_frame_id+"."),
+    h(EvidenceTable,{headers:["Training images","Score","Threshold","Recorded flag"],rows:example.outputs.map(r=>[String(r.training_images),r.score.toFixed(2),r.threshold.toFixed(2),r.flag])}),
+    h("p",{className:"note"},"Scores are anomaly distances, not probabilities. Each model has its own validation threshold. These are saved test predictions, not live inference."))),
+  h("p",{className:"note"},example.selection),
+  h("p",{className:"note"},data.scope),
+  h("p",{className:"note"},"For measured localisation, the separate MVTec study reports pixel AUROC and region overlap against annotated masks. Robot heatmaps alone cannot establish localisation accuracy."),
+  h("details",null,h("summary",null,"Model availability"),h("p",null,data.checkpoint_status)));
+}
+
 function ResearchScenes() {
   const [data,setData]=useState<{model:string;dataset:string;scope:string;cases:ResearchCase[]}|null>(null);
   const [selected,setSelected]=useState(0);
@@ -141,7 +195,66 @@ function ResearchScenes() {
     h("details",null,h("summary",null,"Selection and limitations"),h("p",{className:"note"},scene.selection+". "+data.scope+". Four scenes cannot estimate detection accuracy. Pixel localisation is not validated on this dataset.")));
 }
 
-function Findings() {
+
+interface V3Study {split_counts:{train:number;validation:number;test:number};seeds_passing:number;rows:{model:string;rule:string;auroc:number;recall:number;false_positive_rate:number;f1:number;tp:number;fp:number;fn:number;tn:number}[];limitations:string[];}
+interface StudyData {
+ consistent_release:V3Study|null;
+ transfer:{scenario:string;method:string;frames:number;auroc:number;recall:number;false_positive_rate:number}[];
+ temporal:{rule:string;halt_f1:number;halt_recall:number;frame_false_positive_rate:number;false_halt_episodes:number;detected_onsets:number;onsets:number}[];
+ delays:{test_fold:number;rule:string;median_halt_delay:number}[];
+ robustness:{condition:string;schedule:string;method:string;window:number;auroc:number;recall:number;false_positive_rate:number}[];
+}
+function EvidenceTable(props:{headers:string[];rows:(string|number)[][]}){
+ return h("div",{className:"table-scroll"},h("table",null,h("thead",null,h("tr",null,props.headers.map(t=>h("th",{key:t,scope:"col"},t)))),h("tbody",null,props.rows.map((r,i)=>h("tr",{key:i},r.map((v,j)=>h("td",{key:j},v)))))));
+}
+function OtherStudies(props:{kind:string;data:StudyData}){
+ const [schedule,setSchedule]=useState("persistent");const d=props.data;
+ if(props.kind==="transfer")return h("section",{className:"study-content"},
+  h("article",{className:"card"},h("p",{className:"eyebrow"},"ORIGINAL ROBOT DATA / SOURCE TO TARGET"),h("h2",null,"Does learning one corridor transfer?"),
+   h("p",null,"Models fit normal Corridors images; thresholds come from 200 source validation images. Evaluate the same two methods on 719 Corridors, 241 Factory and 2,284 Tunnel frames. This smaller study is not the 17,971-frame resolution comparison."),
+   h(EvidenceTable,{headers:["Scene","Model","Frames","AUROC","Recall","False alarms"],rows:d.transfer.map(r=>[r.scenario,r.method,r.frames,percent(r.auroc),percent(r.recall),percent(r.false_positive_rate)])}),
+   h("p",{className:"callout"},"Both methods flag 100% of normal Factory and Tunnel test frames at the source threshold. High recall here does not mean useful detection: the system also alarms on every normal frame."),
+   h("h3",null,"What needs to improve"),h("p",null,"Target-normal calibration is the next research need. Target test labels must not select thresholds. No target-calibrated improvement or unseen-environment reliability is claimed.")));
+ const conditionRows=d.robustness.filter(r=>r.schedule===schedule||r.condition==="clean");
+ return h("section",{className:"study-content"},h("article",{className:"card"},
+  h("p",{className:"eyebrow"},"ROBOT SEQUENCES / RETROSPECTIVE"),h("h2",null,"Fewer interruptions, with a detection cost"),
+  h("p",null,"18 selected windows, 2,700 frames and six hazard onsets. Persistence requires sustained evidence before changing the flag. Calibration uses folds, but previously examined windows are not independent recordings."),
+  h(EvidenceTable,{headers:["Policy","HALT recall","False-alarm frames","F1","False episodes","Onsets detected"],rows:d.temporal.map(r=>[r.rule==="calibrated_fsm"?"Persistence FSM":"Threshold only",percent(r.halt_recall),percent(r.frame_false_positive_rate),percent(r.halt_f1),r.false_halt_episodes,r.detected_onsets+" / "+r.onsets])}),
+  h("p",{className:"callout"},"Persistence reduces false episodes from 15 to 3 (80% fewer), but HALT recall falls from 69.33% to 66.33%. All six onsets are detected; that small sample does not establish safety."),
+  h("details",null,h("summary",null,"Detection delay by evaluation fold"),h(EvidenceTable,{headers:["Fold","Rule","Median delay (frames)"],rows:d.delays.map(r=>[r.test_fold,r.rule,r.median_halt_delay])}),h("p",{className:"note"},"Fold medians are shown separately; they cannot be averaged into a pooled median."))),
+ h("article",{className:"card"},h("h2",null,"What blur, darkness and occlusion change"),
+  h("p",null,"Raw scores versus a fixed five-frame mean. This exploratory comparison uses its original policy, distinct from the calibrated persistence study above. All tested conditions are shown, not just favourable examples."),
+  h("label",null,"Corruption schedule ",h("select",{value:schedule,onChange:(e:React.ChangeEvent<HTMLSelectElement>)=>setSchedule(e.target.value)},h("option",{value:"persistent"},"Persistent"),h("option",{value:"burst"},"Short bursts"))),
+  h(EvidenceTable,{headers:["Condition","Scoring","AUROC","Recall","False alarms"],rows:conditionRows.map(r=>[r.condition,r.method==="raw"?"Raw":"Mean of 5",percent(r.auroc),percent(r.recall),percent(r.false_positive_rate)])}),
+  h("p",{className:"note"},"Artificial corruptions stress the existing images; they do not create an independent dataset or validate real-world fault rates.")));
+}
+
+function MatchedRelease(props:{data:V3Study}){
+ const d=props.data;const candidates=d.rows.filter(r=>r.model!=="patchcore512"&&r.rule==="val99");const baseline=d.rows.find(r=>r.model==="patchcore512"&&r.rule==="val95")!;
+ const avg=(key:"auroc"|"recall"|"false_positive_rate")=>candidates.reduce((a,r)=>a+r[key],0)/candidates.length;
+ return h("section",{className:"study-content"},h("article",{className:"card"},h("p",{className:"eyebrow"},"VERIFIED COLAB RESULT / SAME RELEASE"),h("h2",null,"More hazards detected on matched v3.1 data"),
+ h("p",null,"All four memories were refitted on the same 600 normal v3.1 images. 2,801 normal validation images set the thresholds; 5,341 stratified test images (1,200 normal / 4,141 hazardous) measure outcomes. Three exact duplicate test images were excluded."),
+ h("div",{className:"confusion-grid"},h("div",null,h("span",null,"PatchCore p95 recall"),h("strong",null,percent(baseline.recall))),h("div",null,h("span",null,"DINO p99 mean recall"),h("strong",null,percent(avg("recall")))),h("div",null,h("span",null,"PatchCore false alarms"),h("strong",null,percent(baseline.false_positive_rate))),h("div",null,h("span",null,"DINO mean false alarms"),h("strong",null,percent(avg("false_positive_rate"))))),
+ h("p",{className:"callout"},"Primary criterion NOT met: improvement required all three seeds to have no higher false-alarm rate. Two pass; seed 0 produces 74 false alarms versus PatchCore's 73. The three-seed mean improves recall and false-alarm rate, but the mean cannot replace the predefined all-seeds requirement."),
+ h(EvidenceTable,{headers:["Model","Policy","AUROC","Recall","False alarms","F1","TP / FP / FN / TN"],rows:d.rows.map(r=>[r.model,r.rule,percent(r.auroc),percent(r.recall),percent(r.false_positive_rate),percent(r.f1),[r.tp,r.fp,r.fn,r.tn].join(" / ")])}),
+ h("h3",null,"What this establishes"),h("p",null,"Unlike the rejected cross-release calibration attempt, fitting, validation and testing now use v3.1 throughout. DINOv2 improves ranking and detection in this matched retrospective comparison. Both fixed policies are reported for every model; no test-selected winner is deployed."),
+ h("details",null,h("summary",null,"Evaluation limits"),h("ul",null,d.limitations.map(t=>h("li",{key:t},t)))),
+ h("p",{className:"note"},"These are verified saved predictions. This export contains fit receipts and scores, not the trained checkpoint files; the live robot demo has not switched models.")));
+}
+
+function Findings(){
+ const [study,setStudy]=useState("corridors");const [data,setData]=useState<StudyData|null>(null);const [error,setError]=useState("");
+ useEffect(()=>{fetch("/static/findings.json").then(r=>{if(!r.ok)throw new Error("Study evidence unavailable");return r.json();}).then(setData).catch(e=>setError(String(e)));},[]);
+ const options=[["v3","Robot: Matched v3.1","NEW / 5,341 test frames"],["corridors","Robot: Corridors","Hazards&Robots v1 / 17,971 frames"],["transfer","Robot: Factory / Tunnel","Hazards&Robots v1 / transfer subsets"],["temporal","Robot: Temporal robustness","Selected windows / 2,700 frames"],["industrial","Industrial: MVTec AD","Bottle, cable, carpet / 350 images"]];
+ return h("div",{className:"study-hub"},h("header",{className:"study-header"},h("p",{className:"eyebrow"},"RESEARCH EXPLORER"),h("h1",null,"Explore each dataset. Understand each result."),h("p",null,"Choose a study to see its population, measured results and remaining weaknesses. Scores from different datasets are never pooled.")),
+ h("details",{className:"card dataset-map"},h("summary",null,"Which datasets and models are being compared?"),h("p",null,"Two dataset families, four evaluated approaches. Releases, resolutions and subsets are not additional dataset families. Seeds are repeated runs, not new model types."),h(EvidenceTable,{headers:["Evaluation population","Autoencoder","PatchCore WRN50","DINOv2 memory","CLIP feature baseline"],rows:[["Robot v1 / 17,971 test identities","Adapted baseline","256 and 512 px","3 seeds","Not in this full test"],["Robot v3.1 / 5,341 test images","Not evaluated","512 px","3 seeds","Not evaluated"],["Robot v1 / transfer subsets","Not in this study","Evaluated","Not evaluated","Evaluated"],["MVTec / bottle, cable, carpet","Not evaluated","Separate model per category","Not evaluated","Not evaluated"]]}),h("p",{className:"note"},"Temporal smoothing and FSM are decision layers, not additional image models. FastFlow belonged to the earlier scope and is not implemented. MVTec is a PatchCore reference study, not a four-model leaderboard.")),
+ h("nav",{className:"study-nav","aria-label":"Evaluation studies"},options.map(([id,title,sub])=>h("button",{key:id,"aria-pressed":study===id,onClick:()=>setStudy(id)},h("strong",null,title),h("small",null,sub)))),
+ h("div",{className:"dataset-guide"},h("strong",null,study==="industrial"?"Dataset: MVTec AD / industrial objects and textures":"Dataset: Hazards&Robots / robot-camera scenes"),h("p",null,study==="industrial"?"One model per category. Fit / validation / test: bottle 167 / 42 / 83; cable 179 / 45 / 150; carpet 224 / 56 / 117. Recorded evaluation; this view does not run the live robot detector.":study==="v3"?"Hazards&Robots v3.1: same-release fitting, normal validation and stratified evaluation. Distinct from the v1 corridor comparison.":study==="corridors"?"Original v1 matched study: 600 normal fitting images, 2,040 normal validation images, 17,971 test frames. The 600 / 1,200 / 2,400-image comparison is complete; its saved predictions are shown below.":study==="transfer"?"Original v1 source-to-target study: fit in Corridors; evaluate separate Factory/Tunnel subsets. A different evaluation population from the main corridor study.":"Selected robot sequence windows, not a new independent dataset. Never interpret MVTec still images as robot video.")),
+ h("p",{className:"pending"},"Matched v3.1 GPU experiment complete and verified. Larger-training evaluation is complete; expanded model checkpoints need rebuilding before live use. Existing cross-release calibration was rejected; the new same-release comparison is a separate experiment."),
+ error?h("p",{role:"alert"},error):study==="v3"?(data?.consistent_release?h(MatchedRelease,{data:data.consistent_release}):h("p",{role:"status"},"Loading matched-release evidence...")):study==="corridors"?h(CorridorFindings):study==="industrial"?h("section",{className:"study-content"},h(IndustrialFindings)):data?h(OtherStudies,{kind:study,data}):h("p",{role:"status"},"Loading study evidence..."));
+}
+
+function CorridorFindings() {
   const [data,setData] = useState<FindingsData|null>(null);
   const [error,setError] = useState("");
   const [metric,setMetric] = useState<Metric>("recall");
@@ -172,6 +285,11 @@ function Findings() {
       h("article",{className:"stat-card"},h("span",null,"Shared test frames"),h("strong",null,data.test_frames.toLocaleString()),h("small",null,"9,591 normal / 8,380 hazardous")),
       h("article",{className:"stat-card"},h("span",null,"Extra hazardous frames detected"),h("strong",null,"+"+Math.round((pc.recall-low.recall)*data.hazard_frames)),h("small",null,"Matched PatchCore 512px versus 256px")),
       h("article",{className:"stat-card"},h("span",null,"Fewer normal frames falsely flagged"),h("strong",null,Math.round((low.false_positive_rate-pc.false_positive_rate)*data.normal_frames)),h("small",null,"Same resolution comparison; higher compute cost"))),
+    h("article",{className:"card model-comparison"},h("h2",null,"Published-architecture baseline on matching frame identities"),
+      h("p",null,"The adapted autoencoder and memory methods use the same 17,971 test identities and normal-validation p95 policy. This is a system comparison: training counts, image resolution and pretraining differ."),
+      h(EvidenceTable,{headers:["Method","AUROC","Average precision","Accuracy","Recall","False alarms","F1"],rows:[data.autoencoder,...data.models].map(m=>[m.name,percent(m.auroc),percent(m.average_precision),percent(m.accuracy),percent(m.recall),percent(m.false_positive_rate),percent(m.f1)])}),
+      h("p",{className:"note"},data.autoencoder.scope+" These are our reproduced/adapted measurements, not the paper's published benchmark numbers.")),
+    data.training_growth?h(GrowthFindings,{data:data.training_growth}):null,
     h(ResearchScenes),
     h("p",{className:"population-summary"},"Across the full test set, PatchCore 512px flags "+Math.round(pc.recall*data.hazard_frames).toLocaleString()+" of "+data.hazard_frames.toLocaleString()+" hazardous frames and falsely flags "+Math.round(pc.false_positive_rate*data.normal_frames).toLocaleString()+" of "+data.normal_frames.toLocaleString()+" normal frames. These counts, not the four examples, measure its performance."),
     h("div",{className:"research-grid"},
@@ -332,7 +450,7 @@ function App() {
       h("button",{className:view==="results"?"active":"","aria-pressed":view==="results",onClick:()=>setView("results")},"Research findings")),
     view==="results"?h(Findings):null,
     h("div",{className:"intro-strip",hidden:view!=="inspect"},
-      h("p",null,"Normal scenes teach the model what to expect. Anomaly scores highlight unfamiliar appearance; heatmaps show where to inspect."),
+      h("p",null,"ROBOT DEMO: the loaded model learns robot-corridor appearance. Example images are Hazards&Robots v3.1 scenes. This is not the MVTec industrial model; industrial scores and category-specific models are shown under Research findings."),
       h("span",{className:"status-tag"},cfg?.mock?"MOCK / synthetic predictions":"Historical PatchCore / research prototype")),
     h("main", {hidden:view!=="inspect"},
       h("div", { className: "card" },
