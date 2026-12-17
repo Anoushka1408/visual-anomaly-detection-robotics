@@ -714,5 +714,406 @@
       "000032.npz": "12ee92e52bf5de59766deeccc4ed79ab643762018e4f20061dfb07297b2015e9"
     }
   },
-  "limitations": "Category-specific models; three of 15 categories; 256 resize / 224 center crop. Pixel AUROC and AUPRO are archived crop metrics, not newly computed. AUPRO integrates to FPR 0.30. No pooled raw-score AUROC. Corruption labels retain the original mask, including under occlusion."
+  "limitations": "Category-specific models; three of 15 categories; 256 resize / 224 center crop. Pixel AUROC and AUPRO are archived crop metrics, not newly computed. AUPRO integrates to FPR 0.30. No pooled raw-score AUROC. Corruption labels retain the original mask, including under occlusion.",
+  "localization": {
+    "protocol": {
+      "categories": [
+        "bottle",
+        "cable",
+        "carpet"
+      ],
+      "area_bands": [
+        0.01,
+        0.05
+      ],
+      "pixel_percentile": 99.5,
+      "pixel_threshold": "Pooled normal validation pixels only",
+      "image_policy": "Archived normal validation p95",
+      "region_metric": "AUPRO integrated to background FPR 0.05",
+      "preprocessing": "Existing resize256/center crop224",
+      "source_sha256": "787acbd134f90c0bcb0c0ad9a348b1b862a82b697bbae6077d768bad547102da",
+      "scope": "Post-hoc descriptive analysis of existing held-out scores; no threshold optimisation on test masks; no full benchmark claim"
+    },
+    "categories": [
+      {
+        "category": "bottle",
+        "pixel_average_precision": 0.7696231030607039,
+        "pixel_auroc": 0.9807662902488166,
+        "aupro05": 0.6522523958958026,
+        "pixel_threshold": 27.19293212890625,
+        "image_threshold": 32.14680547714233,
+        "pixel_precision": 0.32200600281613595,
+        "pixel_recall": 0.9991472645396187,
+        "pixel_iou": 0.32191753334753365,
+        "background_false_positive_rate": 0.17102462470446564,
+        "cropped_out_defects": 0
+      },
+      {
+        "category": "cable",
+        "pixel_average_precision": 0.6533476911203487,
+        "pixel_auroc": 0.9756964406188071,
+        "aupro05": 0.6062454556854152,
+        "pixel_threshold": 41.89377212524414,
+        "image_threshold": 46.88000335693359,
+        "pixel_precision": 0.4131251978474201,
+        "pixel_recall": 0.8879486307195101,
+        "pixel_iou": 0.39265499539291826,
+        "background_false_positive_rate": 0.04913663439812882,
+        "cropped_out_defects": 0
+      },
+      {
+        "category": "carpet",
+        "pixel_average_precision": 0.6082051665481059,
+        "pixel_auroc": 0.9877285701513823,
+        "aupro05": 0.6985437573200127,
+        "pixel_threshold": 26.832260131835938,
+        "image_threshold": 29.439353466033936,
+        "pixel_precision": 0.09507853702595975,
+        "pixel_recall": 0.997308580046829,
+        "pixel_iou": 0.09505414738126174,
+        "background_false_positive_rate": 0.19809215799238372,
+        "cropped_out_defects": 0
+      }
+    ],
+    "size_groups": [
+      {
+        "category": "bottle",
+        "area_band": "outside_crop",
+        "images": 0,
+        "detected": 0,
+        "missed": 0,
+        "recall": null,
+        "mean_defect_pixel_recall": null
+      },
+      {
+        "category": "bottle",
+        "area_band": "up_to_1_percent",
+        "images": 2,
+        "detected": 2,
+        "missed": 0,
+        "recall": 1.0,
+        "mean_defect_pixel_recall": 1.0
+      },
+      {
+        "category": "bottle",
+        "area_band": "1_to_5_percent",
+        "images": 22,
+        "detected": 22,
+        "missed": 0,
+        "recall": 1.0,
+        "mean_defect_pixel_recall": 0.9993876962973635
+      },
+      {
+        "category": "bottle",
+        "area_band": "over_5_percent",
+        "images": 39,
+        "detected": 39,
+        "missed": 0,
+        "recall": 1.0,
+        "mean_defect_pixel_recall": 0.9992956088666785
+      },
+      {
+        "category": "cable",
+        "area_band": "outside_crop",
+        "images": 0,
+        "detected": 0,
+        "missed": 0,
+        "recall": null,
+        "mean_defect_pixel_recall": null
+      },
+      {
+        "category": "cable",
+        "area_band": "up_to_1_percent",
+        "images": 5,
+        "detected": 4,
+        "missed": 1,
+        "recall": 0.8,
+        "mean_defect_pixel_recall": 0.9767090388922026
+      },
+      {
+        "category": "cable",
+        "area_band": "1_to_5_percent",
+        "images": 42,
+        "detected": 42,
+        "missed": 0,
+        "recall": 1.0,
+        "mean_defect_pixel_recall": 0.9024467235115162
+      },
+      {
+        "category": "cable",
+        "area_band": "over_5_percent",
+        "images": 45,
+        "detected": 42,
+        "missed": 3,
+        "recall": 0.9333333333333333,
+        "mean_defect_pixel_recall": 0.862145934961868
+      },
+      {
+        "category": "carpet",
+        "area_band": "outside_crop",
+        "images": 0,
+        "detected": 0,
+        "missed": 0,
+        "recall": null,
+        "mean_defect_pixel_recall": null
+      },
+      {
+        "category": "carpet",
+        "area_band": "up_to_1_percent",
+        "images": 34,
+        "detected": 33,
+        "missed": 1,
+        "recall": 0.9705882352941176,
+        "mean_defect_pixel_recall": 0.9617666811954725
+      },
+      {
+        "category": "carpet",
+        "area_band": "1_to_5_percent",
+        "images": 38,
+        "detected": 38,
+        "missed": 0,
+        "recall": 1.0,
+        "mean_defect_pixel_recall": 0.9979966355968626
+      },
+      {
+        "category": "carpet",
+        "area_band": "over_5_percent",
+        "images": 17,
+        "detected": 17,
+        "missed": 0,
+        "recall": 1.0,
+        "mean_defect_pixel_recall": 1.0
+      }
+    ],
+    "cache_hashes": {
+      "bottle/validation/000000.npz": "2c3c848a4db107495ee13c151ab459323160f1e7844c09a733e4601e0cd14ae7",
+      "bottle/validation/000032.npz": "97db2ff935ad7ba84dcf37b2ff5bf5265345d58e928595605e94b07e404d1b70",
+      "bottle/clean/000000.npz": "04732cfd967e6baf96ac50ab5aa84bdb29abd1eea95b00ac7e4d4794eedc4f20",
+      "bottle/clean/000032.npz": "cdf8967df5426c9903bc053dab7944beff45a2243f1e079a42ccf8c82b8c5061",
+      "bottle/clean/000064.npz": "ef74ae6cbb9b37018a8273269e5de51234a21b6c043e3fb5fbf1c3c66dc38a69",
+      "cable/validation/000000.npz": "66680e1c8ecbef8b74a953112e5d9d992afd3412fca9b13fa1859cc4af96f526",
+      "cable/validation/000032.npz": "a5e42532ad932e19c2f3958a6744366cd48aee829d5be0ad2a85b729a8530799",
+      "cable/clean/000000.npz": "8b3b6d436de9687f8884b138de1f79061ae5999816cf750a9ac24be4617ab3b8",
+      "cable/clean/000032.npz": "417c896c4a3f3bc209ea694ac2bc70014e35581dac988264ccf1c3fb7b521c0f",
+      "cable/clean/000064.npz": "b459101bc31b64f4cf7ea0eeaa2e3b34c02a68511733b7fe65c068a2c159f471",
+      "cable/clean/000096.npz": "cdc091a2e782633ed349929fd4bf3433d5a07bd20e8ee2a72e52be5941f29913",
+      "cable/clean/000128.npz": "ac57a2ff8dde80fe22a82d87e8d34e957b29e8c937c6e23645340f26d90ff6a6",
+      "carpet/validation/000000.npz": "a169cc29810791f9ded02dfc3a896499e244773c91ddc5f093e0b8dde86a7fcd",
+      "carpet/validation/000032.npz": "12ee92e52bf5de59766deeccc4ed79ab643762018e4f20061dfb07297b2015e9",
+      "carpet/clean/000000.npz": "894a6449c00d37ee0486c3489361a3d138db781c5743b235b51ffdf5b910dc78",
+      "carpet/clean/000032.npz": "ef0ce24bd85e4058abde10a43b81b7b108d9b58e8407c9afb782fe8a47004c99",
+      "carpet/clean/000064.npz": "11496cfd977718b8a8404d306c5d2b77d2df5c094890ea75c363c9dc39611789",
+      "carpet/clean/000096.npz": "84206ceedd56b5a887d529414278d74c2a59b2e60d80e3463c2771c0d3f3b430"
+    },
+    "limitations": "Fixed pretrained PatchCore; three categories. Defect areas and pixel metrics refer to evaluated 224px crops. Size groups are descriptive and may have few samples. Normal-validation pixel p99.5 is not test-optimised. No robot localisation claim.",
+    "illustrations": {
+      "examples": [
+        {
+          "category": "bottle",
+          "file": "mvtec_bottle_detected_small.png",
+          "image_sha256": "503a4011f035f9a703bd435917d14118cb47ed4c4712b8f77f1f2dbb119c0d0a",
+          "mask_sha256": "3e99b1002405aefbc7299b2dc3e71ae66b73da90c3cdabb6b1356db0cb3d5065",
+          "asset_sha256": "9312793b35bb88f9af9ed95120c5206e775ee1f4828fc48beda6e366d679b709",
+          "flag": "Anomaly",
+          "expected": "Defect",
+          "score": 58.889930725097656,
+          "threshold": 32.14680547714233,
+          "area_fraction": 0.0077527104591836,
+          "selection": "Median defect area among 2 bottle images with <=1% crop area and this detection outcome; illustrative selection.",
+          "colour_scale": [
+            0,
+            54.3858642578125
+          ]
+        },
+        {
+          "category": "cable",
+          "file": "mvtec_cable_missed_small.png",
+          "image_sha256": "618424048561854db963446a85a14fd7ec7137d3ad9eafdeee340731970badd9",
+          "mask_sha256": "747290809ce5e816ef94196703c4ec2ae8d2f18ca10bf02d95b255478528b932",
+          "asset_sha256": "ad39c311ecff28b9159d836206e5cb0d4e2a0658eadb40aafdb3fa2ba717e5ab",
+          "flag": "Normal",
+          "expected": "Defect",
+          "score": 46.791133880615234,
+          "threshold": 46.88000335693359,
+          "area_fraction": 0.0018136160714285,
+          "selection": "Median defect area among 1 cable images with <=1% crop area and this detection outcome; illustrative selection.",
+          "colour_scale": [
+            0,
+            83.78754425048828
+          ]
+        },
+        {
+          "category": "carpet",
+          "file": "mvtec_carpet_detected_small.png",
+          "image_sha256": "a6ac030ba4c83b5d728d35c2df865b96d75a728eea443ec0bded35ac0b0fd14c",
+          "mask_sha256": "6b1cc09af35000e540993eb35a29e802ca7bcba5fcee85c860b0f81562c20305",
+          "asset_sha256": "9d4a0352a78a8f5cc61a3721b53442718c1830b9630d1aec3e80b98b5a7e46b6",
+          "flag": "Anomaly",
+          "expected": "Defect",
+          "score": 47.21018981933594,
+          "threshold": 29.439353466033936,
+          "area_fraction": 0.0057397959183673,
+          "selection": "Median defect area among 33 carpet images with <=1% crop area and this detection outcome; illustrative selection.",
+          "colour_scale": [
+            0,
+            53.664520263671875
+          ]
+        },
+        {
+          "category": "carpet",
+          "file": "mvtec_carpet_missed_small.png",
+          "image_sha256": "163002f1ec836e20ed14ac98c5a9e5b19b6f1df1d214cb986005f48500b83d5c",
+          "mask_sha256": "63078d7879c41c52b2475403cf01bd8ce7d20aaedb8244bf4cd794e63d29172d",
+          "asset_sha256": "774d7cf56b2c76e743ee21ff7210c969b6a08a94a58e03dc751f0a423f82a08c",
+          "flag": "Normal",
+          "expected": "Defect",
+          "score": 26.988712310791016,
+          "threshold": 29.439353466033936,
+          "area_fraction": 0.0021524234693877,
+          "selection": "Median defect area among 1 carpet images with <=1% crop area and this detection outcome; illustrative selection.",
+          "colour_scale": [
+            0,
+            53.664520263671875
+          ]
+        }
+      ],
+      "source": "https://www.mvtec.com/research-teaching/datasets/mvtec-ad",
+      "license": "CC BY-NC-SA 4.0",
+      "source_sha256": "e8cb934b2f43031e1f243082de9be2fce0e1818a4bd21bcb4424546807d3e2e4"
+    }
+  },
+  "pooling": {
+    "protocol": {
+      "candidate": "Mean of highest 1% anomaly-map pixels",
+      "fraction": 0.01,
+      "percentile": 95,
+      "selection": "Single exploratory candidate proposed after the localisation audit; no search over fractions or test thresholds",
+      "purpose": "Test whether averaging the strongest map responses reduces isolated peak sensitivity",
+      "scope": "Retrospective three-category ablation, no retraining and no independent confirmation",
+      "source_sha256": "cd0990eb0cc7c4549acd2ce3dde8fe9ad29d5dd4dce74714c41ce0a281be0a36"
+    },
+    "comparison": [
+      {
+        "category": "bottle",
+        "method": "original",
+        "threshold": 32.14680547714233,
+        "tp": 63,
+        "fp": 0,
+        "fn": 0,
+        "tn": 20,
+        "precision": 1.0,
+        "recall": 1.0,
+        "miss_rate": 0.0,
+        "specificity": 1.0,
+        "false_positive_rate": 0.0,
+        "accuracy": 1.0,
+        "balanced_accuracy": 1.0,
+        "f1": 1.0,
+        "mcc": 1.0,
+        "auroc": 1.0,
+        "average_precision": 0.9999999999999998
+      },
+      {
+        "category": "bottle",
+        "method": "top1percent",
+        "threshold": 29.21768980026245,
+        "tp": 63,
+        "fp": 1,
+        "fn": 0,
+        "tn": 19,
+        "precision": 0.984375,
+        "recall": 1.0,
+        "miss_rate": 0.0,
+        "specificity": 0.95,
+        "false_positive_rate": 0.050000000000000044,
+        "accuracy": 0.9879518072289156,
+        "balanced_accuracy": 0.975,
+        "f1": 0.9921259842519685,
+        "mcc": 0.967034771867072,
+        "auroc": 1.0,
+        "average_precision": 0.9999999999999998
+      },
+      {
+        "category": "cable",
+        "method": "original",
+        "threshold": 46.88000335693359,
+        "tp": 88,
+        "fp": 5,
+        "fn": 4,
+        "tn": 53,
+        "precision": 0.946236559139785,
+        "recall": 0.9565217391304348,
+        "miss_rate": 0.04347826086956519,
+        "specificity": 0.9137931034482759,
+        "false_positive_rate": 0.08620689655172409,
+        "accuracy": 0.94,
+        "balanced_accuracy": 0.9351574212893554,
+        "f1": 0.9513513513513514,
+        "mcc": 0.8731832546579015,
+        "auroc": 0.985007496251874,
+        "average_precision": 0.9902201464732994
+      },
+      {
+        "category": "cable",
+        "method": "top1percent",
+        "threshold": 43.8315788269043,
+        "tp": 90,
+        "fp": 4,
+        "fn": 2,
+        "tn": 54,
+        "precision": 0.9574468085106383,
+        "recall": 0.9782608695652174,
+        "miss_rate": 0.021739130434782594,
+        "specificity": 0.9310344827586207,
+        "false_positive_rate": 0.06896551724137934,
+        "accuracy": 0.96,
+        "balanced_accuracy": 0.954647676161919,
+        "f1": 0.967741935483871,
+        "mcc": 0.9154928175930435,
+        "auroc": 0.9926911544227887,
+        "average_precision": 0.9952304296419751
+      },
+      {
+        "category": "carpet",
+        "method": "original",
+        "threshold": 29.439353466033936,
+        "tp": 88,
+        "fp": 12,
+        "fn": 1,
+        "tn": 16,
+        "precision": 0.88,
+        "recall": 0.9887640449438202,
+        "miss_rate": 0.011235955056179803,
+        "specificity": 0.5714285714285714,
+        "false_positive_rate": 0.4285714285714286,
+        "accuracy": 0.8888888888888888,
+        "balanced_accuracy": 0.7800963081861958,
+        "f1": 0.9312169312169312,
+        "mcc": 0.6782455274915344,
+        "auroc": 0.9839486356340288,
+        "average_precision": 0.9956984629796608
+      },
+      {
+        "category": "carpet",
+        "method": "top1percent",
+        "threshold": 27.84550905227661,
+        "tp": 88,
+        "fp": 12,
+        "fn": 1,
+        "tn": 16,
+        "precision": 0.88,
+        "recall": 0.9887640449438202,
+        "miss_rate": 0.011235955056179803,
+        "specificity": 0.5714285714285714,
+        "false_positive_rate": 0.4285714285714286,
+        "accuracy": 0.8888888888888888,
+        "balanced_accuracy": 0.7800963081861958,
+        "f1": 0.9312169312169312,
+        "mcc": 0.6782455274915344,
+        "auroc": 0.9851524879614766,
+        "average_precision": 0.9959986915483408
+      }
+    ],
+    "deployed": false
+  }
 }

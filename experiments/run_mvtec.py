@@ -116,6 +116,187 @@ def review(archive, output, cache_root):
     return result
 
 
+def defect_size_band(fraction):
+    if fraction <= 0: return "outside_crop"
+    if fraction <= .01: return "up_to_1_percent"
+    if fraction <= .05: return "1_to_5_percent"
+    return "over_5_percent"
+
+
+def localization_review(archive, output, cache_root, root):
+    """Measure size and mask quality using preserved maps; no model refitting."""
+    import io,zipfile,hashlib
+    from sklearn.metrics import average_precision_score
+    from experiments.run_foundation import freeze
+    from experiments.metrics import binary_metrics
+    output=Path(output)
+    protocol=dict(categories=["bottle","cable","carpet"],area_bands=[.01,.05],pixel_percentile=99.5,
+        pixel_threshold="Pooled normal validation pixels only",image_policy="Archived normal validation p95",
+        region_metric="AUPRO integrated to background FPR 0.05",preprocessing="Existing resize256/center crop224",
+        source_sha256=sha256(Path(__file__)),scope="Post-hoc descriptive analysis of existing held-out scores; no threshold optimisation on test masks; no full benchmark claim")
+    freeze(output/"protocol.json",protocol)
+    all_rows=[];summaries=[];groups=[];cache_hashes={}
+    with zipfile.ZipFile(archive) as z:
+        for category in protocol["categories"]:
+            prefix=f"mvtec_reference/{category}/"
+            manifest=pd.read_csv(io.BytesIO(z.read(prefix+"manifest.csv"))).fillna("")
+            test=manifest[manifest.split=="test"].reset_index(drop=True)
+            run=json.loads(z.read(prefix+"run.json"));cache=cache_root/category/"_work/predictions"/run["checkpoint_sha256"]
+            if sha256(cache_root/category/"_work/model.ckpt")!=run["checkpoint_sha256"]: raise ValueError("Model identity differs")
+            def load(tag,count):
+                values=[];maps=[]
+                for start in range(0,count,32):
+                    path=cache/tag/f"{start:06d}.npz";cache_hashes[f"{category}/{tag}/{path.name}"]=sha256(path)
+                    with np.load(path,allow_pickle=False) as data:
+                        values.extend(data["scores"]);maps.extend(data["maps"])
+                values=np.asarray(values);maps=np.asarray(maps)
+                if len(values)!=count or maps.shape!=(count,224,224) or not np.isfinite(maps).all(): raise ValueError("Cache shape/values differ")
+                return values,maps
+            val_scores,val_maps=load("validation",int((manifest.split=="val").sum()))
+            pixel_threshold=float(np.percentile(val_maps,99.5));image_threshold=float(np.percentile(val_scores,95))
+            freeze(output/f"{category}_policy.json",dict(pixel_threshold=pixel_threshold,image_threshold=image_threshold))
+            scores,maps=load("clean",len(test))
+            saved=pd.read_csv(io.BytesIO(z.read(prefix+"clean_scores.csv")))
+            if list(saved.image_sha256)!=list(test.image_sha256): raise ValueError("Prediction identities differ")
+            np.testing.assert_allclose(scores,saved.score,rtol=0,atol=1e-8)
+            masks=[];full_areas=[]
+            def relocate(old):
+                parts=[v for v in str(old).replace("\\","/").split("/") if v]
+                index=parts.index(category)
+                path=root.joinpath(*parts[index:]).resolve()
+                if not path.is_relative_to(root.resolve()): raise ValueError("Unsafe dataset path")
+                return path
+            for row in test.itertuples():
+                image=relocate(row.path)
+                if sha256(image)!=row.image_sha256: raise ValueError("MVTec image changed")
+                if row.mask:
+                    mask_path=relocate(row.mask)
+                    if sha256(mask_path)!=row.mask_sha256: raise ValueError("MVTec annotation changed")
+                    original=np.asarray(Image.open(mask_path).convert("L"))>0
+                    masks.append(crop_mask(mask_path));full_areas.append(float(original.mean()))
+                else: masks.append(np.zeros((224,224),np.uint8));full_areas.append(0.)
+            masks=np.asarray(masks);positive=masks.astype(bool);pred=maps>=pixel_threshold
+            pixel_tp=int((pred&positive).sum());pixel_fp=int((pred&~positive).sum());pixel_fn=int((~pred&positive).sum())
+            metrics=localization_metrics(masks,maps,fpr_limit=.05)
+            ap=float(average_precision_score(masks.reshape(-1),maps.reshape(-1)))
+            summaries.append(dict(category=category,pixel_average_precision=ap,pixel_auroc=metrics["pixel_auroc"],aupro05=metrics["aupro"],
+                pixel_threshold=pixel_threshold,image_threshold=image_threshold,pixel_precision=pixel_tp/max(pixel_tp+pixel_fp,1),
+                pixel_recall=pixel_tp/max(pixel_tp+pixel_fn,1),pixel_iou=pixel_tp/max(pixel_tp+pixel_fp+pixel_fn,1),
+                background_false_positive_rate=pixel_fp/int((~positive).sum()),cropped_out_defects=int(sum(row.label!=0 and not mask.any() for row,mask in zip(test.itertuples(),masks)))))
+            for i,row in enumerate(test.itertuples()):
+                mask=positive[i];flag=bool(scores[i]>=image_threshold);fraction=float(mask.mean())
+                all_rows.append(dict(category=category,image_sha256=row.image_sha256,mask_sha256=row.mask_sha256,
+                    path=row.path,label=int(row.label),score=float(scores[i]),threshold=image_threshold,flag=int(flag),
+                    full_defect_fraction=full_areas[i],crop_defect_fraction=fraction,area_band=defect_size_band(fraction) if row.label else "normal",
+                    region_pixel_recall=float(pred[i][mask].mean()) if mask.any() else None))
+            rows=pd.DataFrame([r for r in all_rows if r["category"]==category])
+            for band in ["outside_crop","up_to_1_percent","1_to_5_percent","over_5_percent"]:
+                part=rows[rows.area_band==band]
+                groups.append(dict(category=category,area_band=band,images=len(part),detected=int(part.flag.sum()),missed=int((1-part.flag).sum()),
+                    recall=float(part.flag.mean()) if len(part) else None,mean_defect_pixel_recall=float(part.region_pixel_recall.mean()) if len(part) and part.region_pixel_recall.notna().any() else None))
+            print(category,'localisation and size review complete',flush=True)
+    write_csv(output/"per_image.csv",pd.DataFrame(all_rows));write_csv(output/"size_groups.csv",pd.DataFrame(groups))
+    write_json(output/"review.json",dict(protocol=protocol,categories=summaries,size_groups=groups,cache_hashes=cache_hashes,
+        limitations="Fixed pretrained PatchCore; three categories. Defect areas and pixel metrics refer to evaluated 224px crops. Size groups are descriptive and may have few samples. Normal-validation pixel p99.5 is not test-optimised. No robot localisation claim."))
+    print(pd.DataFrame(summaries).to_string(index=False),flush=True)
+
+
+def pooled_map_scores(maps, fraction=.01):
+    maps=np.asarray(maps)
+    if maps.ndim!=3 or not 0<fraction<=1 or not np.isfinite(maps).all(): raise ValueError("Invalid anomaly maps")
+    flat=maps.reshape(len(maps),-1);count=max(1,int(np.ceil(flat.shape[1]*fraction)))
+    return np.partition(flat,flat.shape[1]-count,axis=1)[:,-count:].mean(axis=1)
+
+
+def pooling_review(archive, output, cache_root):
+    """One fixed top-1%-map aggregation candidate, normal-validation calibration."""
+    import io,zipfile
+    from experiments.run_foundation import freeze
+    from experiments.metrics import binary_metrics,normal_threshold
+    output=Path(output)
+    protocol=dict(candidate="Mean of highest 1% anomaly-map pixels",fraction=.01,percentile=95,
+        selection="Single exploratory candidate proposed after the localisation audit; no search over fractions or test thresholds",
+        purpose="Test whether averaging the strongest map responses reduces isolated peak sensitivity",
+        scope="Retrospective three-category ablation, no retraining and no independent confirmation",source_sha256=sha256(Path(__file__)))
+    freeze(output/"protocol.json",protocol)
+    rows=[];saved=[]
+    with zipfile.ZipFile(archive) as z:
+        for category in ["bottle","cable","carpet"]:
+            prefix=f"mvtec_reference/{category}/";run=json.loads(z.read(prefix+"run.json"))
+            manifest=pd.read_csv(io.BytesIO(z.read(prefix+"manifest.csv"))).fillna("")
+            cache=cache_root/category/"_work/predictions"/run["checkpoint_sha256"]
+            splits={}
+            for tag,split in [("validation","val"),("clean","test")]:
+                part=manifest[manifest.split==split].reset_index(drop=True);original=[];candidate=[]
+                for start in range(0,len(part),32):
+                    with np.load(cache/tag/f"{start:06d}.npz",allow_pickle=False) as data:
+                        original.extend(data["scores"]);candidate.extend(pooled_map_scores(data["maps"]))
+                if len(original)!=len(part): raise ValueError("Cache shape differs")
+                splits[split]=(part,np.asarray(original),np.asarray(candidate))
+            val,vbase,vcandidate=splits["val"];test,base,candidate=splits["test"]
+            expected=pd.read_csv(io.BytesIO(z.read(prefix+"clean_scores.csv")))
+            if list(test.image_sha256)!=list(expected.image_sha256):raise ValueError("Test identities differ")
+            np.testing.assert_allclose(base,expected.score,rtol=0,atol=1e-8)
+            policies={"original":normal_threshold(vbase,95),"top1percent":normal_threshold(vcandidate,95)}
+            freeze(output/f"{category}_policy.json",policies)
+            for name,values in [("original",base),("top1percent",candidate)]:
+                rows.append(dict(category=category,method=name,threshold=policies[name],**binary_metrics(test.label,values,policies[name])))
+            for split,(part,base,candidate) in splits.items():
+                saved.append(part[["split","image_sha256","label"]].assign(category=category,original_score=base.astype(np.float64),candidate_score=candidate.astype(np.float64)))
+            print(category,'pooling candidate complete',flush=True)
+    write_csv(output/"scores.csv",pd.concat(saved,ignore_index=True));write_csv(output/"comparison.csv",pd.DataFrame(rows))
+    write_json(output/"review.json",dict(protocol=protocol,comparison=rows,deployed=False))
+    print(pd.DataFrame(rows)[["category","method","auroc","recall","false_positive_rate","f1"]].to_string(index=False),flush=True)
+
+
+def localization_examples(archive, output, cache_root, root, assets):
+    """Four annotated, deterministic examples; render measured masks and maps."""
+    import io,zipfile,hashlib
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    output=Path(output);assets=Path(assets);assets.mkdir(parents=True,exist_ok=True)
+    rows=pd.read_csv(output/"per_image.csv")
+    review=json.loads((output/"review.json").read_text());examples=[]
+    cases=[("bottle",1),("cable",0),("carpet",1),("carpet",0)]
+    with zipfile.ZipFile(archive) as z:
+        for category,flag in cases:
+            candidates=rows[(rows.category==category)&(rows.area_band=="up_to_1_percent")&(rows.flag==flag)].sort_values(["crop_defect_fraction","image_sha256"])
+            if candidates.empty:continue
+            row=candidates.iloc[len(candidates)//2]
+            parts=[v for v in row.path.replace("\\","/").split("/") if v];i=parts.index(category)
+            path=root.joinpath(*parts[i:])
+            if sha256(path)!=row.image_sha256:raise ValueError("Example image differs")
+            prefix=f"mvtec_reference/{category}/";manifest=pd.read_csv(io.BytesIO(z.read(prefix+"manifest.csv"))).fillna("")
+            test=manifest[manifest.split=="test"].reset_index(drop=True);index=test.index[test.image_sha256==row.image_sha256].item()
+            mask_parts=[v for v in test.loc[index,"mask"].replace("\\","/").split("/") if v];mask_path=root.joinpath(*mask_parts[mask_parts.index(category):])
+            if sha256(mask_path)!=row.mask_sha256:raise ValueError("Example mask differs")
+            mask=crop_mask(mask_path)
+            run=json.loads(z.read(prefix+"run.json"))
+            with np.load(cache_root/category/"_work/predictions"/run["checkpoint_sha256"]/"clean"/f"{index//32*32:06d}.npz",allow_pickle=False) as data: amap=data["maps"][index%32]
+            image=np.asarray(Image.open(path).convert("RGB").resize((256,256),Image.Resampling.BILINEAR).crop((16,16,240,240)))
+            threshold=next(v["pixel_threshold"] for v in review["categories"] if v["category"]==category)
+            fig,axes=plt.subplots(1,3,figsize=(10,3.8))
+            axes[0].imshow(image);axes[0].set_title("Evaluated crop")
+            outlined=image.copy()
+            contours,_=cv2.findContours(mask.astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_SIMPLE)
+            cv2.drawContours(outlined,contours,-1,(0,255,0),1)
+            axes[1].imshow(outlined);axes[1].set_title("Annotated defect boundary")
+            heat=axes[2].imshow(amap,cmap="inferno",vmin=0,vmax=2*threshold);axes[2].set_title("Predicted anomaly map")
+            fig.colorbar(heat,ax=axes[2],fraction=.046,pad=.04,label="Anomaly score (not probability)")
+            for ax in axes:ax.axis("off")
+            fig.suptitle(f"{category}: {'detected' if flag else 'missed'} | defect {100*row.crop_defect_fraction:.2f}% of crop")
+            fig.text(.5,.015,"MVTec AD | CC BY-NC-SA 4.0 | fixed colour scale within category",ha="center",fontsize=8)
+            fig.tight_layout(rect=(0,.06,1,.92));file=f"mvtec_{category}_{'detected' if flag else 'missed'}_small.png";fig.savefig(assets/file,dpi=130);plt.close(fig)
+            examples.append(dict(category=category,file=file,image_sha256=row.image_sha256,mask_sha256=row.mask_sha256,asset_sha256=sha256(assets/file),
+                flag="Anomaly" if flag else "Normal",expected="Defect",score=float(row.score),threshold=float(row.threshold),area_fraction=float(row.crop_defect_fraction),
+                selection=f"Median defect area among {len(candidates)} {category} images with <=1% crop area and this detection outcome; illustrative selection.",
+                colour_scale=[0,2*threshold]))
+    write_json(output/"examples.json",dict(examples=examples,source="https://www.mvtec.com/research-teaching/datasets/mvtec-ad",license="CC BY-NC-SA 4.0",source_sha256=sha256(Path(__file__))))
+    (output/"examples_source.py").write_bytes(Path(__file__).read_bytes())
+    print('Rendered',len(examples),'annotated examples',flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("data/industrial/mvtec"))
@@ -128,7 +309,20 @@ def main():
     parser.add_argument("--review", action="store_true", help="Review saved models and fixed validation policies without training")
     parser.add_argument("--archive", type=Path, default=Path("results/evidence.zip"))
     parser.add_argument("--cache-root", type=Path, default=Path("results/_work/previous/mvtec_reference"))
+    parser.add_argument("--localization-review",action="store_true")
+    parser.add_argument("--pooling-review",action="store_true")
+    parser.add_argument("--localization-examples",action="store_true")
+    parser.add_argument("--assets",type=Path,default=Path("app/static/images"))
     args = parser.parse_args()
+    if args.localization_examples:
+        localization_examples(args.archive,args.output,args.cache_root,args.root,args.assets)
+        return
+    if args.pooling_review:
+        pooling_review(args.archive,args.output,args.cache_root)
+        return
+    if args.localization_review:
+        localization_review(args.archive,args.output,args.cache_root,args.root)
+        return
     if args.review:
         review(args.archive, args.output, args.cache_root)
         return

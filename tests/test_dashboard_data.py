@@ -69,7 +69,8 @@ def test_industrial_review_reproduces_from_archived_validation_and_test_scores()
     from experiments.metrics import binary_metrics
     data=json.loads((ROOT/"app/static/mvtec_findings.json").read_text())
     with zipfile.ZipFile(ROOT/"results/evidence.zip") as z:
-        assert data==json.loads(z.read("mvtec_policy_review/review.json"))
+        original=json.loads(z.read("mvtec_policy_review/review.json"))
+        assert {k:data[k] for k in original}==original
         val=pd.read_csv(io.BytesIO(z.read("mvtec_policy_review/validation_scores.csv")))
         for row in data["categories"]:
             test=pd.read_csv(io.BytesIO(z.read(f"mvtec_reference/{row['category']}/clean_scores.csv")))
@@ -165,3 +166,51 @@ def test_growth_review_rejects_modified_reported_metric():
                     return frame.to_csv(index=False).encode()
                 return raw
         with pytest.raises(AssertionError): training_growth_review(ModifiedArchive())
+
+
+def test_appearance_controls_match_scores_and_have_same_budgets():
+    data=build(ROOT/"results/evidence.zip")
+    controls=data["appearance_controls"]["models"]
+    assert len(controls)==4
+    assert {r["training_images"] for r in controls}=={600,2400}
+    for r in controls: assert sum(r[k] for k in ["tp","fp","tn","fn"])==17971
+    assert max(r["auroc"] for r in controls)<min(r["auroc"] for r in data["training_growth"]["models"])
+
+
+def test_nearest_normal_distance_uses_only_the_supplied_memory():
+    import numpy as np
+    import pytest
+    from experiments.dashboard_data import nearest_normal_distance
+    memory=np.array([[0.,0.],[1.,1.]])
+    np.testing.assert_allclose(nearest_normal_distance([[0,0],[.5,.5],[1,1]],memory,batch=1),[0,.5,0])
+    with pytest.raises(ValueError):nearest_normal_distance([[np.nan,0]],memory)
+
+
+def test_defect_bands_and_top_pixel_pooling():
+    import numpy as np
+    from experiments.run_mvtec import defect_size_band,pooled_map_scores
+    assert [defect_size_band(v) for v in [0,.01,.05,.051]]==["outside_crop","up_to_1_percent","1_to_5_percent","over_5_percent"]
+    maps=np.arange(100,dtype=float).reshape(1,10,10)
+    assert pooled_map_scores(maps).item()==99
+    assert pooled_map_scores(maps,.02).item()==98.5
+
+
+def test_industrial_size_counts_and_illustrations_are_traceable():
+    import io,zipfile
+    import pandas as pd
+    from experiments.dashboard_data import build_industrial
+    data=build_industrial(ROOT/"results/evidence.zip")
+    assert data==json.loads((ROOT/"app/static/mvtec_findings.json").read_text())
+    with zipfile.ZipFile(ROOT/"results/evidence.zip") as z:
+        frame=pd.read_csv(io.BytesIO(z.read("mvtec_localization/per_image.csv")))
+        for row in data["localization"]["size_groups"]:
+            part=frame[(frame.category==row["category"])&(frame.area_band==row["area_band"])]
+            assert len(part)==row["images"] and int(part.flag.sum())==row["detected"]
+        for row in data["localization"]["illustrations"]["examples"]:
+            assert hashlib.sha256((ROOT/"app/static/images"/row["file"]).read_bytes()).hexdigest()==row["asset_sha256"]
+            source=frame[frame.image_sha256==row["image_sha256"]].iloc[0]
+            assert source.mask_sha256==row["mask_sha256"] and source.crop_defect_fraction<=.01
+    for category in ["bottle","cable","carpet"]:
+        rows=[r for r in data["pooling"]["comparison"] if r["category"]==category]
+        if category=="cable": assert rows[1]["tp"]-rows[0]["tp"]==2 and rows[1]["fp"]-rows[0]["fp"]==-1
+        if category=="bottle": assert rows[1]["fp"]-rows[0]["fp"]==1

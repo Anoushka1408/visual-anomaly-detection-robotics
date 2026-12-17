@@ -87,6 +87,54 @@ def training_growth_review(z):
         scope="Retrospective single-seed study on previously examined frames. Subgroup analysis added after observing results; no threshold retuning. Human exclusion does not establish small-object performance. Robot area masks and independent recording validation are unavailable.")
 
 
+def appearance_review(z):
+    import hashlib
+    prefix="appearance_controls/"
+    run=json.loads(z.read(prefix+"run.json"))
+    if run["status"]!="complete":raise ValueError("Appearance study incomplete")
+    for name,key in [("protocol.json","protocol_sha256"),("scores.csv","scores_sha256")]:
+        if hashlib.sha256(z.read(prefix+name)).hexdigest()!=run[key]:raise ValueError("Appearance receipt differs")
+    scores=pd.read_csv(io.BytesIO(z.read(prefix+"scores.csv")))
+    reported=pd.read_csv(io.BytesIO(z.read(prefix+"comparison.csv")))
+    reference=pd.read_csv(io.BytesIO(z.read("training_growth/evaluation_manifest.csv")))
+    keys=["scenario","split","source_frame_id","label","sha256"]
+    rows=[]
+    for (name,budget),part in scores.groupby(["method","training_images"],sort=False):
+        pd.testing.assert_frame_equal(part[keys].reset_index(drop=True),reference[keys].reset_index(drop=True))
+        threshold=normal_threshold(part[part.split=="val"].score,95)
+        test=part[part.split=="test"]
+        metrics=binary_metrics(test.label.ne(0).astype(int),test.score,threshold)
+        old=reported[(reported.method==name)&(reported.training_images==budget)].iloc[0]
+        for k,v in metrics.items():
+            if k in old:np.testing.assert_allclose(v,old[k],atol=1e-10,rtol=0)
+        rows.append(dict(method=name,training_images=int(budget),threshold=threshold,**metrics))
+    if len(rows)!=4:raise ValueError("Missing appearance controls")
+    return dict(models=rows,protocol=json.loads(z.read(prefix+"protocol.json")),
+        conclusion="Learned PatchCore features outperform these two coarse appearance controls. This does not exclude every shortcut or establish causal localisation.")
+
+
+def build_industrial(archive):
+    with zipfile.ZipFile(archive) as z:
+        result=json.loads(z.read("mvtec_policy_review/review.json"))
+        if "mvtec_localization/review.json" in z.namelist():
+            result["localization"]=json.loads(z.read("mvtec_localization/review.json"))
+            result["localization"]["illustrations"]=json.loads(z.read("mvtec_localization/examples.json"))
+            for row in result["localization"]["categories"]:
+                original=next(r for r in result["categories"] if r["category"]==row["category"] and r["policy"]=="p95")
+                np.testing.assert_allclose(row["pixel_auroc"],original["pixel_auroc"],atol=1e-10,rtol=0)
+        if "mvtec_pooling/review.json" in z.namelist():
+            result["pooling"]=json.loads(z.read("mvtec_pooling/review.json"))
+            scores=pd.read_csv(io.BytesIO(z.read("mvtec_pooling/scores.csv")))
+            for row in result["pooling"]["comparison"]:
+                part=scores[scores.category==row["category"]];column="original_score" if row["method"]=="original" else "candidate_score"
+                threshold=normal_threshold(part[part.split=="val"][column],95)
+                test=part[part.split=="test"];metrics=binary_metrics(test.label,test[column],threshold)
+                np.testing.assert_allclose(threshold,row["threshold"],atol=1e-8,rtol=0)
+                for k,v in metrics.items():
+                    if k in row:np.testing.assert_allclose(v,row[k],atol=1e-10,rtol=0)
+        return result
+
+
 def build(archive):
     with zipfile.ZipFile(archive) as z:
         sources=["resolution_comparison/comparison.csv","foundation_review/statistics.csv",
@@ -152,11 +200,13 @@ def build(archive):
         sources.extend(study_sources)
         v3=json.loads(z.read("consistent_release/verified_review.json")) if "consistent_release/verified_review.json" in z.namelist() else None
         if v3:sources.append("consistent_release/verified_review.json")
+        appearance=appearance_review(z) if "appearance_controls/run.json" in z.namelist() else None
+        if appearance: sources.extend(n for n in z.namelist() if n.startswith("appearance_controls/") and n.endswith((".csv", ".json")))
         growth=training_growth_review(z) if "training_growth/run.json" in z.namelist() else None
         if growth: sources.extend(n for n in z.namelist() if n.startswith("training_growth/") and n.endswith((".csv", ".json")))
         import hashlib
         source_hashes={n:hashlib.sha256(z.read(n)).hexdigest() for n in sources}
-    return dict(schema=1,training_growth=growth,autoencoder=baseline,consistent_release=v3,test_frames=17971,normal_frames=9591,hazard_frames=8380,
+    return dict(schema=1,appearance_controls=appearance,training_growth=growth,autoencoder=baseline,consistent_release=v3,test_frames=17971,normal_frames=9591,hazard_frames=8380,
                 transfer=transfer,temporal=temporal,delays=delays,robustness=robustness,
                 training_frames=600,validation_frames=2040,models=models,classes=classes,sensitivity=sensitivity,
                 sources=source_hashes,archive_sha256=sha256(archive),
@@ -187,12 +237,90 @@ def sensitivity_study(archive, output):
     print(pd.DataFrame(rows).to_string(index=False))
 
 
+def nearest_normal_distance(features, memory, batch=128):
+    """Euclidean nearest-normal control; no learned features or test fitting."""
+    from threadpoolctl import threadpool_limits
+    x=np.asarray(features,dtype=np.float32);bank=np.asarray(memory,dtype=np.float32)
+    if x.ndim!=2 or bank.ndim!=2 or x.shape[1]!=bank.shape[1] or not len(bank): raise ValueError("Invalid feature matrices")
+    if not np.isfinite(x).all() or not np.isfinite(bank).all(): raise ValueError("Nonfinite features")
+    scores=[];bank_norm=(bank*bank).sum(axis=1)
+    with threadpool_limits(limits=4):
+        for start in range(0,len(x),batch):
+            part=x[start:start+batch]
+            distance=(part*part).sum(axis=1)[:,None]+bank_norm[None,:]-2*(part@bank.T)
+            scores.extend(np.sqrt(np.maximum(distance.min(axis=1),0)/x.shape[1]).tolist())
+    return np.asarray(scores)
+
+
+def appearance_controls(archive, dataset_zip, output):
+    """Coarse appearance controls for the same Corridors identities and budgets."""
+    import hashlib
+    import cv2
+    from experiments.run_foundation import freeze
+    output=Path(output)
+    protocol=dict(methods=["raw_rgb32_nearest_normal","rgb_hist16_nearest_normal"],budgets=[600,2400],
+        threshold="Normal validation p95, fixed before test scoring",image_features="RGB32 flattened / per-channel 16-bin square-root normalised histograms",
+        purpose="Test whether learned features outperform simple coarse visual differences on matching identities",
+        scope="Retrospective controls; not all classical methods, not a causal explanation, not independent validation",
+        source_sha256=sha256(Path(__file__)))
+    with zipfile.ZipFile(archive) as evidence:
+        raw_train=evidence.read("training_growth/training/training_expansion.csv")
+        raw_eval=evidence.read("training_growth/evaluation_manifest.csv")
+        protocol.update(training_sha256=hashlib.sha256(raw_train).hexdigest(),evaluation_sha256=hashlib.sha256(raw_eval).hexdigest())
+        train=pd.read_csv(io.BytesIO(raw_train));evaluation=pd.read_csv(io.BytesIO(raw_eval))
+    if set(train.sha256)&set(evaluation.sha256): raise ValueError("Training/evaluation overlap")
+    freeze(output/"protocol.json",protocol)
+    features={method:[] for method in protocol["methods"]}
+    population=pd.concat([train,evaluation],ignore_index=True)
+    with zipfile.ZipFile(dataset_zip) as images:
+        for i,row in enumerate(population.itertuples(),1):
+            raw=images.read(row.member)
+            if hashlib.sha256(raw).hexdigest()!=row.sha256: raise ValueError("Source image checksum differs")
+            rgb=cv2.cvtColor(cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR),cv2.COLOR_BGR2RGB)
+            features[protocol["methods"][0]].append(cv2.resize(rgb,(32,32),interpolation=cv2.INTER_AREA).reshape(-1).astype(np.float32)/255)
+            hist=np.concatenate([cv2.calcHist([rgb],[channel],None,[16],[0,256]).reshape(-1) for channel in range(3)])
+            features[protocol["methods"][1]].append(np.sqrt(hist/(rgb.shape[0]*rgb.shape[1])))
+            if i%2000==0: print(f"Verified appearance features {i}/{len(population)}",flush=True)
+    features={name:np.asarray(values,dtype=np.float32) for name,values in features.items()}
+    val_mask=evaluation.split.eq("val").to_numpy();test_mask=evaluation.split.eq("test").to_numpy()
+    if val_mask.sum()!=2040 or test_mask.sum()!=17971: raise ValueError("Unexpected split counts")
+    all_scores=[];summaries=[];groups=[]
+    for name in protocol["methods"]:
+        for budget in protocol["budgets"]:
+            bank=features[name][:len(train)][train.minimum_budget.to_numpy()<=budget]
+            values=features[name][len(train):]
+            val_scores=nearest_normal_distance(values[val_mask],bank)
+            threshold=normal_threshold(val_scores,95)
+            # Persist the validation-only threshold before test scoring.
+            freeze(output/f"{name}_{budget}_policy.json",dict(threshold=threshold,training_images=budget))
+            test_scores=nearest_normal_distance(values[test_mask],bank)
+            scores=np.empty(len(evaluation));scores[val_mask]=val_scores;scores[test_mask]=test_scores
+            record=evaluation.assign(method=name,training_images=budget,score=scores)
+            all_scores.append(record)
+            test=record[record.split=="test"]
+            summaries.append(dict(method=name,training_images=budget,threshold=threshold,**binary_metrics(test.label.ne(0).astype(int),test.score,threshold)))
+            for label,selected in [("nonhuman",test[test.label!=7])]+[(str(k),test[test.label.isin([0,k])]) for k in [1,5,7,8]]:
+                groups.append(dict(method=name,training_images=budget,group=label,**binary_metrics(selected.label.ne(0).astype(int),selected.score,threshold)))
+            print(name,budget,'complete',flush=True)
+    write_csv(output/"scores.csv",pd.concat(all_scores,ignore_index=True))
+    write_csv(output/"comparison.csv",pd.DataFrame(summaries));write_csv(output/"groups.csv",pd.DataFrame(groups))
+    write_json(output/"run.json",dict(status="complete",protocol_sha256=sha256(output/"protocol.json"),scores_sha256=sha256(output/"scores.csv")))
+    print(pd.DataFrame(summaries)[["method","training_images","auroc","recall","false_positive_rate"]].to_string(index=False),flush=True)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sensitivity-output",type=Path)
+    parser.add_argument("--appearance-output",type=Path)
+    parser.add_argument("--dataset-zip",type=Path)
     args=parser.parse_args()
-    if args.sensitivity_output:sensitivity_study(ROOT/"results/evidence.zip",args.sensitivity_output)
-    else:write_json(ROOT/"app/static/findings.json",build(ROOT/"results/evidence.zip"))
+    if args.appearance_output:
+        if not args.dataset_zip: parser.error("--dataset-zip is required")
+        appearance_controls(ROOT/"results/evidence.zip", args.dataset_zip, args.appearance_output)
+    elif args.sensitivity_output:sensitivity_study(ROOT/"results/evidence.zip",args.sensitivity_output)
+    else:
+        write_json(ROOT/"app/static/findings.json",build(ROOT/"results/evidence.zip"))
+        write_json(ROOT/"app/static/mvtec_findings.json",build_industrial(ROOT/"results/evidence.zip"))
 
 
 if __name__=="__main__":main()
