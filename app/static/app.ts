@@ -113,7 +113,7 @@ interface Sensitivity {policy:string;threshold:number;tp:number;fp:number;fn:num
 interface GrowthRow {training_images:number;auroc:number;average_precision:number;recall:number;false_positive_rate:number;f1:number;tp:number;fp:number;fn:number;tn:number;}
 interface GrowthExample {title:string;file:string;source_frame_id:number;expected:string;selection:string;outputs:{training_images:number;score:number;threshold:number;flag:string}[];}
 interface GrowthData {examples:GrowthExample[];models:GrowthRow[];subsets:(GrowthRow & {name:string;hazard_frames:number;normal_frames:number})[];paired:{name:string;recovered:number;newly_missed:number}[];scope:string;checkpoint_status:string;}
-interface FindingsData {training_growth:GrowthData|null;autoencoder:{name:string;scope:string;accuracy:number;auroc:number;average_precision:number;recall:number;false_positive_rate:number;precision:number;f1:number;balanced_accuracy:number};sensitivity:Sensitivity[]|null;test_frames:number; normal_frames:number; hazard_frames:number; training_frames:number;
+interface FindingsData {appearance_controls:{models:(GrowthRow & {method:string})[];conclusion:string}|null;training_growth:GrowthData|null;autoencoder:{name:string;scope:string;accuracy:number;auroc:number;average_precision:number;recall:number;false_positive_rate:number;precision:number;f1:number;balanced_accuracy:number};sensitivity:Sensitivity[]|null;test_frames:number; normal_frames:number; hazard_frames:number; training_frames:number;
   validation_frames:number; scope:string; pending:string; models:FindingModel[]; sources:Record<string,string>;
   classes:{name:string;patchcore:number;dino:number;dino_min:number;dino_max:number;patchcore_auroc:number;dino_auroc:number}[];}
 const percent = (v:number) => (v*100).toFixed(1)+"%";
@@ -124,8 +124,54 @@ interface ResearchCase {
 }
 
 interface IndustrialRow {category:string;policy:string;test_images:number;auroc:number;average_precision:number;recall:number;false_positive_rate:number;f1:number;tp:number;fp:number;fn:number;tn:number;pixel_auroc:number;aupro:number;}
+interface LocalizationData {
+ categories:{category:string;pixel_average_precision:number;pixel_auroc:number;aupro05:number;pixel_precision:number;pixel_recall:number;pixel_iou:number;background_false_positive_rate:number}[];
+ size_groups:{category:string;area_band:string;images:number;detected:number;missed:number;recall:number|null}[];
+ limitations:string;
+ illustrations:{license:string;source:string;examples:{category:string;file:string;flag:string;score:number;threshold:number;area_fraction:number;selection:string}[]};
+}
+interface PoolingData {comparison:{category:string;method:string;auroc:number;recall:number;false_positive_rate:number;f1:number;tp:number;fp:number;fn:number;tn:number}[];}
+function LocalisationFindings({data,category}:{data:LocalizationData;category:string}) {
+ const [selected,setSelected]=useState("");
+ const metrics=data.categories.find(r=>r.category===category)!;
+ const examples=data.illustrations.examples.filter(r=>r.category===category);
+ const example=examples.find(r=>r.file===selected)||examples[0];
+ const bands:Record<string,string>={outside_crop:"Outside evaluated crop",up_to_1_percent:"Up to 1%", "1_to_5_percent":"Over 1% to 5%",over_5_percent:"Over 5%"};
+ return h("section",{className:"localisation-findings"},
+  h("h3",null,"Are small defects detected and correctly located?"),
+  h("p",null,"Defect size is measured from the dataset's annotated mask within the evaluated crop. These groups measure detection at the original p95 image threshold; they do not train or tune the model."),
+  h(EvidenceTable,{headers:["Defect area in crop","Images","Detected","Missed","Recall"],rows:data.size_groups.filter(r=>r.category===category).map(r=>[bands[r.area_band],String(r.images),String(r.detected),String(r.missed),r.recall===null?"?":percent(r.recall)])}),
+  h("p",{className:"note"},"Read counts alongside percentages: two successes out of two images cannot establish reliable general performance."),
+  h(EvidenceTable,{headers:["Pixel AP","Region overlap AUPRO@5%","Pixel precision","Pixel recall","Mask IoU","Background pixels flagged"],rows:[[percent(metrics.pixel_average_precision),percent(metrics.aupro05),percent(metrics.pixel_precision),percent(metrics.pixel_recall),percent(metrics.pixel_iou),percent(metrics.background_false_positive_rate)]]}),
+  h("p",{className:"note"},"Pixel AP measures precision across thresholds. AUPRO@5% measures region overlap while limiting background false positives; it differs from AUPRO@30% above. Precision, recall and IoU use a fixed threshold from the 99.5th percentile of normal-validation pixels. Background pixels flagged is a pixel rate across test images, not the image false-alarm rate."),
+  h("p",{className:"callout"},"High pixel AUROC does not guarantee a precise boundary: broad heatmaps can cover the defect while also flagging substantial background."),
+  example?h("div",null,
+    h("label",null,"Annotated defect example ",h("select",{value:example.file,onChange:(e:React.ChangeEvent<HTMLSelectElement>)=>setSelected(e.target.value)},examples.map(r=>h("option",{value:r.file,key:r.file},r.flag==="Normal"?"Missed small defect":"Detected small defect")))),
+    h("img",{className:"localisation-image",src:"/static/images/"+example.file,alt:category+" evaluated image, annotated defect boundary and measured anomaly map",loading:"lazy"}),
+    h("p",null,"Expected: defect. Recorded flag: "+example.flag+". Image score "+example.score.toFixed(2)+" / threshold "+example.threshold.toFixed(2)+". Defect area: "+(example.area_fraction*100).toFixed(2)+"% of crop."),
+    h("p",{className:"note"},example.selection),
+    h("p",{className:"note"},"Images: ",h("a",{href:data.illustrations.source,target:"_blank",rel:"noreferrer"},"MVTec AD")," ? "+data.illustrations.license+". These are stored predictions with a fixed colour scale within each category.")):null,
+  h("p",{className:"note"},data.limitations));
+}
+function PoolingFindings({data,category}:{data:PoolingData;category:string}) {
+ return h("section",{className:"pooling-findings"},h("h3",null,"Can a score change help without retraining?"),
+  h("p",null,"One exploratory candidate averages the strongest 1% of anomaly-map pixels. The model stays fixed; each rule is calibrated on normal validation images at p95."),
+  h(EvidenceTable,{headers:["Scoring rule","AUROC","Recall","False alarms","F1","TP / FP / FN / TN"],rows:data.comparison.filter(r=>r.category===category).map(r=>[r.method==="original"?"Original PatchCore":"Top 1% map mean",percent(r.auroc),percent(r.recall),percent(r.false_positive_rate),percent(r.f1),[r.tp,r.fp,r.fn,r.tn].join(" / ")])}),
+  h("p",{className:"callout"},"Cable: two extra defects detected and one fewer false alarm. Bottle: one extra false alarm. Carpet: unchanged decisions. This retrospective candidate is not deployed; the result is category-dependent."));
+}
+function AppearanceFindings({data,growth}:{data:NonNullable<FindingsData["appearance_controls"]>;growth:GrowthData|null}) {
+ const names:Record<string,string>={raw_rgb32_nearest_normal:"Raw RGB (32px) nearest normal",rgb_hist16_nearest_normal:"Colour histogram nearest normal"};
+ const rows=data.models.map(r=>[names[r.method],String(r.training_images),percent(r.auroc),percent(r.recall),percent(r.false_positive_rate)]);
+ if(growth)for(const r of growth.models.filter(r=>r.training_images!==1200))rows.push(["PatchCore learned features (512px)",String(r.training_images),percent(r.auroc),percent(r.recall),percent(r.false_positive_rate)]);
+ return h("article",{className:"card appearance-controls"},h("h2",null,"More than a coarse visual difference?"),
+  h("p",null,"Two simple controls compare each image with normal training examples: downsampled RGB appearance and colour histograms. They use the same training identities, 2,040 validation images and 17,971 test frames as the learned-feature comparison."),
+  h(EvidenceTable,{headers:["Method","Training images","AUROC","Hazard recall","False-alarm rate"],rows}),
+  h("p",{className:"callout"},data.conclusion),
+  h("p",{className:"note"},"Each threshold uses normal-validation p95. Achieved test false-alarm rates differ. The raw-pixel control is deliberately coarse and may lose small details; this comparison does not isolate pretraining from resolution, or represent every classical vision method."));
+}
+
 function IndustrialFindings(){
-  const [data,setData]=useState<{categories:IndustrialRow[];limitations:string;defects:{category:string;policy:string;defect:string;images:number;flagged:number}[];conditions:{category:string;condition:string;recall:number;false_positive_rate:number;auroc:number}[]}|null>(null);
+  const [data,setData]=useState<{localization?:LocalizationData;pooling?:PoolingData;categories:IndustrialRow[];limitations:string;defects:{category:string;policy:string;defect:string;images:number;flagged:number}[];conditions:{category:string;condition:string;recall:number;false_positive_rate:number;auroc:number}[]}|null>(null);
   const [category,setCategory]=useState("carpet");const [error,setError]=useState("");
   useEffect(()=>{fetch("/static/mvtec_findings.json").then(r=>{if(!r.ok)throw new Error("Industrial evidence unavailable");return r.json();}).then(setData).catch(e=>setError(String(e)));},[]);
   if(error)return h("p",{role:"alert"},error);if(!data)return h("p",null,"Loading industrial evidence...");
@@ -136,6 +182,8 @@ function IndustrialFindings(){
     h("p",null,"Image AUROC "+percent(primary.auroc)+" / average precision "+percent(primary.average_precision)+". Crop pixel AUROC "+percent(primary.pixel_auroc)+" / AUPRO "+percent(primary.aupro)+" (FPR limit 0.30). Pixel ranking and region overlap describe localisation, not the image-level flag."),
     h("div",{className:"table-scroll"},h("table",null,h("thead",null,h("tr",null,["Policy","Recall","False alarms","F1","TP / FP / FN / TN"].map(t=>h("th",{key:t},t)))),h("tbody",null,rows.map(r=>h("tr",{key:r.policy},h("td",null,r.policy),h("td",null,percent(r.recall)),h("td",null,percent(r.false_positive_rate)),h("td",null,percent(r.f1)),h("td",null,[r.tp,r.fp,r.fn,r.tn].join(" / "))))))),
     h("p",{className:"callout"},"Fixed p99 candidate, selected from normal validation only. Carpet: three fewer false alarms but one additional missed defect. Cable: three fewer false alarms but eight additional misses. Bottle: unchanged. No policy is automatically deployed."),
+    data.localization?h(LocalisationFindings,{data:data.localization,category}):null,
+    data.pooling?h(PoolingFindings,{data:data.pooling,category}):null,
     h("details",null,h("summary",null,"Defect types and corruption failures"),
       h("p",null,"Standard p95: flagged / total for each test type; 'good' flags are false alarms."),
       h("ul",null,data.defects.filter(r=>r.category===category&&r.policy==="p95").map(r=>h("li",{key:r.defect},r.defect+": "+r.flagged+" / "+r.images))),
@@ -289,6 +337,7 @@ function CorridorFindings() {
       h("p",null,"The adapted autoencoder and memory methods use the same 17,971 test identities and normal-validation p95 policy. This is a system comparison: training counts, image resolution and pretraining differ."),
       h(EvidenceTable,{headers:["Method","AUROC","Average precision","Accuracy","Recall","False alarms","F1"],rows:[data.autoencoder,...data.models].map(m=>[m.name,percent(m.auroc),percent(m.average_precision),percent(m.accuracy),percent(m.recall),percent(m.false_positive_rate),percent(m.f1)])}),
       h("p",{className:"note"},data.autoencoder.scope+" These are our reproduced/adapted measurements, not the paper's published benchmark numbers.")),
+    data.appearance_controls?h(AppearanceFindings,{data:data.appearance_controls,growth:data.training_growth}):null,
     data.training_growth?h(GrowthFindings,{data:data.training_growth}):null,
     h(ResearchScenes),
     h("p",{className:"population-summary"},"Across the full test set, PatchCore 512px flags "+Math.round(pc.recall*data.hazard_frames).toLocaleString()+" of "+data.hazard_frames.toLocaleString()+" hazardous frames and falsely flags "+Math.round(pc.false_positive_rate*data.normal_frames).toLocaleString()+" of "+data.normal_frames.toLocaleString()+" normal frames. These counts, not the four examples, measure its performance."),
