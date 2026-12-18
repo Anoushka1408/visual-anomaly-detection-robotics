@@ -1,4 +1,5 @@
 """Resumable extraction from local or remote dataset archives."""
+
 import re
 import sys
 import time
@@ -18,14 +19,25 @@ def open_zip(source):
         from requests import Session
         from requests.adapters import HTTPAdapter
         from urllib3.util.retry import Retry
+
         session = Session()
-        retries = Retry(total=4, connect=4, read=4, status=4,
-            backoff_factor=15, status_forcelist=[429, 500, 502, 503, 504],
-            allowed_methods=["GET", "HEAD"], respect_retry_after_header=True)
+        retries = Retry(
+            total=4,
+            connect=4,
+            read=4,
+            status=4,
+            backoff_factor=15,
+            status_forcelist=[429, 500, 502, 503, 504],
+            allowed_methods=["GET", "HEAD"],
+            respect_retry_after_header=True,
+        )
         adapter = HTTPAdapter(max_retries=retries)
         session.mount("https://", adapter)
         session.mount("http://", adapter)
-        print("Opening remote archive (temporary server errors retry automatically)", flush=True)
+        print(
+            "Opening remote archive (temporary server errors retry automatically)",
+            flush=True,
+        )
         try:
             return RemoteZip(source, session=session, timeout=120)
         except Exception:
@@ -50,7 +62,11 @@ def fetch_from_zip(source, frame_ids, out_dir, label):
     out_dir.mkdir(parents=True, exist_ok=True)
     ids = sorted(set(int(fid) for fid in frame_ids))
     paths = {fid: out_dir / f"{fid:06d}.jpg" for fid in ids}
-    have = {fid: path for fid, path in paths.items() if path.is_file() and path.stat().st_size}
+    have = {
+        fid: path
+        for fid, path in paths.items()
+        if path.is_file() and path.stat().st_size
+    }
     pending = [fid for fid in ids if fid not in have]
     if not pending:
         return have
@@ -74,7 +90,9 @@ def fetch_from_zip(source, frame_ids, out_dir, label):
                     break
                 except Exception as error:
                     if attempt == 3:
-                        print(f"Frame {fid} failed: {error}. Rerun to retry.", flush=True)
+                        print(
+                            f"Frame {fid} failed: {error}. Rerun to retry.", flush=True
+                        )
                     else:
                         time.sleep(2 ** (attempt + 1))
             if index % 50 == 0 or index == len(pending):

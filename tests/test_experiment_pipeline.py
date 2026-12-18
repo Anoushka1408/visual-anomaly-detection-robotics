@@ -16,8 +16,12 @@ def metadata(tmp_path):
     labels[26:36] = 1
     labels[48:58] = 2  # environment boundary at 50: never a valid continuous window
     labels[80:90] = 1
-    pd.DataFrame({"frame_id": range(160), "label": labels}).to_csv(tmp_path / "test_frames_labels.csv", index=False)
-    pd.DataFrame({"frame_id": range(160), "env": [0] * 50 + [1] * 110}).to_csv(tmp_path / "test_set_frames_envs.csv", index=False)
+    pd.DataFrame({"frame_id": range(160), "label": labels}).to_csv(
+        tmp_path / "test_frames_labels.csv", index=False
+    )
+    pd.DataFrame({"frame_id": range(160), "env": [0] * 50 + [1] * 110}).to_csv(
+        tmp_path / "test_set_frames_envs.csv", index=False
+    )
     (tmp_path / "envs_mapping.txt").write_text(json.dumps({"A": 0, "B": 1}))
     return tmp_path
 
@@ -29,8 +33,9 @@ def test_plan_reproducible_complete_nonoverlapping_and_no_boundaries(tmp_path):
     pd.testing.assert_frame_equal(a, b)
     validate_sequences(a, 3)
     assert a.frame_id.is_unique
-    intervals = sorted((int(w.frame_id.min()), int(w.frame_id.max()))
-                       for _, w in a.groupby("window"))
+    intervals = sorted(
+        (int(w.frame_id.min()), int(w.frame_id.max())) for _, w in a.groupby("window")
+    )
     assert all(left[1] < right[0] for left, right in zip(intervals, intervals[1:]))
     assert (a.groupby("window").env.nunique() == 1).all()
     assert len(a[a.kind == "hazard"].window.unique()) == 2
@@ -69,13 +74,22 @@ def test_resume_only_scores_unfinished_chunks(tmp_path):
         score_cached(man, tmp_path, ckpt, cache, lambda: failing, "test", 2)
     assert len(json.loads(cache.read_text())["scores"]) == 2
     resumed = []
+
     def predict(paths):
         resumed.extend(p.name for p in paths)
         return [float(p.stem) for p in paths]
-    assert score_cached(man, tmp_path, ckpt, cache, lambda: predict, "test", 2) == {0: 0, 1: 1, 2: 2, 3: 3}
+
+    assert score_cached(man, tmp_path, ckpt, cache, lambda: predict, "test", 2) == {
+        0: 0,
+        1: 1,
+        2: 2,
+        3: 3,
+    }
     assert resumed == ["2.jpg", "3.jpg"]
+
     def never_load():
         pytest.fail("Complete cache must not load the model")
+
     score_cached(man, tmp_path, ckpt, cache, never_load, "test")
 
 
@@ -89,7 +103,9 @@ def test_cache_rejects_changed_inputs(tmp_path, changed):
     elif changed == "checkpoint":
         ckpt.write_bytes(b"changed")
     with pytest.raises(ValueError, match="different inputs"):
-        score_cached(man, tmp_path, ckpt, cache, factory, "v2" if changed == "version" else "v1")
+        score_cached(
+            man, tmp_path, ckpt, cache, factory, "v2" if changed == "version" else "v1"
+        )
 
 
 def test_download_reuses_existing_files_without_opening_archive(tmp_path):
@@ -110,21 +126,36 @@ def test_download_missing_member_preserves_existing_files(tmp_path):
     assert got[1].read_bytes() == b"image data"
     assert not list(dest.glob("*.tmp"))
 
+
 def test_fsm_crossfit_uses_complete_disjoint_windows(tmp_path):
     from experiments.fsm import evaluate_fsm
+
     metadata(tmp_path)
-    man = plan_sequences(tmp_path, windows=3, normal_windows=3, pre=6, post=12, min_hazard=6)
-    man["score"] = np.where(man.label == 0, 40., 70.)
-    grid, held = evaluate_fsm(man, 56., 60.)
+    man = plan_sequences(
+        tmp_path, windows=3, normal_windows=3, pre=6, post=12, min_hazard=6
+    )
+    man["score"] = np.where(man.label == 0, 40.0, 70.0)
+    grid, held = evaluate_fsm(man, 56.0, 60.0)
     assert len(grid) == 80 and len(held) == 4
     assert set(held.rule) == {"per-frame", "cross-fitted"}
     assert (held.halt_detect == 1).all()
     assert (held.false_halt_episodes == 0).all()
 
+
 def test_infeasible_delay_cap_is_reported_as_fallback():
     from experiments.fsm import choose
-    grid = pd.DataFrame([dict(caution_frames=1, halt_frames=1, release_frames=1,
-                              halt_detect=1., median_halt_delay=24.)])
+
+    grid = pd.DataFrame(
+        [
+            dict(
+                caution_frames=1,
+                halt_frames=1,
+                release_frames=1,
+                halt_detect=1.0,
+                median_halt_delay=24.0,
+            )
+        ]
+    )
     chosen = choose(grid, delay_cap=20, max_loss=0.1)
     assert not chosen.selection_feasible
     assert chosen.halt_frames == 1
@@ -132,15 +163,18 @@ def test_infeasible_delay_cap_is_reported_as_fallback():
 
 def test_halt_f1_crossfit_fits_only_opposite_fold(tmp_path):
     from experiments.fsm import halt_f1_crossfit
+
     metadata(tmp_path)
-    man = plan_sequences(tmp_path, windows=3, normal_windows=3, pre=6, post=12, min_hazard=6)
-    man["score"] = np.where(man.label == 0, 40., 70.)
+    man = plan_sequences(
+        tmp_path, windows=3, normal_windows=3, pre=6, post=12, min_hazard=6
+    )
+    man["score"] = np.where(man.label == 0, 40.0, 70.0)
     results, predictions, fitted, assignment = halt_f1_crossfit(man)
-    assert len(results) == 4 and len(predictions) == 2*len(man)
+    assert len(results) == 4 and len(predictions) == 2 * len(man)
     assert (results.halt_f1 == 1).all()
     for model in fitted:
         assert set(model["calibration_windows"]).isdisjoint(model["evaluation_windows"])
-        assert model["caution"] == 40. and model["halt"] == 70.
+        assert model["caution"] == 40.0 and model["halt"] == 70.0
     # Change only fold 0 scores; its own fitted thresholds/settings must not change.
     changed = man.copy()
     held_names = set(assignment.loc[assignment.test_fold == 0, "window"])

@@ -32,7 +32,9 @@ def test_modified_result_prevents_partial_restore(tmp_path):
     assert (output / "existing.csv").read_text() == "modified"
 
 
-@pytest.mark.parametrize("name", ["../escape.csv", "/absolute.csv", "C:/escape.csv", "..\\escape.csv"])
+@pytest.mark.parametrize(
+    "name", ["../escape.csv", "/absolute.csv", "C:/escape.csv", "..\\escape.csv"]
+)
 def test_unsafe_member_is_rejected_before_writing(tmp_path, name):
     archive = bundle(tmp_path, [("safe.csv", "data"), (name, "bad")])
     output = tmp_path / "output"

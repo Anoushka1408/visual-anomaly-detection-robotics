@@ -1,4 +1,5 @@
 """Unit tests for camera-health metrics, Halt calibration and the robustness degradations."""
+
 import cv2
 import numpy as np
 
@@ -9,7 +10,9 @@ from experiments.robustness import corrupt
 
 def scene(seed=0):
     rng = np.random.default_rng(seed)
-    noise = cv2.GaussianBlur(rng.normal(size=(512, 512)).astype(np.float32), (0, 0), 1.5)
+    noise = cv2.GaussianBlur(
+        rng.normal(size=(512, 512)).astype(np.float32), (0, 0), 1.5
+    )
     img = np.clip(110 + 35 * noise / noise.std(), 0, 255).astype(np.uint8)
     return cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
 
@@ -22,14 +25,22 @@ def test_blur_ratio_is_higher_for_blurred_images():
 
 def test_brightness_and_dark_fraction_respond():
     img = scene()
-    assert quality_metrics((img * 0.5).astype(np.uint8))["brightness"] < quality_metrics(img)["brightness"]
+    assert (
+        quality_metrics((img * 0.5).astype(np.uint8))["brightness"]
+        < quality_metrics(img)["brightness"]
+    )
     covered = img.copy()
     covered[:, :256] = 0  # left half black
     assert 0.45 < quality_metrics(covered)["dark_fraction"] < 0.55
 
 
 def test_flags_raised_for_each_problem():
-    q = {"blur_ratio_max": 0.2, "brightness_min": 80, "brightness_max": 150, "dark_fraction_max": 0.05}
+    q = {
+        "blur_ratio_max": 0.2,
+        "brightness_min": 80,
+        "brightness_max": 150,
+        "dark_fraction_max": 0.05,
+    }
     ok = {"sharpness": 300, "blur_ratio": 0.01, "brightness": 110, "dark_fraction": 0.0}
     assert quality_flags(ok, q) == []
     assert "blurred" in quality_flags({**ok, "blur_ratio": 0.5}, q)
@@ -39,10 +50,19 @@ def test_flags_raised_for_each_problem():
 
 
 def test_old_sharpness_config_still_works_and_missing_blur_key_disables_check():
-    old = {"sharpness_min": 100, "brightness_min": 80, "brightness_max": 150, "dark_fraction_max": 0.05}
+    old = {
+        "sharpness_min": 100,
+        "brightness_min": 80,
+        "brightness_max": 150,
+        "dark_fraction_max": 0.05,
+    }
     m = {"sharpness": 20, "blur_ratio": 0.9, "brightness": 110, "dark_fraction": 0.0}
     assert "blurred" in quality_flags(m, old)
-    new_without_blur = {"brightness_min": 80, "brightness_max": 150, "dark_fraction_max": 0.05}
+    new_without_blur = {
+        "brightness_min": 80,
+        "brightness_max": 150,
+        "dark_fraction_max": 0.05,
+    }
     assert quality_flags(m, new_without_blur) == []
 
 
@@ -73,4 +93,6 @@ def test_degradations_do_what_they_say():
     occluded = corrupt(flat, "occlusion_25", 7)
     black = (occluded[..., 0] == 0).mean()
     assert 0.24 < black < 0.26
-    assert (corrupt(flat, "occlusion_25", 7) == occluded).all()  # same seed, same square
+    assert (
+        corrupt(flat, "occlusion_25", 7) == occluded
+    ).all()  # same seed, same square

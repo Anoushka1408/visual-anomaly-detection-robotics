@@ -1,4 +1,5 @@
 """Streaming state machine: persistence, hysteresis, and the simulation used to choose settings."""
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -50,7 +51,9 @@ def windows(seed=0):
     out = []
 
     def base():
-        return np.where(rng.random(150) < 0.03, rng.uniform(62, 72, 150), rng.normal(46, 3, 150))
+        return np.where(
+            rng.random(150) < 0.03, rng.uniform(62, 72, 150), rng.normal(46, 3, 150)
+        )
 
     for _ in range(6):
         out.append(pd.DataFrame({"score": base(), "label": 0, "onset_t": -1}))
@@ -74,14 +77,21 @@ def test_persistence_removes_false_halts_without_losing_detections():
 
 def test_release_hysteresis_reduces_stop_go_flicker():
     w = windows()
-    assert simulate(w, T1, T2, 1, 3, 5)["halt_dropouts_per_onset"] <= \
-        simulate(w, T1, T2, 1, 3, 1)["halt_dropouts_per_onset"]
+    assert (
+        simulate(w, T1, T2, 1, 3, 5)["halt_dropouts_per_onset"]
+        <= simulate(w, T1, T2, 1, 3, 1)["halt_dropouts_per_onset"]
+    )
 
-@pytest.mark.parametrize("kwargs", [
-    {"caution": 60, "halt": 56}, {"caution": np.nan, "halt": 60},
-    {"caution": 56, "halt": 60, "halt_frames": 0},
-    {"caution": 56, "halt": 60, "release_frames": 1.5},
-])
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"caution": 60, "halt": 56},
+        {"caution": np.nan, "halt": 60},
+        {"caution": 56, "halt": 60, "halt_frames": 0},
+        {"caution": 56, "halt": 60, "release_frames": 1.5},
+    ],
+)
 def test_invalid_fsm_configuration_rejected(kwargs):
     with pytest.raises(ValueError):
         StreamFSM(**kwargs)

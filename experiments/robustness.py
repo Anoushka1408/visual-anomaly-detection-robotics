@@ -1,18 +1,25 @@
 """Deterministic image corruptions and label-independent temporal schedules."""
+
 import hashlib
 import cv2
 import numpy as np
 
 CONDITIONS = {
-    "motion_9": ("motion", 9), "motion_25": ("motion", 25),
-    "gaussian_1": ("gaussian", 1.0), "gaussian_3": ("gaussian", 3.0),
-    "dark_0.5": ("brightness", 0.5), "bright_1.6": ("brightness", 1.6),
-    "occlusion_10": ("occlusion", 0.10), "occlusion_25": ("occlusion", 0.25),
+    "motion_9": ("motion", 9),
+    "motion_25": ("motion", 25),
+    "gaussian_1": ("gaussian", 1.0),
+    "gaussian_3": ("gaussian", 3.0),
+    "dark_0.5": ("brightness", 0.5),
+    "bright_1.6": ("brightness", 1.6),
+    "occlusion_10": ("occlusion", 0.10),
+    "occlusion_25": ("occlusion", 0.25),
 }
 
 
 def window_seed(window, seed):
-    return int.from_bytes(hashlib.sha256(f"{seed}:{window}".encode()).digest()[:4], "little")
+    return int.from_bytes(
+        hashlib.sha256(f"{seed}:{window}".encode()).digest()[:4], "little"
+    )
 
 
 def corrupt(image, condition, seed):
@@ -29,13 +36,13 @@ def corrupt(image, condition, seed):
         return np.clip(image.astype(np.float32) * level, 0, 255).astype(np.uint8)
     height, width = image.shape[:2]
     # Preserve area fraction even for non-square images; location fixed per window.
-    patch_h = max(1, min(height, round(height * level ** .5)))
-    patch_w = max(1, min(width, round(width * level ** .5)))
+    patch_h = max(1, min(height, round(height * level**0.5)))
+    patch_w = max(1, min(width, round(width * level**0.5)))
     rng = np.random.default_rng(seed)
     y = int(rng.integers(height - patch_h + 1))
     x = int(rng.integers(width - patch_w + 1))
     out = image.copy()
-    out[y:y + patch_h, x:x + patch_w] = 0
+    out[y : y + patch_h, x : x + patch_w] = 0
     return out
 
 

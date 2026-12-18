@@ -2,6 +2,7 @@
 Downloads the Hazards&Robots dataset (Zenodo record 7859211, CC-BY-4.0).
 Source page (verify any time): https://zenodo.org/records/7859211
 """
+
 import argparse
 import hashlib
 import sys
@@ -80,8 +81,12 @@ def download_file(name: str, url: str, expected_md5: str, dest_dir: Path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dest", default="./data/robot/corridors_v3", help="Destination folder")
-    parser.add_argument("--full", action="store_true", help="Also download training_set.zip (2.9 GB)")
+    parser.add_argument(
+        "--dest", default="./data/robot/corridors_v3", help="Destination folder"
+    )
+    parser.add_argument(
+        "--full", action="store_true", help="Also download training_set.zip (2.9 GB)"
+    )
     args = parser.parse_args()
 
     dest_dir = Path(args.dest)
@@ -97,9 +102,15 @@ def main():
         print()
 
     print("Done. Unzip with e.g. (PowerShell):")
-    print(f'  Expand-Archive -Path "{dest_dir}\\metadata.zip" -DestinationPath "{dest_dir}\\metadata"')
-    print(f'  Expand-Archive -Path "{dest_dir}\\embeddings.zip" -DestinationPath "{dest_dir}\\embeddings"')
-    print(f'  Expand-Archive -Path "{dest_dir}\\validation_set.zip" -DestinationPath "{dest_dir}\\validation_set"')
+    print(
+        f'  Expand-Archive -Path "{dest_dir}\\metadata.zip" -DestinationPath "{dest_dir}\\metadata"'
+    )
+    print(
+        f'  Expand-Archive -Path "{dest_dir}\\embeddings.zip" -DestinationPath "{dest_dir}\\embeddings"'
+    )
+    print(
+        f'  Expand-Archive -Path "{dest_dir}\\validation_set.zip" -DestinationPath "{dest_dir}\\validation_set"'
+    )
 
 
 if __name__ == "__main__":

@@ -8,10 +8,19 @@ from experiments.temporal import evaluate
 
 
 def manifest():
-    return pd.DataFrame(dict(window=["H00"] * 6, t=range(6),
-        frame_id=np.arange(6) * 3, label=[0, 0, 0, 1, 1, 1],
-        kind=["hazard"] * 6, onset_t=[3] * 6, env=["corridor"] * 6,
-        expected_frames=[6] * 6, score=[40, 40, 40, 70, 70, 70]))
+    return pd.DataFrame(
+        dict(
+            window=["H00"] * 6,
+            t=range(6),
+            frame_id=np.arange(6) * 3,
+            label=[0, 0, 0, 1, 1, 1],
+            kind=["hazard"] * 6,
+            onset_t=[3] * 6,
+            env=["corridor"] * 6,
+            expected_frames=[6] * 6,
+            score=[40, 40, 40, 70, 70, 70],
+        )
+    )
 
 
 @pytest.mark.parametrize("method", ["raw", "mean", "median", "ema"])
@@ -38,7 +47,9 @@ def test_invalid_score_does_not_poison_state(score):
     assert f.update(10) == 10
 
 
-@pytest.mark.parametrize("mode", ["gap", "tail", "score", "onset", "spacing", "environment"])
+@pytest.mark.parametrize(
+    "mode", ["gap", "tail", "score", "onset", "spacing", "environment"]
+)
 def test_invalid_sequences_rejected(mode):
     m = manifest()
     if mode == "gap":
@@ -67,7 +78,13 @@ def test_temporal_step_delays_and_optional_seconds():
     assert raw.halt_detect == mean.halt_detect == 1
     assert "median_halt_delay_s" not in result
     timed = evaluate(m, 56, 60, fps=30)
-    assert timed.loc[(timed.method == "mean") & (timed.window == 3), "median_halt_delay_s"].iloc[0] == 0.1
+    assert (
+        timed.loc[
+            (timed.method == "mean") & (timed.window == 3), "median_halt_delay_s"
+        ].iloc[0]
+        == 0.1
+    )
+
 
 def test_missing_window_id_cannot_silently_drop_rows():
     m = manifest()

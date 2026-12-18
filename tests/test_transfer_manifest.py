@@ -1,4 +1,5 @@
 """Prevent target leakage and unverified inputs in cross-scenario experiments."""
+
 import pandas as pd
 import pytest
 
@@ -10,16 +11,29 @@ from experiments.transfer import validate_transfer_manifest
 def sample(tmp_path):
     rows = []
     for scenario, split, label in [
-        ("Corridors", "train", 0), ("Corridors", "val", 0),
-        ("Corridors", "test", 0), ("Corridors", "test", 1),
-        ("Factory", "test", 0), ("Factory", "test", 1),
-        ("Tunnel", "test", 0), ("Tunnel", "test", 1),
+        ("Corridors", "train", 0),
+        ("Corridors", "val", 0),
+        ("Corridors", "test", 0),
+        ("Corridors", "test", 1),
+        ("Factory", "test", 0),
+        ("Factory", "test", 1),
+        ("Tunnel", "test", 0),
+        ("Tunnel", "test", 1),
     ]:
         index = len(rows)
         path = tmp_path / f"{index}.jpg"
         path.write_bytes(f"unique fixture content {index}".encode())
-        rows.append(dict(frame_id=index, scenario=scenario, split=split, label=label,
-                         source_frame_id=index, path=path.name, sha256=sha256(path)))
+        rows.append(
+            dict(
+                frame_id=index,
+                scenario=scenario,
+                split=split,
+                label=label,
+                source_frame_id=index,
+                path=path.name,
+                sha256=sha256(path),
+            )
+        )
     return pd.DataFrame(rows), tmp_path
 
 

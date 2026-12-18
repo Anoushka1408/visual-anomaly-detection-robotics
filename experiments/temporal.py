@@ -1,4 +1,5 @@
 """Fixed-threshold temporal comparison; no parameter selection on evaluation data."""
+
 import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, recall_score, roc_auc_score
@@ -12,7 +13,9 @@ def evaluate(man, caution, halt, step=3, fps=None):
     if fps is not None and (not np.isfinite(fps) or fps <= 0):
         raise ValueError("fps must be finite and positive")
     settings = [("raw", 1, 1.0)]
-    settings += [(method, window, 1.0) for method in ("mean", "median") for window in (3, 5, 10)]
+    settings += [
+        (method, window, 1.0) for method in ("mean", "median") for window in (3, 5, 10)
+    ]
     settings += [("ema", 1, alpha) for alpha in (0.2, 0.5, 0.8)]
     rows = []
     for method, window, alpha in settings:
@@ -26,15 +29,22 @@ def evaluate(man, caution, halt, step=3, fps=None):
         scores = joined.score.to_numpy()
         flags = scores >= caution
         metrics = simulate(windows, caution, halt, 1, 1, 1)
-        row = dict(method=method, window=window, alpha=alpha,
-                   auroc=roc_auc_score(y, scores) if len(np.unique(y)) == 2 else np.nan,
-                   accuracy=accuracy_score(y, flags), recall=recall_score(y, flags, zero_division=0),
-                   false_positive_rate=float(flags[y == 0].mean()) if (y == 0).any() else np.nan,
-                   **metrics)
+        row = dict(
+            method=method,
+            window=window,
+            alpha=alpha,
+            auroc=roc_auc_score(y, scores) if len(np.unique(y)) == 2 else np.nan,
+            accuracy=accuracy_score(y, flags),
+            recall=recall_score(y, flags, zero_division=0),
+            false_positive_rate=float(flags[y == 0].mean())
+            if (y == 0).any()
+            else np.nan,
+            **metrics,
+        )
         if fps is not None:
             for state in ("caution", "halt"):
-                row[f"median_{state}_delay_s"] = metrics[f"median_{state}_delay"] * step / fps
+                row[f"median_{state}_delay_s"] = (
+                    metrics[f"median_{state}_delay"] * step / fps
+                )
         rows.append(row)
     return pd.DataFrame(rows)
-
-

@@ -4,6 +4,7 @@
 /node_modules/
 
 # Runtime, test and editor caches
+/.vscode/
 __pycache__/
 *.pyc
 .pytest_cache/
