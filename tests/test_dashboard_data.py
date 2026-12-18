@@ -214,3 +214,31 @@ def test_industrial_size_counts_and_illustrations_are_traceable():
         rows=[r for r in data["pooling"]["comparison"] if r["category"]==category]
         if category=="cable": assert rows[1]["tp"]-rows[0]["tp"]==2 and rows[1]["fp"]-rows[0]["fp"]==-1
         if category=="bottle": assert rows[1]["fp"]-rows[0]["fp"]==1
+
+
+def test_roc_alarm_ceilings_handle_ties_and_perfect_ranking():
+    import numpy as np
+    import pytest
+    from experiments.metrics import alarm_budget_metrics
+    perfect=alarm_budget_metrics([0,0,1,1],[0,.1,.9,.8])
+    assert all(r["recall"]==1 and r["fp"]==0 for r in perfect["points"])
+    assert perfect["standardized_partial_auroc05"]==1
+    tied=alarm_budget_metrics([0,0,1,1],[1,1,1,1])
+    assert all(r["recall"]==0 and r["fp"]==0 for r in tied["points"])
+    assert tied["standardized_partial_auroc05"]==.5
+    with pytest.raises(ValueError):alarm_budget_metrics([0,1],[0,np.nan])
+
+
+def test_alarm_comparison_keeps_all_seeds_and_obeys_false_alarm_budget():
+    data=build(ROOT/"results/evidence.zip")["alarm_budget"]
+    assert len(data["models"])==12
+    assert len([r for r in data["models"] if r["name"].startswith("DINOv2")])==3
+    for model in data["models"]:
+        assert len(model["points"])==3
+        last=-1
+        for point in model["points"]:
+            assert point["actual_false_positive_rate"]<=point["false_alarm_ceiling"]
+            assert point["fp"]<=int(point["false_alarm_ceiling"]*data["normal_frames"])
+            assert point["recall"]>=last
+            last=point["recall"]
+    assert "test labels" in data["scope"] and "No threshold is deployed" in data["scope"]

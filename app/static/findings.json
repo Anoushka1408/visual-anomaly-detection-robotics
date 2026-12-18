@@ -1,5 +1,366 @@
 {
   "schema": 1,
+  "alarm_budget": {
+    "models": [
+      {
+        "name": "Adapted autoencoder",
+        "training_images": 25844,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.18162291169451075,
+            "tp": 1522,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.049838390157439266,
+            "recall": 0.28723150357995225,
+            "tp": 2407,
+            "fp": 478
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09978104472943385,
+            "recall": 0.34689737470167065,
+            "tp": 2907,
+            "fp": 957
+          }
+        ],
+        "standardized_partial_auroc05": 0.6109498333756905
+      },
+      {
+        "name": "PatchCore 256px / 600",
+        "training_images": 600,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.5657517899761336,
+            "tp": 4741,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.04962986132832864,
+            "recall": 0.6742243436754176,
+            "tp": 5650,
+            "fp": 476
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09998957355854447,
+            "recall": 0.7252983293556086,
+            "tp": 6078,
+            "fp": 959
+          }
+        ],
+        "standardized_partial_auroc05": 0.7972396900688117
+      },
+      {
+        "name": "PatchCore 512px / 600",
+        "training_images": 600,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.6014319809069213,
+            "tp": 5040,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.04994265457199458,
+            "recall": 0.786634844868735,
+            "tp": 6592,
+            "fp": 479
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09998957355854447,
+            "recall": 0.847255369928401,
+            "tp": 7100,
+            "fp": 959
+          }
+        ],
+        "standardized_partial_auroc05": 0.8282423031490437
+      },
+      {
+        "name": "PatchCore 512px / 1,200",
+        "training_images": 1200,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.6400954653937948,
+            "tp": 5364,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.04994265457199458,
+            "recall": 0.8232696897374702,
+            "tp": 6899,
+            "fp": 479
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09998957355854447,
+            "recall": 0.8739856801909308,
+            "tp": 7324,
+            "fp": 959
+          }
+        ],
+        "standardized_partial_auroc05": 0.850778481149436
+      },
+      {
+        "name": "PatchCore 512px / 2,400",
+        "training_images": 2400,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.6805489260143198,
+            "tp": 5703,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.04994265457199458,
+            "recall": 0.8336515513126491,
+            "tp": 6986,
+            "fp": 479
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09978104472943385,
+            "recall": 0.8911694510739857,
+            "tp": 7468,
+            "fp": 957
+          }
+        ],
+        "standardized_partial_auroc05": 0.8597992703609321
+      },
+      {
+        "name": "DINOv2 / seed 0",
+        "training_images": 600,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.7341288782816229,
+            "tp": 6152,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.049838390157439266,
+            "recall": 0.8391408114558473,
+            "tp": 7032,
+            "fp": 478
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09998957355854447,
+            "recall": 0.8821002386634845,
+            "tp": 7392,
+            "fp": 959
+          }
+        ],
+        "standardized_partial_auroc05": 0.8866673186303089
+      },
+      {
+        "name": "DINOv2 / seed 1",
+        "training_images": 600,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.7392601431980907,
+            "tp": 6195,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.04994265457199458,
+            "recall": 0.8516706443914082,
+            "tp": 7137,
+            "fp": 479
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09988530914398916,
+            "recall": 0.8936754176610978,
+            "tp": 7489,
+            "fp": 958
+          }
+        ],
+        "standardized_partial_auroc05": 0.8905040972290774
+      },
+      {
+        "name": "DINOv2 / seed 2",
+        "training_images": 600,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.7431980906921241,
+            "tp": 6228,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.049838390157439266,
+            "recall": 0.8465393794749403,
+            "tp": 7094,
+            "fp": 478
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09936398707121259,
+            "recall": 0.8902147971360382,
+            "tp": 7460,
+            "fp": 953
+          }
+        ],
+        "standardized_partial_auroc05": 0.8895089051642444
+      },
+      {
+        "name": "Raw RGB32 / 600",
+        "training_images": 600,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009800854968199353,
+            "recall": 0.04451073985680191,
+            "tp": 373,
+            "fp": 94
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.04994265457199458,
+            "recall": 0.13389021479713603,
+            "tp": 1122,
+            "fp": 479
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09998957355854447,
+            "recall": 0.2301909307875895,
+            "tp": 1929,
+            "fp": 959
+          }
+        ],
+        "standardized_partial_auroc05": 0.525911487187833
+      },
+      {
+        "name": "Raw RGB32 / 2400",
+        "training_images": 2400,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.05501193317422434,
+            "tp": 461,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.049838390157439266,
+            "recall": 0.1668257756563246,
+            "tp": 1398,
+            "fp": 478
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09998957355854447,
+            "recall": 0.29570405727923627,
+            "tp": 2478,
+            "fp": 959
+          }
+        ],
+        "standardized_partial_auroc05": 0.5392221627109197
+      },
+      {
+        "name": "Colour histogram / 600",
+        "training_images": 600,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009905119382754665,
+            "recall": 0.03556085918854415,
+            "tp": 298,
+            "fp": 95
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.049838390157439266,
+            "recall": 0.13985680190930788,
+            "tp": 1172,
+            "fp": 478
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09998957355854447,
+            "recall": 0.22291169451073986,
+            "tp": 1868,
+            "fp": 959
+          }
+        ],
+        "standardized_partial_auroc05": 0.525399321190871
+      },
+      {
+        "name": "Colour histogram / 2400",
+        "training_images": 2400,
+        "points": [
+          {
+            "false_alarm_ceiling": 0.01,
+            "actual_false_positive_rate": 0.009800854968199353,
+            "recall": 0.03544152744630072,
+            "tp": 297,
+            "fp": 94
+          },
+          {
+            "false_alarm_ceiling": 0.05,
+            "actual_false_positive_rate": 0.04994265457199458,
+            "recall": 0.17804295942720763,
+            "tp": 1492,
+            "fp": 479
+          },
+          {
+            "false_alarm_ceiling": 0.1,
+            "actual_false_positive_rate": 0.09998957355854447,
+            "recall": 0.2583532219570406,
+            "tp": 2165,
+            "fp": 959
+          }
+        ],
+        "standardized_partial_auroc05": 0.5370208379077822
+      }
+    ],
+    "sources": {
+      "autoencoder_full_budget/scores.csv": "cabde4989a22d5e85ec4724d77d6a0b38fbd200efc922e891b632cb4a172aa32",
+      "resolution_comparison/256/scores.csv": "2bf6262fb35ef0439285d1e00e67c3750950136c9c6d637cc5c8ba1cc5da1a37",
+      "training_growth/600/test.csv": "884ba03527a157696571c985d0c232077727247ed312e1bd0661185becf54b96",
+      "training_growth/1200/test.csv": "0c1e5bb4f6e00bdea9dc285999fec101a457c986a0af8eaaa40a6b85c49ca7da",
+      "training_growth/2400/test.csv": "958de5f474e54fd227454d9e15c5842849665ac98bbe13aae1ca51d7be10ffaf",
+      "foundation_comparison/seed_0/scores.csv": "74ea9132156e1a71544180b5f2de9110d9d57d5607a8623feac93eddfb86877f",
+      "foundation_comparison/seed_1/scores.csv": "276f9412220759a2e99215e8898347d3c15fb12586170f9e080f2ecf3a590bb5",
+      "foundation_comparison/seed_2/scores.csv": "45aa44dbde94017a634b9b3aef68d31f1d9cd975f7cccb916dbb64e7ae152c34",
+      "appearance_controls/scores.csv": "6ab85374dd264cc82127c44b78ec4a4742bdabfd270be5f396d5950e033a4cc0"
+    },
+    "test_images": 17971,
+    "normal_frames": 9591,
+    "hazard_frames": 8380,
+    "ceilings": [
+      0.01,
+      0.05,
+      0.1
+    ],
+    "scope": "Retrospective ROC analysis using test labels. Reports the best observed recall at or below each false-positive ceiling; ties are not split or interpolated. No threshold is deployed or selected for future inference. Previously examined, correlated frames; not independent confirmation.",
+    "partial_auc": "Standardized partial AUROC through 5% FPR; 0.5 denotes chance ranking and 1.0 perfect ranking. Not accuracy or recall."
+  },
   "appearance_controls": {
     "models": [
       {

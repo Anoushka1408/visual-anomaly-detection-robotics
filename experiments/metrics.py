@@ -101,3 +101,19 @@ def binary_metrics(labels, scores, threshold):
                 accuracy=(tp+tn)/len(y),balanced_accuracy=(recall+specificity)/2,
                 f1=2*tp/(2*tp+fp+fn),mcc=float(matthews_corrcoef(y,p)),
                 auroc=float(roc_auc_score(y,s)),average_precision=float(average_precision_score(y,s)))
+
+
+def alarm_budget_metrics(labels, scores, budgets=(.01,.05,.10)):
+    """Retrospective ROC envelope; never a deployable threshold calibration."""
+    y=np.asarray(labels);values=np.asarray(scores,dtype=float)
+    if y.ndim!=1 or y.shape!=values.shape or set(np.unique(y))!={0,1} or not np.isfinite(values).all():
+        raise ValueError("Need aligned finite scores and both binary labels")
+    if not budgets or any(not 0<b<1 for b in budgets):raise ValueError("Invalid false-alarm ceilings")
+    fpr,tpr,_=roc_curve(y,values,drop_intermediate=False)
+    positive=int((y==1).sum());negative=int((y==0).sum());points=[]
+    for budget in budgets:
+        eligible=np.flatnonzero(fpr<=budget)
+        index=eligible[np.argmax(tpr[eligible])]
+        points.append(dict(false_alarm_ceiling=float(budget),actual_false_positive_rate=float(fpr[index]),
+            recall=float(tpr[index]),tp=int(round(tpr[index]*positive)),fp=int(round(fpr[index]*negative))))
+    return dict(points=points,standardized_partial_auroc05=float(roc_auc_score(y,values,max_fpr=.05)))

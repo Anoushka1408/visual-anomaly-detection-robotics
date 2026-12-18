@@ -135,6 +135,39 @@ def build_industrial(archive):
         return result
 
 
+def alarm_budget_review(z):
+    """Compare saved rankings at common test false-alarm ceilings; no policy tuning."""
+    import hashlib
+    from experiments.metrics import alarm_budget_metrics
+    models=[("Adapted autoencoder",25844,"autoencoder_full_budget/scores.csv"),
+        ("PatchCore 256px / 600",600,"resolution_comparison/256/scores.csv"),
+        ("PatchCore 512px / 600",600,"training_growth/600/test.csv"),
+        ("PatchCore 512px / 1,200",1200,"training_growth/1200/test.csv"),
+        ("PatchCore 512px / 2,400",2400,"training_growth/2400/test.csv")]
+    models += [(f"DINOv2 / seed {seed}",600,f"foundation_comparison/seed_{seed}/scores.csv") for seed in range(3)]
+    reference=pd.read_csv(io.BytesIO(z.read("training_growth/evaluation_manifest.csv")))
+    keys=["scenario","split","source_frame_id","label"]
+    reference=reference[reference.split=="test"][keys].sort_values(keys).reset_index(drop=True)
+    rows=[];sources={}
+    for name,budget,path in models:
+        raw=z.read(path);sources[path]=hashlib.sha256(raw).hexdigest()
+        frame=pd.read_csv(io.BytesIO(raw));test=frame[frame.split=="test"].sort_values(keys).reset_index(drop=True)
+        if test.duplicated(keys).any():raise ValueError("Duplicate test identities")
+        pd.testing.assert_frame_equal(test[keys],reference)
+        rows.append(dict(name=name,training_images=budget,**alarm_budget_metrics(test.label.ne(0).astype(int),test.score)))
+    path="appearance_controls/scores.csv";raw=z.read(path);sources[path]=hashlib.sha256(raw).hexdigest()
+    controls=pd.read_csv(io.BytesIO(raw))
+    for (name,budget),frame in controls.groupby(["method","training_images"]):
+        test=frame[frame.split=="test"].sort_values(keys).reset_index(drop=True)
+        pd.testing.assert_frame_equal(test[keys],reference)
+        title="Raw RGB32" if name.startswith("raw") else "Colour histogram"
+        rows.append(dict(name=f"{title} / {budget}",training_images=int(budget),**alarm_budget_metrics(test.label.ne(0).astype(int),test.score)))
+    return dict(models=rows,sources=sources,test_images=len(reference),normal_frames=int(reference.label.eq(0).sum()),
+        hazard_frames=int(reference.label.ne(0).sum()),ceilings=[.01,.05,.10],
+        scope="Retrospective ROC analysis using test labels. Reports the best observed recall at or below each false-positive ceiling; ties are not split or interpolated. No threshold is deployed or selected for future inference. Previously examined, correlated frames; not independent confirmation.",
+        partial_auc="Standardized partial AUROC through 5% FPR; 0.5 denotes chance ranking and 1.0 perfect ranking. Not accuracy or recall.")
+
+
 def build(archive):
     with zipfile.ZipFile(archive) as z:
         sources=["resolution_comparison/comparison.csv","foundation_review/statistics.csv",
@@ -204,9 +237,11 @@ def build(archive):
         if appearance: sources.extend(n for n in z.namelist() if n.startswith("appearance_controls/") and n.endswith((".csv", ".json")))
         growth=training_growth_review(z) if "training_growth/run.json" in z.namelist() else None
         if growth: sources.extend(n for n in z.namelist() if n.startswith("training_growth/") and n.endswith((".csv", ".json")))
+        alarm_budget=alarm_budget_review(z) if growth and appearance else None
+        if alarm_budget: sources.extend(alarm_budget["sources"])
         import hashlib
         source_hashes={n:hashlib.sha256(z.read(n)).hexdigest() for n in sources}
-    return dict(schema=1,appearance_controls=appearance,training_growth=growth,autoencoder=baseline,consistent_release=v3,test_frames=17971,normal_frames=9591,hazard_frames=8380,
+    return dict(schema=1,alarm_budget=alarm_budget,appearance_controls=appearance,training_growth=growth,autoencoder=baseline,consistent_release=v3,test_frames=17971,normal_frames=9591,hazard_frames=8380,
                 transfer=transfer,temporal=temporal,delays=delays,robustness=robustness,
                 training_frames=600,validation_frames=2040,models=models,classes=classes,sensitivity=sensitivity,
                 sources=source_hashes,archive_sha256=sha256(archive),
