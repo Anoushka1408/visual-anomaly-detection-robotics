@@ -116,7 +116,7 @@ def test_model_profile_contract(client, tmp_path):
     import hashlib
     from app.main import validate_profile
     profile = client.get("/health").json()["profile"]
-    assert profile["image_size"] == 256
+    assert profile["image_size"] == 512
     assert profile["checkpoint_verified"] is False  # mock is never a verified model
     checkpoint = tmp_path / "weights"
     checkpoint.write_bytes(b"fixture")
@@ -130,3 +130,39 @@ def test_model_profile_contract(client, tmp_path):
                       {"caution": 3}, {"halt": float("inf")}):
         with pytest.raises(ValueError):
             validate_profile({**config, **overrides})
+
+
+def test_quality_calibration_rejects_invalid_measurements():
+    from app.quality import calibrate_quality
+    values = [{"brightness": 100, "dark_fraction": 0},
+              {"brightness": 120, "dark_fraction": .01}]
+    result = calibrate_quality(values)
+    assert 100 < result["brightness_min"] < result["brightness_max"] < 120
+    assert 0 < result["dark_fraction_max"] < .01
+    for invalid in ([], [{"brightness": float("nan"), "dark_fraction": 0}]*2,
+                    [{"brightness": 300, "dark_fraction": 0}]*2):
+        with pytest.raises(ValueError):
+            calibrate_quality(invalid)
+
+
+def test_live_profile_matches_saved_validation_evidence():
+    import io, json, zipfile
+    import numpy as np
+    import pandas as pd
+    from app.main import CONFIG
+    from app.quality import calibrate_quality
+    with zipfile.ZipFile("results/evidence.zip") as archive:
+        profile = json.loads(archive.read("live_profile/config.json"))
+        scores = pd.read_csv(archive.open("resolution_comparison/512/scores.csv"))
+        normal = scores[(scores.split == "val") & (scores.label == 0)]
+        quality = pd.read_csv(archive.open("live_profile/normal_validation_quality.csv"))
+        assert len(normal) == len(quality) == 2040
+        assert list(normal.sha256) == list(quality.sha256)
+        assert profile == CONFIG
+        for key, quantile in (("caution", .9), ("halt", .95)):
+            assert profile[key] == pytest.approx(normal.score.quantile(quantile))
+        for key, value in calibrate_quality(quality.to_dict("records")).items():
+            assert profile["quality"][key] == pytest.approx(value)
+        policy = pd.read_csv(archive.open("live_profile/policy_test.csv"))
+        assert len(policy) == 17971
+        assert ((policy.state == "HALT") == (policy.final_state == "HALT")).all()

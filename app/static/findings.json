@@ -5389,7 +5389,7 @@
     "training_growth/evaluation_manifest.csv": "07fe34eb9ec36bce4068c8b745a1f93e910f9085283e686d75c41d4404671283",
     "training_growth/download_retry_repair.json": "61810927472868f97b8964181f2dd9f7b77ace641cad545efdd075995c9607e7"
   },
-  "archive_sha256": "fa6d69a0b1216e0a84fe90749327b9d4e203902c9d793c8c2d23b11ba2188ba6",
+  "archive_sha256": "671ce2d620fe29948bd997503bec14a39233f0eeb3e7031bc1ae7fd95ac55aa1",
   "scope": "Original Corridors v1; retrospective evaluation on previously examined frames",
   "pending": "Expanded training evaluation complete; checkpoint rebuilding pending."
 }

@@ -1,15 +1,37 @@
 {
-  "caution": 56.06134376525878,
-  "halt": 60.55150604248047,
+  "name": "PatchCore 512px / 600 normal training images",
+  "image_size": 512,
+  "checkpoint_sha256": "5289490a11843b354f8bb04d9c6cf03a9a1f69e78d7e07c8e67e033784f90dc1",
+  "ckpt": "results/_work/resolution_checkpoints/512/model.ckpt",
+  "caution": 50.75941200256348,
+  "halt": 52.78530712127685,
   "quality": {
-    "brightness_min": 97.11222106933593,
-    "brightness_max": 136.81117614746086,
-    "dark_fraction_max": 0.029119567871093703
+    "brightness_min": 105.92717926025391,
+    "brightness_max": 121.16939361572265,
+    "dark_fraction_max": 0.0020967864990234404
   },
-  "ckpt": "C:\\hazards_raw_subset\\patchcore_run\\Patchcore\\v1\\weights\\lightning\\model.ckpt",
-  "min_halt_precision": 0.99,
-  "note": "Historical exploratory policy: Caution uses normal validation; Halt was selected using previously evaluated test labels. The retrospective HALT-F1 study does not replace this demo policy.",
-  "quality_note": "Retrospective quality calibration used train/val/test data; recording independence is unverified. Reported held-out clean false flags: 3.3%. Reliable within that study: bright_1.6, dark_0.5, occlusion_10%, occlusion_25%. Not reliable: blur_25, blur_9.",
-  "name": "Historical PatchCore prototype",
-  "image_size": 256
+  "note": "Exploratory original-v1 Corridors profile. Caution/Halt use normal-validation score percentiles 90/95. Camera warnings use validation brightness 0.5/99.5 and dark-area 99.5 percentiles. Temporal controls are not independently validated. This is the retained 600-image model, not the lost 2400-image model.",
+  "examples": [
+    [
+      "000000.jpg",
+      "Normal corridor",
+      "Normal reference"
+    ],
+    [
+      "008825.jpg",
+      "Robot-camera anomaly",
+      "Measured high score"
+    ],
+    [
+      "014900.jpg",
+      "Person in path",
+      "Measured high score"
+    ],
+    [
+      "000900.jpg",
+      "Water hazard",
+      "Known miss at the Halt threshold"
+    ]
+  ],
+  "quality_note": "Fixed validation-only camera limits warn on 7.76% of normal test frames. These are exploratory appearance warnings, not verified corruption detections; they never add HALT decisions."
 }

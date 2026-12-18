@@ -76,6 +76,12 @@ def prepare(output, checkpoint):
         "checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
         "score": score, "map_shape": list(amap.shape), "clip_scores": clip_scores,
     }
+    (output / "config.json").write_text(json.dumps({
+        "name": "Synthetic integration fixture", "image_size": 256,
+        "checkpoint_sha256": reference["checkpoint_sha256"], "ckpt": str(checkpoint),
+        "caution": 56, "halt": 80,
+        "quality": {"brightness_min": 30, "brightness_max": 220, "dark_fraction_max": .05},
+        "note": "Synthetic software test; no accuracy claim"}, indent=2))
     (output / "reference.json").write_text(json.dumps(reference, indent=2))
     print("Prepared direct-model reference", flush=True)
 

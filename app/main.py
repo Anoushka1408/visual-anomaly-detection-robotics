@@ -79,6 +79,8 @@ lock = threading.Lock()
 async def lifespan(app):
     global detector
     checkpoint = os.environ.get("PATCHCORE_CKPT") or CONFIG["ckpt"]
+    if checkpoint and not Path(checkpoint).is_absolute():
+        checkpoint = HERE.parent / checkpoint
     image_size = validate_profile(CONFIG, None if MOCK else checkpoint)
     detector = (MockDetector(CONFIG["caution"]) if MOCK else
                 PatchcoreDetector(checkpoint, HERE / "_work",
@@ -103,10 +105,11 @@ def index():
 def health():
     return {"mock": MOCK, "detector": detector.name if detector else None,
             "caution": CONFIG["caution"], "halt": CONFIG["halt"],
+            "examples": CONFIG.get("examples", []),
             "profile": {"name": CONFIG.get("name", "Historical PatchCore prototype"),
                         "image_size": CONFIG.get("image_size", 256),
                         "checkpoint_verified": bool(not MOCK and detector and CONFIG.get("checkpoint_sha256")),
-                        "note": CONFIG.get("note", "Custom exploratory policy")},
+                        "note": CONFIG.get("note", "Custom exploratory policy") + " " + CONFIG.get("quality_note", "")},
             "heatmap_scale": CONFIG["halt"] * 1.25,
             "clip_limits": {"max_bytes": MAX_CLIP_BYTES, "max_frames": MAX_CLIP_FRAMES}}
 

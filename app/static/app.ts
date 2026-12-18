@@ -19,7 +19,7 @@ interface ClipOptions {
   method:SmoothingMethod; window:number; alpha:number; caution_frames:number;
   halt_frames:number; release_frames:number; frame_step:number; max_frames:number;
 }
-interface Health {detector:string; mock:boolean; profile?:{name:string; image_size:number; checkpoint_verified:boolean; note:string};}
+interface Health {detector:string; mock:boolean; examples?:string[][]; profile?:{name:string; image_size:number; checkpoint_verified:boolean; note:string};}
 interface RecentFrame {name:string; score:number; state:RobotState; ms:number;}
 
 const h = React.createElement;
@@ -382,7 +382,7 @@ function CorridorFindings() {
         h("p",null,"Increasing PatchCore resolution improves both detection and false alarms in the controlled comparison. It also costs more CPU time."),
         h("p",null,"DINOv2 detects "+percent(dino.recall)+" of hazards, but falsely flags "+percent(dino.false_positive_rate)+" of normal frames. Its original overall success criterion failed."),
         h("p",null,"The higher validation threshold reduces false alarms to "+percent(higher.false_positive_rate)+", while detection falls to "+percent(higher.recall)+". This is a trade-off, not a universal win."),
-        h("div",{className:"callout"},"The four scenes above use the measured 512px research model. The Live inspection tab remains the historical prototype with its separate decision policy."))),
+        h("div",{className:"callout"},"The four scenes above use the measured 512px research model. Live inspection identifies its loaded checkpoint and decision policy separately; temporal controls remain exploratory."))),
     h("div",{className:"research-grid"},
       h("article",{className:"card"},h("h2",null,"Where does each model succeed?"),
         h("label",{className:"metric-select"},"Hazard category ",h("select",{value:hazard,onChange:(e:React.ChangeEvent<HTMLSelectElement>)=>setHazard(e.target.value)},
@@ -526,7 +526,7 @@ function App() {
       h("button",{className:view==="results"?"active":"","aria-pressed":view==="results",onClick:()=>setView("results")},"Research findings")),
     view==="results"?h(Findings):null,
     h("div",{className:"intro-strip",hidden:view!=="inspect"},
-      h("p",null,"ROBOT DEMO: the loaded model learns robot-corridor appearance. Example images are Hazards&Robots v3.1 scenes. This is not the MVTec industrial model; industrial scores and category-specific models are shown under Research findings."),
+      h("p",null,"ROBOT DEMO: the loaded model learns robot-corridor appearance. Example images come from the loaded profile; the default uses original-v1 Corridors scenes. This is not the MVTec industrial model; industrial scores and category-specific models are shown under Research findings."),
       h("span",{className:"status-tag"},cfg?.mock?"MOCK / synthetic predictions":(cfg?.profile?.name || "Connecting to model"))),
     h("main", {hidden:view!=="inspect"},
       cfg?.profile ? h("div",{className:"callout"},
@@ -534,12 +534,12 @@ function App() {
         h("p",null,cfg.profile.note)) : null,
       h("div", { className: "card" },
         h("h2", null, "Camera frame and anomaly heatmap"),
-        h("div",{className:"example-grid"},[
+        h("div",{className:"example-grid"},(cfg?.examples?.length ? cfg.examples : [
           ["01_normal.jpg","Normal scene","Normal reference"],
           ["02_hazard_high_score.jpg","Floor hazard","Known detection"],
           ["03_hazard_low_score.jpg","Debris hazard","Known miss"],
           ["04_human.jpg","Person in path","Verified HALT"]
-        ].map(([file,label,description])=>h("button",{key:file,disabled:busy,className:"example-button",onClick:()=>example(file)},
+        ]).map(([file,label,description])=>h("button",{key:file,disabled:busy,className:"example-button",onClick:()=>example(file)},
           h("img",{src:"/static/images/"+file,alt:label,loading:"lazy"}),h("strong",null,label),h("small",null,description)))),
         h("p",{className:"note"},"Click an example to run inference, or upload your own image. These selected examples illustrate behaviour, not accuracy. Dataset: Hazards&Robots / CC BY 4.0."),
         result ? h(HeatCanvas, { result: result, opacity: opacity, showBox: showBox })
@@ -610,7 +610,7 @@ function App() {
         h("div", { className: "card" }, h("h2", null, "Camera health"),
           q ? h("div", null,
             h("span", { className: "pill", style: { background: q.camera_health === "ok" ? "var(--green)" : "var(--amber)" } },
-              q.camera_health === "ok" ? "image looks fine" : "image looks degraded: " + q.flags.join(", ")),
+              q.camera_health === "ok" ? "within calibrated limits" : "outside calibrated limits: " + q.flags.join(", ")),
             h("div", { className: "kv", style: { marginTop: 10 } },
               h("span", null, "Sharpness"), h("span", null, q.sharpness.toFixed(1)),
               h("span", null, "Blur ratio"), h("span", null, q.blur_ratio !== undefined ? q.blur_ratio.toFixed(2) : "n/a"),

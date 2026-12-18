@@ -63,7 +63,7 @@ jobs:
           docker run -d --name hazard-api-real --network none \
             -v "$RUNNER_TEMP/model-check:/check" \
             -v "$PWD/tests/check_container.py:/check_runner.py:ro" \
-            -e PATCHCORE_CKPT=/check/model.ckpt -e PYTHONPATH=/srv \
+            -e PATCHCORE_CKPT=/check/model.ckpt -e PATCHCORE_CONFIG=/check/config.json -e PYTHONPATH=/srv \
             -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 hazard-api
       - name: Check real image and clip inference parity
         run: docker exec hazard-api-real python /check_runner.py --verify --output /check

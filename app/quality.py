@@ -45,3 +45,22 @@ def quality_flags(m, q):
     if m["dark_fraction"] > q["dark_fraction_max"]:
         flags.append("blocked or dark region")
     return flags
+
+
+def calibrate_quality(normal_validation_metrics):
+    """Fixed marginal quantiles; caller must supply normal validation images only.
+
+    This is an exploratory camera-warning policy, not validated corruption recall.
+    Never choose these quantiles using test labels or reported test performance.
+    """
+    import numpy as np
+    values = np.asarray([[m["brightness"], m["dark_fraction"]]
+                         for m in normal_validation_metrics], dtype=float)
+    if values.ndim != 2 or values.shape[0] < 2 or values.shape[1] != 2 or not np.isfinite(values).all():
+        raise ValueError("Require finite normal-validation quality measurements")
+    if ((values[:, 0] < 0) | (values[:, 0] > 255) |
+        (values[:, 1] < 0) | (values[:, 1] > 1)).any():
+        raise ValueError("Quality measurements outside valid image ranges")
+    return {"brightness_min": float(np.quantile(values[:, 0], .005)),
+            "brightness_max": float(np.quantile(values[:, 0], .995)),
+            "dark_fraction_max": float(np.quantile(values[:, 1], .995))}
