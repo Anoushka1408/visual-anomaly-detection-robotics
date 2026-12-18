@@ -145,3 +145,5 @@ header.study-header {background:transparent;color:var(--text);padding:0;max-widt
 .growth-example{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:16px}.growth-example img{width:100%;max-width:512px;border-radius:8px}.growth-example>div{min-width:0}@media(max-width:700px){.growth-example{grid-template-columns:1fr}}
 
 .localisation-image{display:block;width:100%;height:auto;margin:16px 0;border-radius:8px}.localisation-findings,.pooling-findings{margin-top:24px;padding-top:16px;border-top:1px solid #dce7ec}.localisation-findings select{max-width:100%}
+
+.budget-chart{display:grid;gap:12px;margin:20px 0}.budget-chart-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) 55px;gap:10px;align-items:center}.budget-chart-row span{overflow-wrap:anywhere}.alarm-budget select{max-width:100%;margin-bottom:8px}.contribution-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}@media(max-width:700px){.contribution-grid{grid-template-columns:1fr}}
