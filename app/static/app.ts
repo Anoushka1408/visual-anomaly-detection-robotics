@@ -19,7 +19,7 @@ interface ClipOptions {
   method:SmoothingMethod; window:number; alpha:number; caution_frames:number;
   halt_frames:number; release_frames:number; frame_step:number; max_frames:number;
 }
-interface Health {detector:string; mock:boolean;}
+interface Health {detector:string; mock:boolean; profile?:{name:string; image_size:number; checkpoint_verified:boolean; note:string};}
 interface RecentFrame {name:string; score:number; state:RobotState; ms:number;}
 
 const h = React.createElement;
@@ -527,8 +527,11 @@ function App() {
     view==="results"?h(Findings):null,
     h("div",{className:"intro-strip",hidden:view!=="inspect"},
       h("p",null,"ROBOT DEMO: the loaded model learns robot-corridor appearance. Example images are Hazards&Robots v3.1 scenes. This is not the MVTec industrial model; industrial scores and category-specific models are shown under Research findings."),
-      h("span",{className:"status-tag"},cfg?.mock?"MOCK / synthetic predictions":"Historical PatchCore / research prototype")),
+      h("span",{className:"status-tag"},cfg?.mock?"MOCK / synthetic predictions":(cfg?.profile?.name || "Connecting to model"))),
     h("main", {hidden:view!=="inspect"},
+      cfg?.profile ? h("div",{className:"callout"},
+        h("strong",null,`${cfg.profile.image_size}px input | ${cfg.mock ? "Synthetic model" : cfg.profile.checkpoint_verified ? "Checkpoint verified" : "Checkpoint identity not pinned"}`),
+        h("p",null,cfg.profile.note)) : null,
       h("div", { className: "card" },
         h("h2", null, "Camera frame and anomaly heatmap"),
         h("div",{className:"example-grid"},[

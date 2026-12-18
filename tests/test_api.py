@@ -110,3 +110,23 @@ def test_display_preserves_frame_edges_for_heatmap_alignment(client):
     np.testing.assert_array_equal(displayed[-1, 112], [0, 0, 255])
     np.testing.assert_array_equal(displayed[112, -1], [0, 0, 255])
     np.testing.assert_array_equal(displayed[112, 112], [255, 0, 0])
+
+
+def test_model_profile_contract(client, tmp_path):
+    import hashlib
+    from app.main import validate_profile
+    profile = client.get("/health").json()["profile"]
+    assert profile["image_size"] == 256
+    assert profile["checkpoint_verified"] is False  # mock is never a verified model
+    checkpoint = tmp_path / "weights"
+    checkpoint.write_bytes(b"fixture")
+    config = {"caution": 1, "halt": 2, "image_size": 512,
+              "checkpoint_sha256": hashlib.sha256(b"fixture").hexdigest()}
+    assert validate_profile(config, checkpoint) == 512
+    checkpoint.write_bytes(b"different")
+    with pytest.raises(ValueError, match="Checkpoint differs"):
+        validate_profile(config, checkpoint)
+    for overrides in ({"image_size": 224}, {"halt": float("nan")},
+                      {"caution": 3}, {"halt": float("inf")}):
+        with pytest.raises(ValueError):
+            validate_profile({**config, **overrides})

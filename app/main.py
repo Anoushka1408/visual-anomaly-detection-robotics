@@ -8,6 +8,8 @@ Run from the project root:
 Then open http://127.0.0.1:8000
 """
 import json
+import hashlib
+import math
 import os
 import tempfile
 import threading
@@ -39,7 +41,7 @@ DEFAULT_CFG = {
     "quality": {"sharpness_min": 20.0, "brightness_min": 30.0,
                 "brightness_max": 220.0, "dark_fraction_max": 0.05},
 }
-cfg_path = HERE / "config.json"
+cfg_path = Path(os.environ.get("PATCHCORE_CONFIG", HERE / "config.json"))
 if cfg_path.exists():
     CONFIG = json.loads(cfg_path.read_text())
 elif MOCK:
@@ -49,6 +51,26 @@ else:
                      "(or set MOCK=1 to test with a fake model).")
 
 
+def validate_profile(config, checkpoint=None):
+    """Reject incompatible preprocessing, thresholds and optionally pinned weights."""
+    size = config.get("image_size", 256)
+    if size not in (256, 512):
+        raise ValueError("Profile image_size must be 256 or 512")
+    caution, halt = float(config["caution"]), float(config["halt"])
+    if not (math.isfinite(caution) and math.isfinite(halt) and 0 < caution < halt):
+        raise ValueError("Profile thresholds must be finite and 0 < caution < halt")
+    expected = config.get("checkpoint_sha256")
+    if checkpoint is not None and expected:
+        with Path(checkpoint).open("rb") as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
+        if digest != expected:
+            raise ValueError("Checkpoint differs from the calibrated model profile")
+    return size
+
+
+validate_profile(CONFIG)
+
+
 detector = None
 lock = threading.Lock()
 
@@ -56,9 +78,11 @@ lock = threading.Lock()
 @asynccontextmanager
 async def lifespan(app):
     global detector
+    checkpoint = os.environ.get("PATCHCORE_CKPT") or CONFIG["ckpt"]
+    image_size = validate_profile(CONFIG, None if MOCK else checkpoint)
     detector = (MockDetector(CONFIG["caution"]) if MOCK else
-                PatchcoreDetector(os.environ.get("PATCHCORE_CKPT") or CONFIG["ckpt"], HERE / "_work",
-                                  pre_trained=False))
+                PatchcoreDetector(checkpoint, HERE / "_work",
+                                  image_size=image_size, pre_trained=False))
     if not MOCK:  # warm-up: loads the checkpoint now, so the first upload is not slow
         print("Loading model checkpoint...")
         detector.run(np.full((512, 512, 3), 128, np.uint8))
@@ -79,6 +103,10 @@ def index():
 def health():
     return {"mock": MOCK, "detector": detector.name if detector else None,
             "caution": CONFIG["caution"], "halt": CONFIG["halt"],
+            "profile": {"name": CONFIG.get("name", "Historical PatchCore prototype"),
+                        "image_size": CONFIG.get("image_size", 256),
+                        "checkpoint_verified": bool(not MOCK and detector and CONFIG.get("checkpoint_sha256")),
+                        "note": CONFIG.get("note", "Custom exploratory policy")},
             "heatmap_scale": CONFIG["halt"] * 1.25,
             "clip_limits": {"max_bytes": MAX_CLIP_BYTES, "max_frames": MAX_CLIP_FRAMES}}
 
