@@ -1,4 +1,5 @@
 """Bounded sequential video decoding, independent of HTTP and model state."""
+
 import math
 import time
 
@@ -41,15 +42,25 @@ def analyse_video(path, analyse_frame, frame_step, max_frames):
                 truncated = True
                 break
             result = analyse_frame(image)
-            frames.append({**result, "sample_index": len(frames),
-                           "source_frame_index": source_index,
-                           "timestamp_s": source_index / fps if fps else None})
+            frames.append(
+                {
+                    **result,
+                    "sample_index": len(frames),
+                    "source_frame_index": source_index,
+                    "timestamp_s": source_index / fps if fps else None,
+                }
+            )
         if not frames:
             raise VideoError("Video contains no decodable frames")
         return {
-            "frames": frames, "sampled_frames": len(frames), "decoded_frames": decoded,
-            "source_fps": fps, "source_frame_count": count, "frame_step": frame_step,
-            "truncated": truncated, "end_reason": "frame_limit" if truncated else "decoder_end",
+            "frames": frames,
+            "sampled_frames": len(frames),
+            "decoded_frames": decoded,
+            "source_fps": fps,
+            "source_frame_count": count,
+            "frame_step": frame_step,
+            "truncated": truncated,
+            "end_reason": "frame_limit" if truncated else "decoder_end",
             "decode_incomplete": bool(not truncated and count and decoded < count),
             "timestamp_note": "Times use container-reported FPS; variable-frame-rate timing is approximate.",
             "processing_ms": round((time.perf_counter() - start) * 1000, 1),

@@ -1,4 +1,5 @@
 """PNG encoding and heuristic regions for the dashboard response."""
+
 import base64
 import io
 
@@ -28,7 +29,6 @@ def anomalous_region(amap):
 
 
 def render_frame(img, amap, heatmap_scale):
-    """Render the image and anomaly map using the same full-frame geometry."""
     if amap.shape != (224, 224):
         amap = cv2.resize(amap, (224, 224))
     heat = (np.clip(amap / heatmap_scale, 0, 1) * 255).astype(np.uint8)

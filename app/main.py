@@ -1,12 +1,5 @@
-"""
-Robot perception API: upload a camera frame, get the PatchCore anomaly score, a heatmap,
-the Normal / Caution / Halt state and a camera-health check.
+"""Robot perception API: upload a camera frame, get the PatchCore anomaly score, a heatmap,"""
 
-Run from the project root:
-    uvicorn app.main:app --port 8000            (real model; needs app/config.json)
-    $env:MOCK="1"; uvicorn app.main:app --port 8000   (PowerShell; fake model, to test the plumbing)
-Then open http://127.0.0.1:8000
-"""
 import json
 import hashlib
 import math
@@ -37,9 +30,15 @@ MAX_CLIP_BYTES = 50 * 1024 * 1024
 MAX_CLIP_FRAMES = 120
 
 DEFAULT_CFG = {
-    "caution": 56.0, "halt": 80.0, "ckpt": "",
-    "quality": {"sharpness_min": 20.0, "brightness_min": 30.0,
-                "brightness_max": 220.0, "dark_fraction_max": 0.05},
+    "caution": 56.0,
+    "halt": 80.0,
+    "ckpt": "",
+    "quality": {
+        "sharpness_min": 20.0,
+        "brightness_min": 30.0,
+        "brightness_max": 220.0,
+        "dark_fraction_max": 0.05,
+    },
 }
 cfg_path = Path(os.environ.get("PATCHCORE_CONFIG", HERE / "config.json"))
 if cfg_path.exists():
@@ -47,12 +46,13 @@ if cfg_path.exists():
 elif MOCK:
     CONFIG = DEFAULT_CFG
 else:
-    raise SystemExit("app/config.json not found. Restore the supplied configuration "
-                     "(or set MOCK=1 to test with a fake model).")
+    raise SystemExit(
+        "app/config.json not found. Restore the supplied configuration "
+        "(or set MOCK=1 to test with a fake model)."
+    )
 
 
 def validate_profile(config, checkpoint=None):
-    """Reject incompatible preprocessing, thresholds and optionally pinned weights."""
     size = config.get("image_size", 256)
     if size not in (256, 512):
         raise ValueError("Profile image_size must be 256 or 512")
@@ -82,9 +82,13 @@ async def lifespan(app):
     if checkpoint and not Path(checkpoint).is_absolute():
         checkpoint = HERE.parent / checkpoint
     image_size = validate_profile(CONFIG, None if MOCK else checkpoint)
-    detector = (MockDetector(CONFIG["caution"]) if MOCK else
-                PatchcoreDetector(checkpoint, HERE / "_work",
-                                  image_size=image_size, pre_trained=False))
+    detector = (
+        MockDetector(CONFIG["caution"])
+        if MOCK
+        else PatchcoreDetector(
+            checkpoint, HERE / "_work", image_size=image_size, pre_trained=False
+        )
+    )
     if not MOCK:  # warm-up: loads the checkpoint now, so the first upload is not slow
         print("Loading model checkpoint...")
         detector.run(np.full((512, 512, 3), 128, np.uint8))
@@ -103,19 +107,28 @@ def index():
 
 @app.get("/health")
 def health():
-    return {"mock": MOCK, "detector": detector.name if detector else None,
-            "caution": CONFIG["caution"], "halt": CONFIG["halt"],
-            "examples": CONFIG.get("examples", []),
-            "profile": {"name": CONFIG.get("name", "Historical PatchCore prototype"),
-                        "image_size": CONFIG.get("image_size", 256),
-                        "checkpoint_verified": bool(not MOCK and detector and CONFIG.get("checkpoint_sha256")),
-                        "note": CONFIG.get("note", "Custom exploratory policy") + " " + CONFIG.get("quality_note", "")},
-            "heatmap_scale": CONFIG["halt"] * 1.25,
-            "clip_limits": {"max_bytes": MAX_CLIP_BYTES, "max_frames": MAX_CLIP_FRAMES}}
+    return {
+        "mock": MOCK,
+        "detector": detector.name if detector else None,
+        "caution": CONFIG["caution"],
+        "halt": CONFIG["halt"],
+        "examples": CONFIG.get("examples", []),
+        "profile": {
+            "name": CONFIG.get("name", "Historical PatchCore prototype"),
+            "image_size": CONFIG.get("image_size", 256),
+            "checkpoint_verified": bool(
+                not MOCK and detector and CONFIG.get("checkpoint_sha256")
+            ),
+            "note": CONFIG.get("note", "Custom exploratory policy")
+            + " "
+            + CONFIG.get("quality_note", ""),
+        },
+        "heatmap_scale": CONFIG["halt"] * 1.25,
+        "clip_limits": {"max_bytes": MAX_CLIP_BYTES, "max_frames": MAX_CLIP_FRAMES},
+    }
 
 
 def analyse_frame(img, stream=None):
-    """Shared rendering and camera-health guard for images and clip frames."""
     t0 = time.perf_counter()
     with lock:  # the model is not thread-safe
         score, amap = detector.run(img)
@@ -133,17 +146,26 @@ def analyse_frame(img, stream=None):
     final, reason = apply_quality_guard(fsm_state, flags)
 
     return {
-        "score": round(score, 3), "state": state,
-        "temporal_score": round(temporal_score, 3), "temporal_state": temporal_state,
-        "fsm_state": fsm_state, "final_state": final, "reason": reason,
+        "score": round(score, 3),
+        "state": state,
+        "temporal_score": round(temporal_score, 3),
+        "temporal_state": temporal_state,
+        "fsm_state": fsm_state,
+        "final_state": final,
+        "reason": reason,
         "command": COMMANDS[final],
         "thresholds": {"caution": CONFIG["caution"], "halt": CONFIG["halt"]},
         "heatmap_scale": vmax,
-        "heatmap_png": heatmap_png, "crop_png": frame_png,
+        "heatmap_png": heatmap_png,
+        "crop_png": frame_png,
         "region": anomalous_region(amap) if state != "NORMAL" else None,
-        "quality": {**{k: round(v, 3) for k, v in m.items()}, "flags": flags,
-                    "camera_health": health},
-        "latency_ms": round(latency, 1), "detector": detector.name,
+        "quality": {
+            **{k: round(v, 3) for k, v in m.items()},
+            "flags": flags,
+            "camera_health": health,
+        },
+        "latency_ms": round(latency, 1),
+        "detector": detector.name,
     }
 
 
@@ -178,8 +200,14 @@ def predict_clip(
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in {".mp4", ".avi", ".mov", ".mkv", ".webm"}:
         raise HTTPException(415, "Choose an MP4, AVI, MOV, MKV or WebM video")
-    policy = dict(method=method, window=window, alpha=alpha, caution_frames=caution_frames,
-                  halt_frames=halt_frames, release_frames=release_frames)
+    policy = dict(
+        method=method,
+        window=window,
+        alpha=alpha,
+        caution_frames=caution_frames,
+        halt_frames=halt_frames,
+        release_frames=release_frames,
+    )
     stream = StreamDecision(CONFIG["caution"], CONFIG["halt"], **policy)
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / ("clip" + suffix)
@@ -193,13 +221,18 @@ def predict_clip(
         if size == 0:
             raise HTTPException(400, "Video file is empty")
         try:
-            result = analyse_video(path, lambda image: analyse_frame(image, stream),
-                                   frame_step, max_frames)
+            result = analyse_video(
+                path, lambda image: analyse_frame(image, stream), frame_step, max_frames
+            )
         except (VideoError, cv2.error) as error:
             raise HTTPException(400, str(error)) from error
     return {
-        **result, "policy": policy, "detector": detector.name,
+        **result,
+        "policy": policy,
+        "detector": detector.name,
         "policy_note": "Demo settings; independent deployment calibration is pending.",
-        "state_counts": {state: sum(f["final_state"] == state for f in result["frames"])
-                         for state in ("NORMAL", "CAUTION", "HALT")},
+        "state_counts": {
+            state: sum(f["final_state"] == state for f in result["frames"])
+            for state in ("NORMAL", "CAUTION", "HALT")
+        },
     }

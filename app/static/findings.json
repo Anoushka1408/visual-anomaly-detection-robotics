@@ -1094,7 +1094,7 @@
         "note": "Same first 32 normal validation frames; warmed loader-inclusive throughput, not single-frame latency"
       }
     ],
-    "checkpoint_status": "Expanded checkpoint binaries lost after Colab runtime deletion; verified predictions and receipts retained. Expanded models are not deployed.",
+    "checkpoint_status": "The 2,400-image checkpoint was recovered exactly and is used by the live demo. The 1,200-image checkpoint is not retained; its verified predictions remain available.",
     "scope": "Retrospective single-seed study on previously examined frames. Subgroup analysis added after observing results; no threshold retuning. Human exclusion does not establish small-object performance. Robot area masks and independent recording validation are unavailable."
   },
   "autoencoder": {
@@ -5389,7 +5389,7 @@
     "training_growth/evaluation_manifest.csv": "07fe34eb9ec36bce4068c8b745a1f93e910f9085283e686d75c41d4404671283",
     "training_growth/download_retry_repair.json": "61810927472868f97b8964181f2dd9f7b77ace641cad545efdd075995c9607e7"
   },
-  "archive_sha256": "671ce2d620fe29948bd997503bec14a39233f0eeb3e7031bc1ae7fd95ac55aa1",
+  "archive_sha256": "bafa075093571132d39e29aa4fb4e85977a24dae790d9207d27910c7e1406113",
   "scope": "Original Corridors v1; retrospective evaluation on previously examined frames",
-  "pending": "Expanded training evaluation complete; checkpoint rebuilding pending."
+  "pending": "Expanded model recovered and integrated. Independent validation and final report pending."
 }

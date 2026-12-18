@@ -1,4 +1,5 @@
 """API tests with the fake (mock) detector: structure, states, camera-health guard, bad input."""
+
 import base64
 
 import cv2
@@ -30,7 +31,9 @@ def post(client, img, name="frame.jpg"):
 
 
 def decode(b64):
-    return cv2.imdecode(np.frombuffer(base64.b64decode(b64), np.uint8), cv2.IMREAD_UNCHANGED)
+    return cv2.imdecode(
+        np.frombuffer(base64.b64decode(b64), np.uint8), cv2.IMREAD_UNCHANGED
+    )
 
 
 def test_health_reports_thresholds(client):
@@ -49,8 +52,17 @@ def test_predict_response_structure(client):
     r = post(client, textured())
     assert r.status_code == 200
     d = r.json()
-    for key in ("score", "state", "final_state", "command", "thresholds", "heatmap_png",
-                "crop_png", "quality", "latency_ms"):
+    for key in (
+        "score",
+        "state",
+        "final_state",
+        "command",
+        "thresholds",
+        "heatmap_png",
+        "crop_png",
+        "quality",
+        "latency_ms",
+    ):
         assert key in d
     assert d["state"] in STATES and d["final_state"] in STATES
     heat, crop = decode(d["heatmap_png"]), decode(d["crop_png"])
@@ -61,7 +73,13 @@ def test_predict_response_structure(client):
 def test_state_follows_the_thresholds(client):
     d = post(client, textured()).json()
     t = d["thresholds"]
-    expected = "HALT" if d["score"] >= t["halt"] else "CAUTION" if d["score"] >= t["caution"] else "NORMAL"
+    expected = (
+        "HALT"
+        if d["score"] >= t["halt"]
+        else "CAUTION"
+        if d["score"] >= t["caution"]
+        else "NORMAL"
+    )
     assert d["state"] == expected
 
 
@@ -80,7 +98,9 @@ def test_halt_is_never_downgraded_by_the_guard(client):
 
 
 def test_unreadable_file_gets_a_clear_400(client):
-    r = client.post("/predict", files={"file": ("x.txt", b"not an image", "text/plain")})
+    r = client.post(
+        "/predict", files={"file": ("x.txt", b"not an image", "text/plain")}
+    )
     assert r.status_code == 400
 
 
@@ -89,7 +109,9 @@ def test_missing_file_is_rejected(client):
 
 
 def test_oversized_upload_is_rejected(client):
-    r = client.post("/predict", files={"file": ("big.jpg", b"0" * (16 * 1024 * 1024), "image/jpeg")})
+    r = client.post(
+        "/predict", files={"file": ("big.jpg", b"0" * (16 * 1024 * 1024), "image/jpeg")}
+    )
     assert r.status_code == 413
 
 
@@ -102,7 +124,9 @@ def test_display_preserves_frame_edges_for_heatmap_alignment(client):
     image[:, :24] = (0, 0, 255)
     image[:, -24:] = (0, 0, 255)
     encoded = cv2.imencode(".png", image)[1].tobytes()
-    response = client.post("/predict", files={"file": ("edges.png", encoded, "image/png")})
+    response = client.post(
+        "/predict", files={"file": ("edges.png", encoded, "image/png")}
+    )
     assert response.status_code == 200
     displayed = decode(response.json()["crop_png"])
     np.testing.assert_array_equal(displayed[0, 112], [0, 0, 255])
@@ -115,51 +139,68 @@ def test_display_preserves_frame_edges_for_heatmap_alignment(client):
 def test_model_profile_contract(client, tmp_path):
     import hashlib
     from app.main import validate_profile
+
     profile = client.get("/health").json()["profile"]
     assert profile["image_size"] == 512
     assert profile["checkpoint_verified"] is False  # mock is never a verified model
     checkpoint = tmp_path / "weights"
     checkpoint.write_bytes(b"fixture")
-    config = {"caution": 1, "halt": 2, "image_size": 512,
-              "checkpoint_sha256": hashlib.sha256(b"fixture").hexdigest()}
+    config = {
+        "caution": 1,
+        "halt": 2,
+        "image_size": 512,
+        "checkpoint_sha256": hashlib.sha256(b"fixture").hexdigest(),
+    }
     assert validate_profile(config, checkpoint) == 512
     checkpoint.write_bytes(b"different")
     with pytest.raises(ValueError, match="Checkpoint differs"):
         validate_profile(config, checkpoint)
-    for overrides in ({"image_size": 224}, {"halt": float("nan")},
-                      {"caution": 3}, {"halt": float("inf")}):
+    for overrides in (
+        {"image_size": 224},
+        {"halt": float("nan")},
+        {"caution": 3},
+        {"halt": float("inf")},
+    ):
         with pytest.raises(ValueError):
             validate_profile({**config, **overrides})
 
 
 def test_quality_calibration_rejects_invalid_measurements():
     from app.quality import calibrate_quality
-    values = [{"brightness": 100, "dark_fraction": 0},
-              {"brightness": 120, "dark_fraction": .01}]
+
+    values = [
+        {"brightness": 100, "dark_fraction": 0},
+        {"brightness": 120, "dark_fraction": 0.01},
+    ]
     result = calibrate_quality(values)
     assert 100 < result["brightness_min"] < result["brightness_max"] < 120
-    assert 0 < result["dark_fraction_max"] < .01
-    for invalid in ([], [{"brightness": float("nan"), "dark_fraction": 0}]*2,
-                    [{"brightness": 300, "dark_fraction": 0}]*2):
+    assert 0 < result["dark_fraction_max"] < 0.01
+    for invalid in (
+        [],
+        [{"brightness": float("nan"), "dark_fraction": 0}] * 2,
+        [{"brightness": 300, "dark_fraction": 0}] * 2,
+    ):
         with pytest.raises(ValueError):
             calibrate_quality(invalid)
 
 
 def test_live_profile_matches_saved_validation_evidence():
-    import io, json, zipfile
-    import numpy as np
+    import json, zipfile
     import pandas as pd
     from app.main import CONFIG
     from app.quality import calibrate_quality
+
     with zipfile.ZipFile("results/evidence.zip") as archive:
         profile = json.loads(archive.read("live_profile/config.json"))
-        scores = pd.read_csv(archive.open("resolution_comparison/512/scores.csv"))
+        scores = pd.read_csv(archive.open("training_growth/2400/validation.csv"))
         normal = scores[(scores.split == "val") & (scores.label == 0)]
-        quality = pd.read_csv(archive.open("live_profile/normal_validation_quality.csv"))
+        quality = pd.read_csv(
+            archive.open("live_profile/normal_validation_quality.csv")
+        )
         assert len(normal) == len(quality) == 2040
         assert list(normal.sha256) == list(quality.sha256)
         assert profile == CONFIG
-        for key, quantile in (("caution", .9), ("halt", .95)):
+        for key, quantile in (("caution", 0.9), ("halt", 0.95)):
             assert profile[key] == pytest.approx(normal.score.quantile(quantile))
         for key, value in calibrate_quality(quality.to_dict("records")).items():
             assert profile["quality"][key] == pytest.approx(value)

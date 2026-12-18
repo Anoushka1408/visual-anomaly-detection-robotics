@@ -1,36 +1,36 @@
 {
-  "name": "PatchCore 512px / 600 normal training images",
+  "name": "PatchCore 512px / 2,400 normal training images",
   "image_size": 512,
-  "checkpoint_sha256": "5289490a11843b354f8bb04d9c6cf03a9a1f69e78d7e07c8e67e033784f90dc1",
-  "ckpt": "results/_work/resolution_checkpoints/512/model.ckpt",
-  "caution": 50.75941200256348,
-  "halt": 52.78530712127685,
+  "checkpoint_sha256": "31df7e8d9f0b444e3d1deeb06df1a27951c78c1e23e1297fecbe8ea1cab24074",
+  "ckpt": "results/_work/deployed/model.ckpt",
+  "caution": 48.28587226867676,
+  "halt": 49.95658073425293,
   "quality": {
     "brightness_min": 105.92717926025391,
     "brightness_max": 121.16939361572265,
     "dark_fraction_max": 0.0020967864990234404
   },
-  "note": "Exploratory original-v1 Corridors profile. Caution/Halt use normal-validation score percentiles 90/95. Camera warnings use validation brightness 0.5/99.5 and dark-area 99.5 percentiles. Temporal controls are not independently validated. This is the retained 600-image model, not the lost 2400-image model.",
+  "note": "Original-v1 Corridors model. Caution/Halt use normal-validation score percentiles 90/95. Recovered weights and all 20,011 evaluation scores match the training-growth experiment exactly. Temporal controls remain exploratory.",
   "examples": [
     [
-      "000000.jpg",
-      "Normal corridor",
-      "Normal reference"
+      "growth_test_016899.jpg",
+      "Screws: recovered detection",
+      "Anomaly at the Halt threshold"
     ],
     [
-      "008825.jpg",
-      "Robot-camera anomaly",
-      "Measured high score"
+      "growth_test_000310.jpg",
+      "Water: recovered detection",
+      "Anomaly at the Halt threshold"
     ],
     [
-      "014900.jpg",
-      "Person in path",
-      "Measured high score"
+      "growth_test_012048.jpg",
+      "Hanging cable: persistent miss",
+      "Normal at the Halt threshold"
     ],
     [
-      "000900.jpg",
-      "Water hazard",
-      "Known miss at the Halt threshold"
+      "growth_test_007132.jpg",
+      "Normal scene: new false alarm",
+      "Anomaly at the Halt threshold"
     ]
   ],
   "quality_note": "Fixed validation-only camera limits warn on 7.76% of normal test frames. These are exploratory appearance warnings, not verified corruption detections; they never add HALT decisions."

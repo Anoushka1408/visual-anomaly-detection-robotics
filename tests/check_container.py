@@ -4,6 +4,7 @@
 --verify checks a running non-mock API against direct detector predictions.
 CI runs both phases without network access; weights and fixtures stay temporary.
 """
+
 import argparse
 import base64
 import hashlib
@@ -17,7 +18,7 @@ import cv2
 import numpy as np
 
 
-def prepare(output, checkpoint):
+def prepare(output, checkpoint, image_size=256):
     import torch
     from app.detectors import PatchcoreDetector
 
@@ -34,19 +35,39 @@ def prepare(output, checkpoint):
         from anomalib.models import Patchcore
         from torch.utils.data import DataLoader
 
-        model = Patchcore(pre_trained=False, coreset_sampling_ratio=.01,
-                          post_processor=False, evaluator=False, visualizer=False,
-                          pre_processor=Patchcore.configure_pre_processor(image_size=(256, 256)))
+        model = Patchcore(
+            pre_trained=False,
+            coreset_sampling_ratio=0.01,
+            post_processor=False,
+            evaluator=False,
+            visualizer=False,
+            pre_processor=Patchcore.configure_pre_processor(
+                image_size=(image_size, image_size)
+            ),
+        )
         dataset = PredictDataset(path=output / "frame0.png")
         dataset.image_filenames = [output / f"frame{i}.png" for i in range(2)]
-        loader = DataLoader(dataset, batch_size=2, num_workers=0, collate_fn=dataset.collate_fn)
-        engine = Engine(default_root_dir=str(output / "fit"), accelerator="cpu",
-                        devices=1, logger=False, enable_progress_bar=False)
+        loader = DataLoader(
+            dataset, batch_size=2, num_workers=0, collate_fn=dataset.collate_fn
+        )
+        engine = Engine(
+            default_root_dir=str(output / "fit"),
+            accelerator="cpu",
+            devices=1,
+            logger=False,
+            enable_progress_bar=False,
+        )
         engine.fit(model=model, train_dataloaders=loader)
         checkpoint = output / "model.ckpt"
         engine.trainer.save_checkpoint(str(checkpoint))
     checkpoint = checkpoint.resolve()
-    detector = PatchcoreDetector(checkpoint, output / "direct", accelerator="cpu", pre_trained=False)
+    detector = PatchcoreDetector(
+        checkpoint,
+        output / "direct",
+        image_size=image_size,
+        accelerator="cpu",
+        pre_trained=False,
+    )
     score, amap = detector.run(images[0])
     assert np.isfinite(score) and np.isfinite(amap).all()
     np.save(output / "anomaly_map.npy", amap)
@@ -74,14 +95,29 @@ def prepare(output, checkpoint):
     reference = {
         "scope": "Software integration only; synthetic inputs are not accuracy evidence",
         "checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
-        "score": score, "map_shape": list(amap.shape), "clip_scores": clip_scores,
+        "score": score,
+        "map_shape": list(amap.shape),
+        "clip_scores": clip_scores,
     }
-    (output / "config.json").write_text(json.dumps({
-        "name": "Synthetic integration fixture", "image_size": 256,
-        "checkpoint_sha256": reference["checkpoint_sha256"], "ckpt": str(checkpoint),
-        "caution": 56, "halt": 80,
-        "quality": {"brightness_min": 30, "brightness_max": 220, "dark_fraction_max": .05},
-        "note": "Synthetic software test; no accuracy claim"}, indent=2))
+    (output / "config.json").write_text(
+        json.dumps(
+            {
+                "name": "Synthetic integration fixture",
+                "image_size": image_size,
+                "checkpoint_sha256": reference["checkpoint_sha256"],
+                "ckpt": str(checkpoint),
+                "caution": 56,
+                "halt": 80,
+                "quality": {
+                    "brightness_min": 30,
+                    "brightness_max": 220,
+                    "dark_fraction_max": 0.05,
+                },
+                "note": "Synthetic software test; no accuracy claim",
+            },
+            indent=2,
+        )
+    )
     (output / "reference.json").write_text(json.dumps(reference, indent=2))
     print("Prepared direct-model reference", flush=True)
 
@@ -90,12 +126,19 @@ def upload(url, path, fields=None):
     boundary = "integration-check-boundary"
     body = bytearray()
     for key, value in (fields or {}).items():
-        body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
-    body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode())
+        body.extend(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+        )
+    body.extend(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
+    )
     body.extend(path.read_bytes())
     body.extend(f"\r\n--{boundary}--\r\n".encode())
-    request = urllib.request.Request(url, data=body,
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    request = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+    )
     with urllib.request.urlopen(request, timeout=180) as response:
         return json.load(response)
 
@@ -115,19 +158,41 @@ def verify(output, url):
     assert health["mock"] is False and health["detector"] == "patchcore", health
     result = upload(url + "/predict", output / "frame0.png")
     assert result["detector"] == "patchcore"
-    np.testing.assert_allclose(result["score"], reference["score"], rtol=1e-4, atol=.002)
-    heatmap = cv2.imdecode(np.frombuffer(base64.b64decode(result["heatmap_png"]), np.uint8), cv2.IMREAD_UNCHANGED)
+    np.testing.assert_allclose(
+        result["score"], reference["score"], rtol=1e-4, atol=0.002
+    )
+    heatmap = cv2.imdecode(
+        np.frombuffer(base64.b64decode(result["heatmap_png"]), np.uint8),
+        cv2.IMREAD_UNCHANGED,
+    )
     expected_map = cv2.resize(np.load(output / "anomaly_map.npy"), (224, 224))
-    expected_heatmap = (np.clip(expected_map / health["heatmap_scale"], 0, 1) * 255).astype(np.uint8)
+    expected_heatmap = (
+        np.clip(expected_map / health["heatmap_scale"], 0, 1) * 255
+    ).astype(np.uint8)
     np.testing.assert_allclose(heatmap, expected_heatmap, rtol=0, atol=1)
-    clip = upload(url + "/predict/clip", output / "clip.avi", {"frame_step": 1, "max_frames": 2})
+    clip = upload(
+        url + "/predict/clip", output / "clip.avi", {"frame_step": 1, "max_frames": 2}
+    )
     assert clip["sampled_frames"] == 2 and clip["detector"] == "patchcore"
-    np.testing.assert_allclose([frame["score"] for frame in clip["frames"]],
-                               reference["clip_scores"], rtol=1e-4, atol=.002)
+    np.testing.assert_allclose(
+        [frame["score"] for frame in clip["frames"]],
+        reference["clip_scores"],
+        rtol=1e-4,
+        atol=0.002,
+    )
     assert [frame["source_frame_index"] for frame in clip["frames"]] == [0, 1]
-    receipt = {**reference, "status": "passed", "mock": False,
-               "checks": ["checkpoint restore", "repeat inference", "image HTTP score parity",
-                          "rendered heatmap parity", "decoded clip HTTP score parity"]}
+    receipt = {
+        **reference,
+        "status": "passed",
+        "mock": False,
+        "checks": [
+            "checkpoint restore",
+            "repeat inference",
+            "image HTTP score parity",
+            "rendered heatmap parity",
+            "decoded clip HTTP score parity",
+        ],
+    }
     (output / "verification.json").write_text(json.dumps(receipt, indent=2))
     print(json.dumps(receipt, indent=2))
 
@@ -139,10 +204,11 @@ def main():
     mode.add_argument("--verify", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--image-size", type=int, choices=[256, 512], default=256)
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     args = parser.parse_args()
     if args.prepare:
-        prepare(args.output, args.checkpoint)
+        prepare(args.output, args.checkpoint, args.image_size)
     else:
         verify(args.output, args.url.rstrip("/"))
 

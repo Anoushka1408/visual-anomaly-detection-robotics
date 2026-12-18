@@ -1,4 +1,5 @@
 """Model adapters; importing this module does not load PyTorch or a checkpoint."""
+
 import tempfile
 from pathlib import Path
 
@@ -8,6 +9,7 @@ import numpy as np
 
 class MockDetector:
     """Fake model for testing the API and dashboard. Scores are NOT meaningful."""
+
     name = "mock"
 
     def __init__(self, caution):
@@ -26,7 +28,9 @@ class MockDetector:
 class PatchcoreDetector:
     name = "patchcore"
 
-    def __init__(self, checkpoint, work_dir, image_size=256, accelerator="auto", pre_trained=True):
+    def __init__(
+        self, checkpoint, work_dir, image_size=256, accelerator="auto", pre_trained=True
+    ):
         if image_size not in (256, 512):
             raise ValueError("Supported image sizes are 256 and 512")
         if accelerator not in ("auto", "cpu", "gpu"):
@@ -35,23 +39,40 @@ class PatchcoreDetector:
             raise FileNotFoundError(f"PatchCore checkpoint not found: {checkpoint}")
         from anomalib.engine import Engine
         from anomalib.models import Patchcore
-        self.model = Patchcore(pre_trained=pre_trained, post_processor=False,
-                               evaluator=False, visualizer=False,
-                               pre_processor=Patchcore.configure_pre_processor(image_size=(image_size, image_size)))
-        self.engine = Engine(default_root_dir=str(work_dir), accelerator=accelerator, devices=1)
+
+        self.model = Patchcore(
+            pre_trained=pre_trained,
+            post_processor=False,
+            evaluator=False,
+            visualizer=False,
+            pre_processor=Patchcore.configure_pre_processor(
+                image_size=(image_size, image_size)
+            ),
+        )
+        self.engine = Engine(
+            default_root_dir=str(work_dir),
+            accelerator=accelerator,
+            devices=1,
+            logger=False,
+            enable_progress_bar=False,
+        )
         self.ckpt = str(checkpoint)
         self.first = True
 
     def run(self, img_bgr):
         from anomalib.data import PredictDataset
         from torch.utils.data import DataLoader
+
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "frame.png"
             cv2.imwrite(str(path), img_bgr)
             ds = PredictDataset(path=path)
             dl = DataLoader(ds, batch_size=1, num_workers=0, collate_fn=ds.collate_fn)
-            preds = self.engine.predict(model=self.model, dataloaders=dl,
-                                        ckpt_path=self.ckpt if self.first else None)
+            preds = self.engine.predict(
+                model=self.model,
+                dataloaders=dl,
+                ckpt_path=self.ckpt if self.first else None,
+            )
         self.first = False
         b = preds[0]
         score = float(b.pred_score.reshape(-1)[0])

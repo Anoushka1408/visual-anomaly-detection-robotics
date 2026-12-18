@@ -1,10 +1,12 @@
 """Per-stream smoothing, persistence and decision recommendations."""
+
 from collections import deque
 from math import isfinite
 from statistics import mean, median
 
 
 # Temporal
+
 
 class TemporalScorer:
     def __init__(self, method="raw", window=5, alpha=0.3):
@@ -29,7 +31,11 @@ class TemporalScorer:
         if self.method == "raw":
             self.value = score
         elif self.method == "ema":
-            self.value = score if self.value is None else self.alpha * score + (1 - self.alpha) * self.value
+            self.value = (
+                score
+                if self.value is None
+                else self.alpha * score + (1 - self.alpha) * self.value
+            )
         else:
             self.value = (mean if self.method == "mean" else median)(self.history)
         return self.value
@@ -42,12 +48,17 @@ class TemporalScorer:
 
 NORMAL, CAUTION, HALT = "NORMAL", "CAUTION", "HALT"
 
+
 class StreamFSM:
-    def __init__(self, caution, halt, caution_frames=1, halt_frames=1, release_frames=1):
+    def __init__(
+        self, caution, halt, caution_frames=1, halt_frames=1, release_frames=1
+    ):
         if not isfinite(caution) or not isfinite(halt) or caution >= halt:
             raise ValueError("Thresholds must be finite with caution < halt")
-        if any(isinstance(v, bool) or not isinstance(v, int) or v < 1
-               for v in (caution_frames, halt_frames, release_frames)):
+        if any(
+            isinstance(v, bool) or not isinstance(v, int) or v < 1
+            for v in (caution_frames, halt_frames, release_frames)
+        ):
             raise ValueError("Persistence settings must be positive integers")
         self.t1, self.t2 = caution, halt
         self.kc, self.kh, self.m = caution_frames, halt_frames, release_frames
@@ -94,22 +105,37 @@ COMMANDS = {
     "HALT": "Stop and send the anomalous region to the control system",
 }
 
+
 def score_state(score, caution, halt):
     return "HALT" if score >= halt else "CAUTION" if score >= caution else "NORMAL"
+
 
 def apply_quality_guard(state, flags):
     if not flags:
         return state, ""
     detail = ", ".join(flags)
     if state == "NORMAL":
-        return "CAUTION", f"Camera image looks degraded ({detail}); detector may be unreliable"
+        return (
+            "CAUTION",
+            f"Camera image looks degraded ({detail}); detector may be unreliable",
+        )
     return state, f"Camera image also looks degraded ({detail})"
+
 
 class StreamDecision:
     """A new instance belongs to exactly one clip; no shared mutable stream state."""
 
-    def __init__(self, caution, halt, method="raw", window=5, alpha=0.3,
-                 caution_frames=1, halt_frames=1, release_frames=1):
+    def __init__(
+        self,
+        caution,
+        halt,
+        method="raw",
+        window=5,
+        alpha=0.3,
+        caution_frames=1,
+        halt_frames=1,
+        release_frames=1,
+    ):
         self.scorer = TemporalScorer(method, window, alpha)
         self.fsm = StreamFSM(caution, halt, caution_frames, halt_frames, release_frames)
 

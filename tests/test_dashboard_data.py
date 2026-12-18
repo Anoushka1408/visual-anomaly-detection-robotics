@@ -3,63 +3,86 @@ import json
 from pathlib import Path
 from experiments.dashboard_data import build
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_displayed_findings_match_preserved_evidence_and_include_losses():
-    data=build(ROOT/"results/evidence.zip")
+    data = build(ROOT / "results/evidence.zip")
+
     # Pandas/NumPy versions may parse the final decimal bit differently.
     # Keep identities, strings and counts exact; allow only numerical roundoff.
     def compare(saved, rebuilt):
         if isinstance(saved, dict):
-            assert saved.keys()==rebuilt.keys()
-            for key in saved: compare(saved[key], rebuilt[key])
+            assert saved.keys() == rebuilt.keys()
+            for key in saved:
+                compare(saved[key], rebuilt[key])
         elif isinstance(saved, list):
-            assert len(saved)==len(rebuilt)
-            for a,b in zip(saved, rebuilt): compare(a,b)
+            assert len(saved) == len(rebuilt)
+            for a, b in zip(saved, rebuilt):
+                compare(a, b)
         elif isinstance(saved, float):
             import math
+
             assert math.isclose(saved, rebuilt, rel_tol=1e-12, abs_tol=1e-12)
-        else: assert saved==rebuilt
-    compare(json.loads((ROOT/"app/static/findings.json").read_text()), data)
-    low,pc,dino,higher=data["models"]
-    assert round((pc["recall"]-low["recall"])*data["hazard_frames"])==730
-    assert round((low["false_positive_rate"]-pc["false_positive_rate"])*data["normal_frames"])==182
-    assert dino["false_positive_rate"]>pc["false_positive_rate"]
-    assert higher["recall"]<dino["recall"]
-    water=next(c for c in data["classes"] if c["name"]=="Water")
-    assert water["dino"]<water["patchcore"]
+        else:
+            assert saved == rebuilt
+
+    compare(json.loads((ROOT / "app/static/findings.json").read_text()), data)
+    low, pc, dino, higher = data["models"]
+    assert round((pc["recall"] - low["recall"]) * data["hazard_frames"]) == 730
+    assert (
+        round(
+            (low["false_positive_rate"] - pc["false_positive_rate"])
+            * data["normal_frames"]
+        )
+        == 182
+    )
+    assert dino["false_positive_rate"] > pc["false_positive_rate"]
+    assert higher["recall"] < dino["recall"]
+    water = next(c for c in data["classes"] if c["name"] == "Water")
+    assert water["dino"] < water["patchcore"]
     assert "pending" in data["pending"]
 
 
 def test_example_files_match_attributed_provenance():
-    folder=ROOT/"app/static/images"
-    record=json.loads((folder.parent/"example_provenance.json").read_text())
-    assert record["license"]=="CC BY 4.0"
-    for row in record["images"]:
-        assert hashlib.sha256((folder/row["file"]).read_bytes()).hexdigest()==row["sha256"]
+    folder = ROOT / "app/static/images"
+    record = json.loads((folder.parent / "research_scenarios.json").read_text())
+    assert record["license"] == "CC BY 4.0"
+    for row in record["cases"]:
+        assert (
+            hashlib.sha256((folder / row["source_image"]).read_bytes()).hexdigest()
+            == row["image_sha256"]
+        )
 
 
 def test_binary_metrics_have_correct_confusion_denominators():
     from experiments.metrics import binary_metrics
-    result=binary_metrics([0,0,1,1],[.1,.9,.8,.2],.5)
-    assert [result[k] for k in ["tp","fp","fn","tn"]]==[1,1,1,1]
-    for key in ["precision","recall","f1","miss_rate","specificity","balanced_accuracy"]:
-        assert result[key]==.5
-    none=binary_metrics([0,0,1,1],[.1,.9,.8,.2],.95)
-    assert none["precision"]==0 and none["recall"]==0 and none["f1"]==0
-    assert none["tn"]==2 and none["fn"]==2
+
+    result = binary_metrics([0, 0, 1, 1], [0.1, 0.9, 0.8, 0.2], 0.5)
+    assert [result[k] for k in ["tp", "fp", "fn", "tn"]] == [1, 1, 1, 1]
+    for key in [
+        "precision",
+        "recall",
+        "f1",
+        "miss_rate",
+        "specificity",
+        "balanced_accuracy",
+    ]:
+        assert result[key] == 0.5
+    none = binary_metrics([0, 0, 1, 1], [0.1, 0.9, 0.8, 0.2], 0.95)
+    assert none["precision"] == 0 and none["recall"] == 0 and none["f1"] == 0
+    assert none["tn"] == 2 and none["fn"] == 2
 
 
 def test_sensitivity_candidate_retains_costs_and_ranking():
-    data=build(ROOT/"results/evidence.zip")
-    control,candidate=data["sensitivity"]
-    assert candidate["tp"]-control["tp"]==517
-    assert candidate["fp"]-control["fp"]==462
-    assert candidate["f1"]>control["f1"]
-    assert candidate["precision"]<control["precision"]
-    assert candidate["auroc"]==control["auroc"]
-    assert candidate["average_precision"]==control["average_precision"]
+    data = build(ROOT / "results/evidence.zip")
+    control, candidate = data["sensitivity"]
+    assert candidate["tp"] - control["tp"] == 517
+    assert candidate["fp"] - control["fp"] == 462
+    assert candidate["f1"] > control["f1"]
+    assert candidate["precision"] < control["precision"]
+    assert candidate["auroc"] == control["auroc"]
+    assert candidate["average_precision"] == control["average_precision"]
 
 
 def test_industrial_review_reproduces_from_archived_validation_and_test_scores():
@@ -67,89 +90,124 @@ def test_industrial_review_reproduces_from_archived_validation_and_test_scores()
     import numpy as np
     import pandas as pd
     from experiments.metrics import binary_metrics
-    data=json.loads((ROOT/"app/static/mvtec_findings.json").read_text())
-    with zipfile.ZipFile(ROOT/"results/evidence.zip") as z:
-        original=json.loads(z.read("mvtec_policy_review/review.json"))
-        assert {k:data[k] for k in original}==original
-        val=pd.read_csv(io.BytesIO(z.read("mvtec_policy_review/validation_scores.csv")))
+
+    data = json.loads((ROOT / "app/static/mvtec_findings.json").read_text())
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        original = json.loads(z.read("mvtec_policy_review/review.json"))
+        assert {k: data[k] for k in original} == original
+        val = pd.read_csv(
+            io.BytesIO(z.read("mvtec_policy_review/validation_scores.csv"))
+        )
         for row in data["categories"]:
-            test=pd.read_csv(io.BytesIO(z.read(f"mvtec_reference/{row['category']}/clean_scores.csv")))
-            v=val[val.category==row["category"]]
-            threshold=float(np.percentile(v.score,int(row["policy"][1:])))
-            assert np.isclose(threshold,row["threshold"],rtol=0,atol=1e-10)
-            metrics=binary_metrics(test.label,test.score,threshold)
-            for k,value in metrics.items():assert np.isclose(value,row[k],rtol=0,atol=1e-10)
-            assert row["tp"]+row["fp"]+row["fn"]+row["tn"]==row["test_images"]
-        carpet=[r for r in data["categories"] if r["category"]=="carpet"]
-        assert carpet[1]["fp"]==carpet[0]["fp"]-3
-        assert carpet[1]["fn"]==carpet[0]["fn"]+1
-        cable=[r for r in data["categories"] if r["category"]=="cable"]
-        assert cable[1]["f1"]<cable[0]["f1"]
+            test = pd.read_csv(
+                io.BytesIO(
+                    z.read(f"mvtec_reference/{row['category']}/clean_scores.csv")
+                )
+            )
+            v = val[val.category == row["category"]]
+            threshold = float(np.percentile(v.score, int(row["policy"][1:])))
+            assert np.isclose(threshold, row["threshold"], rtol=0, atol=1e-10)
+            metrics = binary_metrics(test.label, test.score, threshold)
+            for k, value in metrics.items():
+                assert np.isclose(value, row[k], rtol=0, atol=1e-10)
+            assert row["tp"] + row["fp"] + row["fn"] + row["tn"] == row["test_images"]
+        carpet = [r for r in data["categories"] if r["category"] == "carpet"]
+        assert carpet[1]["fp"] == carpet[0]["fp"] - 3
+        assert carpet[1]["fn"] == carpet[0]["fn"] + 1
+        cable = [r for r in data["categories"] if r["category"] == "cable"]
+        assert cable[1]["f1"] < cable[0]["f1"]
 
 
 def test_study_populations_and_temporal_totals_match_archived_rows():
     import io, zipfile
     import pandas as pd
-    data=build(ROOT/"results/evidence.zip")
-    with zipfile.ZipFile(ROOT/"results/evidence.zip") as z:
-        transfer=pd.read_csv(io.BytesIO(z.read("scenario_comparison/comparison.csv")))
-        assert data["transfer"]==transfer.to_dict("records")
-        target=[r for r in data["transfer"] if r["scenario"]!="Corridors"]
-        assert len(target)==4 and all(r["false_positive_rate"]==1 for r in target)
-        folds=pd.read_csv(io.BytesIO(z.read("halt_f1_retrospective/comparison.csv")))
+
+    data = build(ROOT / "results/evidence.zip")
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        transfer = pd.read_csv(io.BytesIO(z.read("scenario_comparison/comparison.csv")))
+        assert data["transfer"] == transfer.to_dict("records")
+        target = [r for r in data["transfer"] if r["scenario"] != "Corridors"]
+        assert len(target) == 4 and all(r["false_positive_rate"] == 1 for r in target)
+        folds = pd.read_csv(io.BytesIO(z.read("halt_f1_retrospective/comparison.csv")))
         for row in data["temporal"]:
-            part=folds[folds.rule==row["rule"]]
-            for k in ["tp","fp","fn","tn","false_halt_episodes"]:assert row[k]==int(part[k].sum())
-            assert row["frames"]==2700
-            assert abs(row["halt_f1"]-2*row["tp"]/(2*row["tp"]+row["fp"]+row["fn"]))<1e-10
-        assert len(data["delays"])==4
-        assert {r["method"] for r in data["robustness"]}=={"raw","mean"}
-        assert len({r["condition"] for r in data["robustness"]})==9
+            part = folds[folds.rule == row["rule"]]
+            for k in ["tp", "fp", "fn", "tn", "false_halt_episodes"]:
+                assert row[k] == int(part[k].sum())
+            assert row["frames"] == 2700
+            assert (
+                abs(
+                    row["halt_f1"]
+                    - 2 * row["tp"] / (2 * row["tp"] + row["fp"] + row["fn"])
+                )
+                < 1e-10
+            )
+        assert len(data["delays"]) == 4
+        assert {r["method"] for r in data["robustness"]} == {"raw", "mean"}
+        assert len({r["condition"] for r in data["robustness"]}) == 9
 
 
 def test_autoencoder_baseline_is_recomputed_not_a_published_number():
-    import io,zipfile
+    import io, zipfile
     import pandas as pd
     import numpy as np
     from experiments.metrics import binary_metrics
-    data=build(ROOT/"results/evidence.zip")
-    with zipfile.ZipFile(ROOT/"results/evidence.zip") as z:
-        frame=pd.read_csv(io.BytesIO(z.read("autoencoder_full_budget/scores.csv")))
-    val=frame[frame.split=="val"];test=frame[frame.split=="test"]
-    metrics=binary_metrics((test.label!=0).astype(int),test.score,float(np.percentile(val.score,95)))
-    for key,value in metrics.items():assert np.isclose(value,data["autoencoder"][key],atol=1e-10)
-    assert data["autoencoder"]["training_images"]==25844
+
+    data = build(ROOT / "results/evidence.zip")
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        frame = pd.read_csv(io.BytesIO(z.read("autoencoder_full_budget/scores.csv")))
+    val = frame[frame.split == "val"]
+    test = frame[frame.split == "test"]
+    metrics = binary_metrics(
+        (test.label != 0).astype(int), test.score, float(np.percentile(val.score, 95))
+    )
+    for key, value in metrics.items():
+        assert np.isclose(value, data["autoencoder"][key], atol=1e-10)
+    assert data["autoencoder"]["training_images"] == 25844
     assert "not fully reproduced" in data["autoencoder"]["scope"]
 
 
 def test_training_growth_verified_metrics_and_nonhuman_subgroups():
-    data=build(ROOT/"results/evidence.zip")["training_growth"]
-    baseline, middle, expanded=data["models"]
-    assert baseline["fn"]==1845 and expanded["fn"]==1191
-    assert expanded["fp"]-baseline["fp"]==187
-    assert baseline["auroc"]<middle["auroc"]<expanded["auroc"]
-    assert all(r["memory_bytes"]==37748736 for r in data["models"])
+    data = build(ROOT / "results/evidence.zip")["training_growth"]
+    baseline, middle, expanded = data["models"]
+    assert baseline["fn"] == 1845 and expanded["fn"] == 1191
+    assert expanded["fp"] - baseline["fp"] == 187
+    assert baseline["auroc"] < middle["auroc"] < expanded["auroc"]
+    assert all(r["memory_bytes"] == 37748736 for r in data["models"])
     for group in data["paired"]:
-        rows=[r for r in data["subsets"] if r["name"]==group["name"]]
-        assert group["recovered"]-group["newly_missed"]==rows[-1]["tp"]-rows[0]["tp"]
-    nonhuman=[r for r in data["subsets"] if r["name"]=="Human-labelled frames excluded"]
-    assert all(r["hazard_frames"]==7184 for r in nonhuman)
-    assert nonhuman[-1]["recall"]>nonhuman[0]["recall"]
-    assert "not deployed" in data["checkpoint_status"]
+        rows = [r for r in data["subsets"] if r["name"] == group["name"]]
+        assert (
+            group["recovered"] - group["newly_missed"] == rows[-1]["tp"] - rows[0]["tp"]
+        )
+    nonhuman = [
+        r for r in data["subsets"] if r["name"] == "Human-labelled frames excluded"
+    ]
+    assert all(r["hazard_frames"] == 7184 for r in nonhuman)
+    assert nonhuman[-1]["recall"] > nonhuman[0]["recall"]
+    assert "recovered exactly" in data["checkpoint_status"]
+    assert "used by the live demo" in data["checkpoint_status"]
 
 
 def test_growth_scenarios_match_verified_source_images_and_keep_failures():
-    data=build(ROOT/"results/evidence.zip")["training_growth"]
-    assert len(data["examples"])==4
+    data = build(ROOT / "results/evidence.zip")["training_growth"]
+    assert len(data["examples"]) == 4
     for example in data["examples"]:
-        raw=(ROOT/"app/static/images"/example["file"]).read_bytes()
-        assert hashlib.sha256(raw).hexdigest()==example["sha256"]
+        raw = (ROOT / "app/static/images" / example["file"]).read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == example["sha256"]
         for output in example["outputs"]:
-            assert (output["flag"]=="Anomaly")== (output["score"]>=output["threshold"])
-    miss=data["examples"][2]
-    assert miss["expected"]=="Hazard" and all(r["flag"]=="Normal" for r in miss["outputs"] if r["training_images"] in [600,2400])
-    false_alarm=data["examples"][3]
-    assert false_alarm["expected"]=="Normal" and false_alarm["outputs"][-1]["flag"]=="Anomaly"
+            assert (output["flag"] == "Anomaly") == (
+                output["score"] >= output["threshold"]
+            )
+    miss = data["examples"][2]
+    assert miss["expected"] == "Hazard" and all(
+        r["flag"] == "Normal"
+        for r in miss["outputs"]
+        if r["training_images"] in [600, 2400]
+    )
+    false_alarm = data["examples"][3]
+    assert (
+        false_alarm["expected"] == "Normal"
+        and false_alarm["outputs"][-1]["flag"] == "Anomaly"
+    )
 
 
 def test_growth_review_rejects_modified_reported_metric():
@@ -157,88 +215,132 @@ def test_growth_review_rejects_modified_reported_metric():
     import pandas as pd
     import pytest
     from experiments.dashboard_data import training_growth_review
-    with zipfile.ZipFile(ROOT/"results/evidence.zip") as archive:
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as archive:
+
         class ModifiedArchive:
-            def read(self,name):
-                raw=archive.read(name)
-                if name=="training_growth/comparison.csv":
-                    frame=pd.read_csv(io.BytesIO(raw)); frame.loc[0,"f1"] = .99
+            def read(self, name):
+                raw = archive.read(name)
+                if name == "training_growth/comparison.csv":
+                    frame = pd.read_csv(io.BytesIO(raw))
+                    frame.loc[0, "f1"] = 0.99
                     return frame.to_csv(index=False).encode()
                 return raw
-        with pytest.raises(AssertionError): training_growth_review(ModifiedArchive())
+
+        with pytest.raises(AssertionError):
+            training_growth_review(ModifiedArchive())
 
 
 def test_appearance_controls_match_scores_and_have_same_budgets():
-    data=build(ROOT/"results/evidence.zip")
-    controls=data["appearance_controls"]["models"]
-    assert len(controls)==4
-    assert {r["training_images"] for r in controls}=={600,2400}
-    for r in controls: assert sum(r[k] for k in ["tp","fp","tn","fn"])==17971
-    assert max(r["auroc"] for r in controls)<min(r["auroc"] for r in data["training_growth"]["models"])
+    data = build(ROOT / "results/evidence.zip")
+    controls = data["appearance_controls"]["models"]
+    assert len(controls) == 4
+    assert {r["training_images"] for r in controls} == {600, 2400}
+    for r in controls:
+        assert sum(r[k] for k in ["tp", "fp", "tn", "fn"]) == 17971
+    assert max(r["auroc"] for r in controls) < min(
+        r["auroc"] for r in data["training_growth"]["models"]
+    )
 
 
 def test_nearest_normal_distance_uses_only_the_supplied_memory():
     import numpy as np
     import pytest
     from experiments.dashboard_data import nearest_normal_distance
-    memory=np.array([[0.,0.],[1.,1.]])
-    np.testing.assert_allclose(nearest_normal_distance([[0,0],[.5,.5],[1,1]],memory,batch=1),[0,.5,0])
-    with pytest.raises(ValueError):nearest_normal_distance([[np.nan,0]],memory)
+
+    memory = np.array([[0.0, 0.0], [1.0, 1.0]])
+    np.testing.assert_allclose(
+        nearest_normal_distance([[0, 0], [0.5, 0.5], [1, 1]], memory, batch=1),
+        [0, 0.5, 0],
+    )
+    with pytest.raises(ValueError):
+        nearest_normal_distance([[np.nan, 0]], memory)
 
 
 def test_defect_bands_and_top_pixel_pooling():
     import numpy as np
-    from experiments.run_mvtec import defect_size_band,pooled_map_scores
-    assert [defect_size_band(v) for v in [0,.01,.05,.051]]==["outside_crop","up_to_1_percent","1_to_5_percent","over_5_percent"]
-    maps=np.arange(100,dtype=float).reshape(1,10,10)
-    assert pooled_map_scores(maps).item()==99
-    assert pooled_map_scores(maps,.02).item()==98.5
+    from experiments.run_mvtec import defect_size_band, pooled_map_scores
+
+    assert [defect_size_band(v) for v in [0, 0.01, 0.05, 0.051]] == [
+        "outside_crop",
+        "up_to_1_percent",
+        "1_to_5_percent",
+        "over_5_percent",
+    ]
+    maps = np.arange(100, dtype=float).reshape(1, 10, 10)
+    assert pooled_map_scores(maps).item() == 99
+    assert pooled_map_scores(maps, 0.02).item() == 98.5
 
 
 def test_industrial_size_counts_and_illustrations_are_traceable():
-    import io,zipfile
+    import io, zipfile
     import pandas as pd
     from experiments.dashboard_data import build_industrial
-    data=build_industrial(ROOT/"results/evidence.zip")
-    assert data==json.loads((ROOT/"app/static/mvtec_findings.json").read_text())
-    with zipfile.ZipFile(ROOT/"results/evidence.zip") as z:
-        frame=pd.read_csv(io.BytesIO(z.read("mvtec_localization/per_image.csv")))
+
+    data = build_industrial(ROOT / "results/evidence.zip")
+    assert data == json.loads((ROOT / "app/static/mvtec_findings.json").read_text())
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        frame = pd.read_csv(io.BytesIO(z.read("mvtec_localization/per_image.csv")))
         for row in data["localization"]["size_groups"]:
-            part=frame[(frame.category==row["category"])&(frame.area_band==row["area_band"])]
-            assert len(part)==row["images"] and int(part.flag.sum())==row["detected"]
+            part = frame[
+                (frame.category == row["category"])
+                & (frame.area_band == row["area_band"])
+            ]
+            assert (
+                len(part) == row["images"] and int(part.flag.sum()) == row["detected"]
+            )
         for row in data["localization"]["illustrations"]["examples"]:
-            assert hashlib.sha256((ROOT/"app/static/images"/row["file"]).read_bytes()).hexdigest()==row["asset_sha256"]
-            source=frame[frame.image_sha256==row["image_sha256"]].iloc[0]
-            assert source.mask_sha256==row["mask_sha256"] and source.crop_defect_fraction<=.01
-    for category in ["bottle","cable","carpet"]:
-        rows=[r for r in data["pooling"]["comparison"] if r["category"]==category]
-        if category=="cable": assert rows[1]["tp"]-rows[0]["tp"]==2 and rows[1]["fp"]-rows[0]["fp"]==-1
-        if category=="bottle": assert rows[1]["fp"]-rows[0]["fp"]==1
+            assert (
+                hashlib.sha256(
+                    (ROOT / "app/static/images" / row["file"]).read_bytes()
+                ).hexdigest()
+                == row["asset_sha256"]
+            )
+            source = frame[frame.image_sha256 == row["image_sha256"]].iloc[0]
+            assert (
+                source.mask_sha256 == row["mask_sha256"]
+                and source.crop_defect_fraction <= 0.01
+            )
+    for category in ["bottle", "cable", "carpet"]:
+        rows = [r for r in data["pooling"]["comparison"] if r["category"] == category]
+        if category == "cable":
+            assert (
+                rows[1]["tp"] - rows[0]["tp"] == 2
+                and rows[1]["fp"] - rows[0]["fp"] == -1
+            )
+        if category == "bottle":
+            assert rows[1]["fp"] - rows[0]["fp"] == 1
 
 
 def test_roc_alarm_ceilings_handle_ties_and_perfect_ranking():
     import numpy as np
     import pytest
     from experiments.metrics import alarm_budget_metrics
-    perfect=alarm_budget_metrics([0,0,1,1],[0,.1,.9,.8])
-    assert all(r["recall"]==1 and r["fp"]==0 for r in perfect["points"])
-    assert perfect["standardized_partial_auroc05"]==1
-    tied=alarm_budget_metrics([0,0,1,1],[1,1,1,1])
-    assert all(r["recall"]==0 and r["fp"]==0 for r in tied["points"])
-    assert tied["standardized_partial_auroc05"]==.5
-    with pytest.raises(ValueError):alarm_budget_metrics([0,1],[0,np.nan])
+
+    perfect = alarm_budget_metrics([0, 0, 1, 1], [0, 0.1, 0.9, 0.8])
+    assert all(r["recall"] == 1 and r["fp"] == 0 for r in perfect["points"])
+    assert perfect["standardized_partial_auroc05"] == 1
+    tied = alarm_budget_metrics([0, 0, 1, 1], [1, 1, 1, 1])
+    assert all(r["recall"] == 0 and r["fp"] == 0 for r in tied["points"])
+    assert tied["standardized_partial_auroc05"] == 0.5
+    with pytest.raises(ValueError):
+        alarm_budget_metrics([0, 1], [0, np.nan])
 
 
 def test_alarm_comparison_keeps_all_seeds_and_obeys_false_alarm_budget():
-    data=build(ROOT/"results/evidence.zip")["alarm_budget"]
-    assert len(data["models"])==12
-    assert len([r for r in data["models"] if r["name"].startswith("DINOv2")])==3
+    data = build(ROOT / "results/evidence.zip")["alarm_budget"]
+    assert len(data["models"]) == 12
+    assert len([r for r in data["models"] if r["name"].startswith("DINOv2")]) == 3
     for model in data["models"]:
-        assert len(model["points"])==3
-        last=-1
+        assert len(model["points"]) == 3
+        last = -1
         for point in model["points"]:
-            assert point["actual_false_positive_rate"]<=point["false_alarm_ceiling"]
-            assert point["fp"]<=int(point["false_alarm_ceiling"]*data["normal_frames"])
-            assert point["recall"]>=last
-            last=point["recall"]
-    assert "test labels" in data["scope"] and "No threshold is deployed" in data["scope"]
+            assert point["actual_false_positive_rate"] <= point["false_alarm_ceiling"]
+            assert point["fp"] <= int(
+                point["false_alarm_ceiling"] * data["normal_frames"]
+            )
+            assert point["recall"] >= last
+            last = point["recall"]
+    assert (
+        "test labels" in data["scope"] and "No threshold is deployed" in data["scope"]
+    )
