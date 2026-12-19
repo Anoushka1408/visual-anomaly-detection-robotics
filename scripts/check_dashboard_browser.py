@@ -105,6 +105,15 @@ def main():
             expect(page.locator(".model-comparison")).to_contain_text(
                 "Adapted autoencoder"
             )
+            expect(page.locator(".evaluation-review")).to_contain_text(
+                "Published S8 autoencoder"
+            )
+            expect(page.locator(".evaluation-review")).to_contain_text("74.0%")
+            page.get_by_label("Improvement metric").select_option("false_positive_rate")
+            expect(page.locator(".evaluation-review")).to_contain_text("+1.95 pp")
+            expect(page.locator(".evaluation-review")).to_contain_text("1181")
+            expect(page.locator(".deployed-temporal")).to_contain_text("61.0%")
+            expect(page.locator(".deployed-temporal")).to_contain_text("Five of six")
             expect(page.locator(".growth-findings")).to_contain_text("654 additional")
             expect(page.locator(".appearance-controls")).to_contain_text(
                 "Colour histogram nearest normal"

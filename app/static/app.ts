@@ -305,7 +305,72 @@ interface AlarmBudgetData {
   scope: string;
   partial_auc: string;
 }
+interface PublishedIndustrial {
+  rows: {
+    category: string;
+    published_auroc: number;
+    our_auroc: number;
+    difference: number;
+  }[];
+  source: string;
+  table: string;
+  comparability: string;
+}
+interface EvaluationReview {
+  robot: {
+    published_s8_auroc: number;
+    adapted_ae_auroc: number;
+    deployed_auroc: number;
+    source: string;
+    table: string;
+    comparability: string;
+    metric: string;
+  };
+  intervals: {
+    block_size: number;
+    valid_replicates: number;
+    scope: string;
+    rows: {
+      metric: string;
+      baseline: number;
+      candidate: number;
+      difference: number;
+      lower: number;
+      upper: number;
+    }[];
+  }[];
+  difficulty: {
+    code: number;
+    frames: number;
+    baseline_detected: number;
+    candidate_detected: number;
+    baseline_recall: number;
+    candidate_recall: number;
+    recovered: number;
+    newly_missed: number;
+  }[];
+  difficulty_note: string;
+}
+interface DeployedTemporal {
+  frames: number;
+  windows: number;
+  premature_halt_onsets: number;
+  scope: string;
+  interpretation: string;
+  rows: {
+    method: string;
+    window: number;
+    alpha: number;
+    halt_f1: number;
+    halt_frame_recall: number;
+    halt_frame_false_positive_rate: number;
+    false_halt_episodes: number;
+    onsets: number;
+  }[];
+}
 interface FindingsData {
+  deployed_temporal?: DeployedTemporal;
+  evaluation_review?: EvaluationReview;
   alarm_budget: AlarmBudgetData | null;
   appearance_controls: {
     models: (GrowthRow & { method: string })[];
@@ -806,6 +871,7 @@ function AppearanceFindings({
 
 function IndustrialFindings() {
   const [data, setData] = useState<{
+    published_reference?: PublishedIndustrial;
     localization?: LocalizationData;
     pooling?: PoolingData;
     categories: IndustrialRow[];
@@ -850,6 +916,31 @@ function IndustrialFindings() {
       null,
       "Three category-specific PatchCore models: bottle, cable and carpet. These scores are not comparable with robot-camera scores. 570 normal fitting images, 143 normal validation images and 350 test images across these categories.",
     ),
+    data.published_reference
+      ? h(
+          "section",
+          null,
+          h("h3", null, "Published category benchmarks"),
+          h(EvidenceTable, {
+            headers: ["Category", "Published PatchCore-1% AUROC", "Our AUROC"],
+            rows: data.published_reference.rows.map((r) => [
+              r.category,
+              percent(r.published_auroc),
+              percent(r.our_auroc),
+            ]),
+          }),
+          h("p", { className: "note" }, data.published_reference.comparability),
+          h(
+            "a",
+            {
+              href: data.published_reference.source,
+              target: "_blank",
+              rel: "noopener noreferrer",
+            },
+            data.published_reference.table,
+          ),
+        )
+      : null,
     h(
       "label",
       null,
@@ -1626,6 +1717,223 @@ function MatchedRelease(props: { data: V3Study }) {
   );
 }
 
+function EvaluationFindings({ data }: { data: EvaluationReview }) {
+  const [metric, setMetric] = useState("auroc");
+  const labels: Record<string, string> = {
+    auroc: "AUROC",
+    recall: "Recall",
+    false_positive_rate: "False-positive rate",
+    f1: "F1",
+  };
+  const selected = data.intervals.map((g) => ({
+    block: g.block_size,
+    ...g.rows.find((r) => r.metric === metric)!,
+  }));
+  const low = Math.min(0, ...selected.map((r) => r.lower)) - 0.01;
+  const high = Math.max(0, ...selected.map((r) => r.upper)) + 0.01;
+  const x = (n: number) => 140 + ((n - low) / (high - low)) * 450;
+  const pp = (n: number) => (n >= 0 ? "+" : "") + (100 * n).toFixed(2) + " pp";
+  return h(
+    "article",
+    { className: "card evaluation-review" },
+    h("h2", null, "How strong is the improvement?"),
+    h("h3", null, "Published robot benchmark"),
+    h(EvidenceTable, {
+      headers: ["Method", "Image AUROC"],
+      rows: [
+        ["Published S8 autoencoder", percent(data.robot.published_s8_auroc)],
+        ["Our adapted autoencoder", percent(data.robot.adapted_ae_auroc)],
+        ["Our deployed PatchCore / 2,400", percent(data.robot.deployed_auroc)],
+      ],
+    }),
+    h(
+      "p",
+      { className: "note" },
+      data.robot.metric + ". " + data.robot.comparability,
+    ),
+    h(
+      "a",
+      { href: data.robot.source, target: "_blank", rel: "noopener noreferrer" },
+      data.robot.table,
+    ),
+    h("h3", null, "Paired improvement: 600 to 2,400 training images"),
+    h(
+      "p",
+      null,
+      "Same 17,971 test frames, 512px input and memory budget; unchanged normal-validation thresholds. Each interval uses 2,000 paired resamples of ordered frame blocks. Larger blocks test sensitivity to dependence between neighbouring released frame IDs.",
+    ),
+    h(
+      "label",
+      null,
+      "Improvement metric ",
+      h(
+        "select",
+        {
+          value: metric,
+          onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+            setMetric(e.target.value),
+        },
+        Object.entries(labels).map(([v, label]) =>
+          h("option", { key: v, value: v }, label),
+        ),
+      ),
+    ),
+    h(
+      "svg",
+      {
+        viewBox: "0 0 640 205",
+        role: "img",
+        "aria-label":
+          labels[metric] + " difference and 95% block-resampling intervals",
+        style: {
+          display: "block",
+          width: "100%",
+          maxWidth: "800px",
+          marginTop: "16px",
+        },
+      },
+      h("line", {
+        x1: x(0),
+        x2: x(0),
+        y1: 20,
+        y2: 150,
+        stroke: "#94a3b8",
+        strokeDasharray: "4 4",
+      }),
+      ...selected.map((r, i) =>
+        h(
+          "g",
+          { key: r.block },
+          h(
+            "text",
+            { x: 5, y: 42 + i * 42, fill: "currentColor", fontSize: 13 },
+            r.block + "-frame blocks",
+          ),
+          h("line", {
+            x1: x(r.lower),
+            x2: x(r.upper),
+            y1: 38 + i * 42,
+            y2: 38 + i * 42,
+            stroke: metric === "false_positive_rate" ? "#ea580c" : "#0d9488",
+            strokeWidth: 5,
+          }),
+          h("circle", {
+            cx: x(r.difference),
+            cy: 38 + i * 42,
+            r: 6,
+            fill: "currentColor",
+          }),
+        ),
+      ),
+      ...[low, 0, high].map((n, i) =>
+        h(
+          "text",
+          {
+            key: i,
+            x: x(n),
+            y: 175,
+            textAnchor: "middle",
+            fill: "currentColor",
+            fontSize: 12,
+          },
+          pp(n),
+        ),
+      ),
+      h(
+        "text",
+        {
+          x: 330,
+          y: 200,
+          textAnchor: "middle",
+          fill: "currentColor",
+          fontSize: 12,
+        },
+        "Difference in percentage points; false-positive increases are a cost",
+      ),
+    ),
+    h(EvidenceTable, {
+      headers: ["Block size", "Observed change", "95% resampling interval"],
+      rows: selected.map((r) => [
+        String(r.block),
+        pp(r.difference),
+        pp(r.lower) + " to " + pp(r.upper),
+      ]),
+    }),
+    h(
+      "p",
+      { className: "note" },
+      data.intervals[0].scope +
+        ". These intervals do not establish generalisation to new recordings. Positive recall and F1 gains come with more false alarms.",
+    ),
+    h("h3", null, "Where do remaining misses occur?"),
+    h(EvidenceTable, {
+      headers: [
+        "Original annotation group",
+        "Hazard frames",
+        "600-image recall",
+        "2,400-image recall",
+        "Remaining misses",
+      ],
+      rows: data.difficulty.map((r) => [
+        "Code " + r.code,
+        String(r.frames),
+        percent(r.baseline_recall),
+        percent(r.candidate_recall),
+        String(r.frames - r.candidate_detected),
+      ]),
+    }),
+    h(
+      "p",
+      { className: "note" },
+      data.difficulty_note +
+        " Groups are descriptive, not new training or threshold-selection data.",
+    ),
+  );
+}
+
+function DeployedTemporalFindings({ data }: { data: DeployedTemporal }) {
+  return h(
+    "article",
+    { className: "card deployed-temporal" },
+    h("h2", null, "Does the deployed policy transfer to sequence data?"),
+    h(
+      "p",
+      null,
+      data.frames.toLocaleString() +
+        " frames in " +
+        data.windows +
+        " existing windows. Same deployed 2,400-image model and unchanged v1 thresholds; v3.1 sequence data. No additional fitting or threshold tuning.",
+    ),
+    h(EvidenceTable, {
+      headers: [
+        "Temporal rule",
+        "HALT recall",
+        "Normal frames falsely halted",
+        "HALT F1",
+        "False HALT episodes",
+      ],
+      rows: data.rows.map((r) => [
+        r.method === "raw"
+          ? "Raw (live default)"
+          : r.method === "ema"
+            ? "EMA / alpha " + r.alpha
+            : r.method + " / " + r.window + " frames",
+        percent(r.halt_frame_recall),
+        percent(r.halt_frame_false_positive_rate),
+        percent(r.halt_f1),
+        String(r.false_halt_episodes),
+      ]),
+    }),
+    h("p", { className: "note" }, data.interpretation),
+    h(
+      "p",
+      { className: "note" },
+      data.scope +
+        ". Sampled-frame delays are not seconds or measured robot stopping times.",
+    ),
+  );
+}
+
 function Findings() {
   const [study, setStudy] = useState("corridors");
   const [data, setData] = useState<StudyData | null>(null);
@@ -1822,7 +2130,7 @@ function Findings() {
     h(
       "p",
       { className: "pending" },
-      "Matched v3.1 GPU experiment complete and verified. Larger-training evaluation is complete; expanded model checkpoints need rebuilding before live use. Existing cross-release calibration was rejected; the new same-release comparison is a separate experiment.",
+      "Matched v3.1 and larger-training evaluations are complete. The recovered 2,400-image v1 model is integrated into the live demo. Same-release comparisons and cross-release stress tests are reported separately because the unchanged threshold does not transfer reliably.",
     ),
     error
       ? h("p", { role: "alert" }, error)
@@ -1994,6 +2302,9 @@ function CorridorFindings() {
           " These are our reproduced/adapted measurements, not the paper's published benchmark numbers.",
       ),
     ),
+    data.evaluation_review
+      ? h(EvaluationFindings, { data: data.evaluation_review })
+      : null,
     data.alarm_budget
       ? h(AlarmBudgetFindings, { data: data.alarm_budget })
       : null,
@@ -2005,6 +2316,9 @@ function CorridorFindings() {
       : null,
     data.training_growth
       ? h(GrowthFindings, { data: data.training_growth })
+      : null,
+    data.deployed_temporal
+      ? h(DeployedTemporalFindings, { data: data.deployed_temporal })
       : null,
     h(ResearchScenes),
     h(
