@@ -138,8 +138,20 @@ required for normal dashboard use. Returned weights must pass local parity check
 ## Scope and remaining research limitations
 
 The exact published autoencoder training details are unavailable; our adapted
-baseline is not an exact reproduction of the published 80-84% result. Temporal
+baseline is not an exact reproduction. The original paper reports **AUROC**,
+not accuracy: Corridors S8 is **0.74** ([Table 1](https://arxiv.org/pdf/2110.14706)).
+Our deployed model reaches **0.9546** on the released test population, with different
+pretraining, image resolution and training budget; this is cross-paper context.
+The dashboard also compares MVTec categories with published PatchCore-1% results.
+Paired block-resampling checks quantify the 600-to-2,400-image gains on fixed
+predictions, and original annotation groups expose where misses remain. Temporal
 HALT-F1 evaluation uses previously examined windows, not independent recordings.
+The deployed v1 model was also checked on 2,700 existing v3.1 sequence frames:
+its unchanged HALT threshold detects all 600 hazard frames but falsely halts on
+1,281 of 2,100 normal frames (61%). Five of six onsets already have HALT active
+before the hazard. This cross-release stress test fails; smoothing does not fix
+the sustained false stops. Its complete results remain visible alongside the
+stronger same-release results.
 MVTec covers three categories, not all fifteen. Factory/Tunnel transfer fails at
 source-calibrated thresholds. These limitations remain visible in the dashboard.
 

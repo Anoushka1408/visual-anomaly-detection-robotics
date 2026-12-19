@@ -344,3 +344,71 @@ def test_alarm_comparison_keeps_all_seeds_and_obeys_false_alarm_budget():
     assert (
         "test labels" in data["scope"] and "No threshold is deployed" in data["scope"]
     )
+
+
+def test_paired_review_preserves_difficulty_counts_and_published_context():
+    import io
+    import zipfile
+    import pandas as pd
+    from experiments.dashboard_data import load_evaluation_review
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        review = load_evaluation_review(z)
+        protocol = json.loads(z.read("evaluation_review/protocol.json"))
+        metadata = pd.read_csv(
+            io.BytesIO(z.read("evaluation_review/difficulty_metadata.csv"))
+        )
+        scores = pd.read_csv(io.BytesIO(z.read("training_growth/2400/test.csv")))
+        validation = pd.read_csv(
+            io.BytesIO(z.read("training_growth/2400/validation.csv"))
+        )
+        from experiments.metrics import normal_threshold
+
+        threshold = normal_threshold(validation.score, 95)
+        joined = scores.merge(
+            metadata,
+            left_on="source_frame_id",
+            right_on="source_frame_id",
+            validate="one_to_one",
+            suffixes=("", "_original"),
+        )
+        assert (joined.label == joined.label_original).all()
+        for row in review["difficulty"]:
+            part = joined[(joined.label != 0) & (joined.difficulty == row["code"])]
+            assert len(part) == row["frames"]
+            assert int((part.score >= threshold).sum()) == row["candidate_detected"]
+        assert (
+            sum(r["frames"] - r["candidate_detected"] for r in review["difficulty"])
+            == 1191
+        )
+        assert review["robot"]["published_s8_auroc"] == 0.74
+        assert "not accuracy" in review["robot"]["metric"]
+        assert [r["category"] for r in review["industrial"]["rows"]] == [
+            "bottle",
+            "cable",
+            "carpet",
+        ]
+        assert protocol["block_sizes"] == [50, 150, 450]
+        for group in review["intervals"]:
+            assert group["valid_replicates"] == 2000
+            assert {r["metric"] for r in group["rows"]} == {
+                "auroc",
+                "recall",
+                "false_positive_rate",
+                "f1",
+            }
+            assert all(r["lower"] <= r["upper"] for r in group["rows"])
+
+
+def test_deployed_temporal_evidence_exposes_transfer_failure():
+    import zipfile
+    from experiments.dashboard_data import deployed_temporal_review
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        data = deployed_temporal_review(z)
+    raw = next(r for r in data["rows"] if r["method"] == "raw")
+    assert data["frames"] == 2700 and data["windows"] == 18
+    assert raw["halt_tp"] == 600 and raw["halt_fp"] == 1281
+    assert raw["halt_frame_false_positive_rate"] == 0.61
+    assert data["premature_halt_onsets"] == 5
+    assert len(data["rows"]) == 10

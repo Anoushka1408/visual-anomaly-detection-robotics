@@ -290,6 +290,9 @@ def build_industrial(archive):
                 for k, v in metrics.items():
                     if k in row:
                         np.testing.assert_allclose(v, row[k], atol=1e-10, rtol=0)
+        review = load_evaluation_review(z)
+        if review:
+            result["published_reference"] = review["industrial"]
         return result
 
 
@@ -567,9 +570,18 @@ def build(archive):
             sources.extend(alarm_budget["sources"])
         import hashlib
 
+        deployed_temporal = deployed_temporal_review(z)
+        evaluation = load_evaluation_review(z)
+        if evaluation:
+            sources.extend(
+                "evaluation_review/" + name
+                for name in ("review.json", "protocol.json", "run.json")
+            )
         source_hashes = {n: hashlib.sha256(z.read(n)).hexdigest() for n in sources}
     return dict(
         schema=1,
+        deployed_temporal=deployed_temporal,
+        evaluation_review=evaluation,
         alarm_budget=alarm_budget,
         appearance_controls=appearance,
         training_growth=growth,
@@ -799,13 +811,293 @@ def appearance_controls(archive, dataset_zip, output):
     )
 
 
+def evaluation_review(archive, dataset_zip, output, paper_dir):
+    import hashlib
+    from experiments.metrics import paired_block_intervals
+    from experiments.run_foundation import freeze
+
+    output = Path(output)
+    with zipfile.ZipFile(archive) as z:
+        names = [
+            f"training_growth/{budget}/{split}.csv"
+            for budget in [600, 2400]
+            for split in ["validation", "test"]
+        ]
+        names += ["autoencoder_full_budget/scores.csv"]
+        names += [
+            f"mvtec_reference/{category}/clean_scores.csv"
+            for category in ["bottle", "cable", "carpet"]
+        ]
+        raw = {name: z.read(name) for name in names}
+        with zipfile.ZipFile(dataset_zip) as data:
+            labels_raw = data.read("Corridors v1.0/frames_labels.csv")
+        protocol = dict(
+            seed=20261219,
+            replicates=2000,
+            block_sizes=[50, 150, 450],
+            confidence=0.95,
+            thresholds="Unchanged model-specific normal-validation p95",
+            pairing="Identical released test frame IDs; same block weights for both models",
+            scope="Retrospective dependence sensitivity, not independent-recording or training-seed confidence",
+            inputs={
+                name: hashlib.sha256(value).hexdigest() for name, value in raw.items()
+            },
+            difficulty_sha256=hashlib.sha256(labels_raw).hexdigest(),
+            source_sha256=sha256(Path(__file__)),
+            metrics_source_sha256=sha256(ROOT / "experiments/metrics.py"),
+            papers={
+                name: sha256(Path(paper_dir) / name)
+                for name in ["robot_baseline.pdf", "patchcore_supplement.pdf"]
+            },
+        )
+        freeze(output / "protocol.json", protocol)
+        tables = {
+            budget: pd.read_csv(io.BytesIO(raw[f"training_growth/{budget}/test.csv"]))
+            .sort_values("source_frame_id")
+            .reset_index(drop=True)
+            for budget in [600, 2400]
+        }
+        validations = {
+            budget: pd.read_csv(
+                io.BytesIO(raw[f"training_growth/{budget}/validation.csv"])
+            )
+            for budget in [600, 2400]
+        }
+        keys = ["scenario", "split", "source_frame_id", "label", "sha256"]
+        pd.testing.assert_frame_equal(tables[600][keys], tables[2400][keys])
+        if len(tables[600]) != 17971:
+            raise ValueError("Unexpected robot test population")
+        thresholds = {
+            budget: normal_threshold(frame.score, 95)
+            for budget, frame in validations.items()
+        }
+        if any(
+            len(frame) != 2040 or (frame.label != 0).any()
+            for frame in validations.values()
+        ):
+            raise ValueError("Unexpected validation population")
+        y = tables[600].label.ne(0).astype(int).to_numpy()
+        intervals = []
+        for size in protocol["block_sizes"]:
+            intervals.append(
+                paired_block_intervals(
+                    tables[600].source_frame_id,
+                    y,
+                    tables[600].score,
+                    tables[2400].score,
+                    [thresholds[600], thresholds[2400]],
+                    block_size=size,
+                    replicates=protocol["replicates"],
+                    seed=protocol["seed"],
+                )
+            )
+            print("Paired resampling complete:", size, "frames per block", flush=True)
+        metadata = pd.read_csv(io.BytesIO(labels_raw)).rename(
+            columns={"frame_id": "source_frame_id"}
+        )
+        pd.testing.assert_frame_equal(
+            metadata[["source_frame_id", "label"]]
+            .sort_values("source_frame_id")
+            .reset_index(drop=True),
+            tables[600][["source_frame_id", "label"]],
+        )
+        metadata = metadata.sort_values("source_frame_id").reset_index(drop=True)
+        before = tables[600].score.to_numpy() >= thresholds[600]
+        after = tables[2400].score.to_numpy() >= thresholds[2400]
+        difficulty = []
+        for code in sorted(metadata.loc[metadata.label != 0, "difficulty"].unique()):
+            selected = (metadata.label.to_numpy() != 0) & (
+                metadata.difficulty.to_numpy() == code
+            )
+            difficulty.append(
+                dict(
+                    code=int(code),
+                    frames=int(selected.sum()),
+                    baseline_detected=int((selected & before).sum()),
+                    candidate_detected=int((selected & after).sum()),
+                    baseline_recall=float(before[selected].mean()),
+                    candidate_recall=float(after[selected].mean()),
+                    recovered=int((selected & ~before & after).sum()),
+                    newly_missed=int((selected & before & ~after).sum()),
+                )
+            )
+        ae = pd.read_csv(io.BytesIO(raw["autoencoder_full_budget/scores.csv"]))
+        ae_test = (
+            ae[ae.split == "test"].sort_values("source_frame_id").reset_index(drop=True)
+        )
+        pd.testing.assert_frame_equal(
+            ae_test[["source_frame_id", "label"]],
+            tables[600][["source_frame_id", "label"]],
+        )
+        ae_metrics = binary_metrics(
+            y, ae_test.score, normal_threshold(ae.loc[ae.split == "val", "score"], 95)
+        )
+        candidate = binary_metrics(y, tables[2400].score, thresholds[2400])
+        industrial = []
+        for category, published in [
+            ("bottle", 1.0),
+            ("cable", 0.993),
+            ("carpet", 0.980),
+        ]:
+            frame = pd.read_csv(
+                io.BytesIO(raw[f"mvtec_reference/{category}/clean_scores.csv"])
+            )
+            clean = frame[frame.split == "test"]
+            # Score files store binary labels for the category-specific task.
+            from sklearn.metrics import roc_auc_score
+
+            ours = float(roc_auc_score(clean.label, clean.score))
+            industrial.append(
+                dict(
+                    category=category,
+                    published_auroc=published,
+                    our_auroc=ours,
+                    difference=ours - published,
+                )
+            )
+        review = dict(
+            robot=dict(
+                published_s8_auroc=0.74,
+                adapted_ae_auroc=ae_metrics["auroc"],
+                deployed_auroc=candidate["auroc"],
+                difference_from_published=candidate["auroc"] - 0.74,
+                metric="Image-level AUROC, not accuracy",
+                source="https://arxiv.org/pdf/2110.14706",
+                table="Table 1, Corridors all, S8; v2 (2022)",
+                comparability="Same released Corridors test population; different model, preprocessing, training budget and pretraining. Published scores rounded to two decimals. Cross-paper context, not exact reproduction or a paired significance test.",
+            ),
+            industrial=dict(
+                rows=industrial,
+                source="https://openaccess.thecvf.com/content/CVPR2022/supplemental/Roth_Towards_Total_Recall_CVPR_2022_supplemental.pdf",
+                table="Table S1, PatchCore-1%",
+                comparability="Category-level context only. Our fit holds out normal training images for calibration and uses anomalib; not the paper implementation or full 15-category benchmark.",
+            ),
+            intervals=intervals,
+            difficulty=difficulty,
+            difficulty_note="Original annotation codes, not inferred object sizes. No easy/hard interpretation is assumed without an authoritative code definition.",
+            checkpoint_sha256=json.loads(z.read("training_growth/2400/fit.json"))[
+                "checkpoint_sha256"
+            ],
+        )
+    write_json(output / "review.json", review)
+    write_csv(output / "difficulty.csv", pd.DataFrame(difficulty))
+    write_csv(output / "difficulty_metadata.csv", metadata)
+    write_csv(
+        output / "paired_intervals.csv",
+        pd.DataFrame(
+            [
+                dict(block_size=r["block_size"], **row)
+                for r in intervals
+                for row in r["rows"]
+            ]
+        ),
+    )
+    write_json(
+        output / "run.json",
+        dict(
+            status="complete",
+            review_sha256=sha256(output / "review.json"),
+            protocol_sha256=sha256(output / "protocol.json"),
+        ),
+    )
+    print(json.dumps(review, indent=2))
+
+
+def deployed_temporal_review(z):
+    import hashlib
+    from experiments.temporal import evaluate
+    from app.decisions import StreamFSM
+
+    prefix = "deployed_temporal/"
+    if prefix + "verification.json" not in z.namelist():
+        return None
+    receipt = json.loads(z.read(prefix + "verification.json"))
+    if receipt["status"] != "complete":
+        raise ValueError("Incomplete deployed temporal evaluation")
+    for name, expected in receipt["files"].items():
+        if hashlib.sha256(z.read(prefix + name)).hexdigest() != expected:
+            raise ValueError("Temporal evidence changed")
+    run = json.loads(z.read(prefix + "run.json"))
+    config = json.loads(z.read(prefix + "config.json"))
+    for name, key in [
+        ("protocol.json", "protocol_sha256"),
+        ("manifest.csv", "manifest_sha256"),
+        ("config.json", "config_sha256"),
+    ]:
+        if hashlib.sha256(z.read(prefix + name)).hexdigest() != run[key]:
+            raise ValueError("Temporal provenance mismatch")
+    if run["checkpoint_sha256"] != config["checkpoint_sha256"]:
+        raise ValueError("Temporal checkpoint mismatch")
+    frame = pd.read_csv(io.BytesIO(z.read(prefix + "scores.csv")))
+    saved = pd.read_csv(io.BytesIO(z.read(prefix + "comparison.csv")))
+    rebuilt = evaluate(frame, run["caution"], run["halt"], run["step"])
+    pd.testing.assert_frame_equal(
+        saved, rebuilt, check_dtype=False, atol=1e-10, rtol=1e-10
+    )
+    premature = 0
+    for _, window in frame.groupby("window"):
+        window = window.sort_values("t")
+        onset = int(window.onset_t.iloc[0])
+        states = StreamFSM(run["caution"], run["halt"]).run(window.score)
+        premature += int(onset > 0 and states[onset - 1] == "HALT")
+    return dict(
+        rows=saved.to_dict("records"),
+        frames=len(frame),
+        windows=int(frame.window.nunique()),
+        premature_halt_onsets=premature,
+        checkpoint_sha256=run["checkpoint_sha256"],
+        scope=run["scope"],
+        delay_unit=run["delay_unit"],
+        interpretation="The deployed v1 threshold does not transfer reliably to these v3.1 windows. Five of six hazard onsets already have HALT active before the hazard, so 6/6 event coverage is not six timely new detections. Smoothing reduces alarm transitions but leaves sustained false stops. No threshold or smoother is selected from these results.",
+    )
+
+
+def load_evaluation_review(z):
+    import hashlib
+
+    prefix = "evaluation_review/"
+    if prefix + "review.json" not in z.namelist():
+        return None
+    run = json.loads(z.read(prefix + "run.json"))
+    if run["status"] != "complete":
+        raise ValueError("Incomplete evaluation review")
+    for name, key in [
+        ("review.json", "review_sha256"),
+        ("protocol.json", "protocol_sha256"),
+    ]:
+        if hashlib.sha256(z.read(prefix + name)).hexdigest() != run[key]:
+            raise ValueError("Evaluation receipt mismatch")
+    protocol = json.loads(z.read(prefix + "protocol.json"))
+    for name, key in [
+        ("source.py", "source_sha256"),
+        ("metrics_source.py", "metrics_source_sha256"),
+    ]:
+        if hashlib.sha256(z.read(prefix + name)).hexdigest() != protocol[key]:
+            raise ValueError("Evaluation source snapshot changed")
+    for name, expected in protocol["inputs"].items():
+        if hashlib.sha256(z.read(name)).hexdigest() != expected:
+            raise ValueError("Evaluation input changed")
+    return json.loads(z.read(prefix + "review.json"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sensitivity-output", type=Path)
+    parser.add_argument("--evaluation-output", type=Path)
+    parser.add_argument("--paper-dir", type=Path)
     parser.add_argument("--appearance-output", type=Path)
     parser.add_argument("--dataset-zip", type=Path)
     args = parser.parse_args()
-    if args.appearance_output:
+    if args.evaluation_output:
+        if not args.dataset_zip or not args.paper_dir:
+            parser.error("--evaluation-output requires --dataset-zip and --paper-dir")
+        evaluation_review(
+            ROOT / "results/evidence.zip",
+            args.dataset_zip,
+            args.evaluation_output,
+            args.paper_dir,
+        )
+    elif args.appearance_output:
         if not args.dataset_zip:
             parser.error("--dataset-zip is required")
         appearance_controls(

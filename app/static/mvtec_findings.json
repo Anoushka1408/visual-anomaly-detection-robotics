@@ -1115,5 +1115,30 @@
       }
     ],
     "deployed": false
+  },
+  "published_reference": {
+    "rows": [
+      {
+        "category": "bottle",
+        "published_auroc": 1.0,
+        "our_auroc": 1.0,
+        "difference": 0.0
+      },
+      {
+        "category": "cable",
+        "published_auroc": 0.993,
+        "our_auroc": 0.985007496251874,
+        "difference": -0.00799250374812599
+      },
+      {
+        "category": "carpet",
+        "published_auroc": 0.98,
+        "our_auroc": 0.9839486356340288,
+        "difference": 0.003948635634028808
+      }
+    ],
+    "source": "https://openaccess.thecvf.com/content/CVPR2022/supplemental/Roth_Towards_Total_Recall_CVPR_2022_supplemental.pdf",
+    "table": "Table S1, PatchCore-1%",
+    "comparability": "Category-level context only. Our fit holds out normal training images for calibration and uses anomalib; not the paper implementation or full 15-category benchmark."
   }
 }
