@@ -186,3 +186,109 @@ def alarm_budget_metrics(labels, scores, budgets=(0.01, 0.05, 0.10)):
         points=points,
         standardized_partial_auroc05=float(roc_auc_score(y, values, max_fpr=0.05)),
     )
+
+
+def paired_block_intervals(
+    frame_ids,
+    labels,
+    baseline,
+    candidate,
+    thresholds,
+    block_size=150,
+    replicates=2000,
+    seed=20261219,
+):
+    """Paired ordered-block resampling, conditional on fixed models and thresholds.
+
+    Blocks are released frame-ID ranges, not verified independent recordings.
+    These intervals measure resampling sensitivity, not future deployment coverage.
+    """
+    ids = np.asarray(frame_ids)
+    y = np.asarray(labels)
+    values = [np.asarray(baseline, dtype=float), np.asarray(candidate, dtype=float)]
+    if (
+        ids.ndim != 1
+        or y.shape != ids.shape
+        or any(v.shape != ids.shape for v in values)
+        or set(np.unique(y)) != {0, 1}
+        or len(thresholds) != 2
+        or not np.isfinite(ids).all()
+        or not np.equal(ids, np.floor(ids)).all()
+        or any(not np.isfinite(v).all() for v in values)
+        or not np.isfinite(thresholds).all()
+    ):
+        raise ValueError(
+            "Need matching frame IDs, binary labels, finite scores and thresholds"
+        )
+    if (
+        isinstance(block_size, bool)
+        or not isinstance(block_size, int)
+        or block_size < 1
+        or isinstance(replicates, bool)
+        or not isinstance(replicates, int)
+        or replicates < 2
+    ):
+        raise ValueError("Invalid block size or replicate count")
+    order = np.argsort(ids)
+    ids, y = ids[order], y[order].astype(bool)
+    values = [v[order] for v in values]
+    if not np.all(np.diff(ids) == 1):
+        raise ValueError("Require unique consecutive released frame IDs")
+    blocks = np.arange(len(ids)) // block_size
+    count = int(blocks.max()) + 1
+    if count < 2:
+        raise ValueError("Need at least two blocks")
+    draws = np.random.default_rng(seed).multinomial(
+        count, np.full(count, 1 / count), size=replicates
+    )
+    positives = draws @ np.bincount(blocks, weights=y, minlength=count)
+    negatives = draws @ np.bincount(blocks, weights=~y, minlength=count)
+    valid = (positives > 0) & (negatives > 0)
+    draws, positives, negatives = draws[valid], positives[valid], negatives[valid]
+    if not len(draws):
+        raise ValueError("No resample contains both classes")
+    summaries, samples = [], []
+    for scores, threshold in zip(values, thresholds):
+        flags = scores >= threshold
+        tp = draws @ np.bincount(blocks, weights=y & flags, minlength=count)
+        fp = draws @ np.bincount(blocks, weights=~y & flags, minlength=count)
+        metrics = {
+            "recall": tp / positives,
+            "false_positive_rate": fp / negatives,
+            "f1": 2 * tp / (positives + tp + fp),
+        }
+        ranked = np.argsort(scores, kind="stable")
+        starts = np.r_[0, np.flatnonzero(np.diff(scores[ranked])) + 1]
+        auc_values = []
+        for start in range(0, len(draws), 32):
+            weights = draws[start : start + 32, blocks][:, ranked]
+            pos = np.add.reduceat(weights * y[ranked], starts, axis=1)
+            neg = np.add.reduceat(weights * ~y[ranked], starts, axis=1)
+            numerator = (pos * (np.cumsum(neg, axis=1) - 0.5 * neg)).sum(axis=1)
+            auc_values.extend(numerator / (pos.sum(axis=1) * neg.sum(axis=1)))
+        metrics["auroc"] = np.asarray(auc_values)
+        observed = binary_metrics(y.astype(int), scores, threshold)
+        summaries.append({key: observed[key] for key in metrics})
+        samples.append(metrics)
+    rows = []
+    for metric in samples[0]:
+        delta = samples[1][metric] - samples[0][metric]
+        rows.append(
+            dict(
+                metric=metric,
+                baseline=summaries[0][metric],
+                candidate=summaries[1][metric],
+                difference=summaries[1][metric] - summaries[0][metric],
+                lower=float(np.quantile(delta, 0.025)),
+                upper=float(np.quantile(delta, 0.975)),
+            )
+        )
+    return dict(
+        block_size=block_size,
+        blocks=count,
+        requested_replicates=replicates,
+        valid_replicates=len(draws),
+        seed=seed,
+        rows=rows,
+        scope="Paired ordered-frame block resampling; not independent-recording confidence intervals or training-seed uncertainty",
+    )

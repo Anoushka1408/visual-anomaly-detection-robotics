@@ -98,3 +98,118 @@ def test_overlapping_windows_are_rejected():
     other = m.assign(window="H01", frame_id=m.frame_id + 6)
     with pytest.raises(ValueError, match="overlap"):
         validate_sequences(pd.concat([m, other]), 3, True)
+
+
+def test_paired_block_intervals_match_weighted_auc_and_preserve_ties():
+    from experiments.metrics import paired_block_intervals
+    from sklearn.metrics import roc_auc_score
+    import numpy as np
+
+    labels = np.array([0, 1, 0, 1, 0, 1, 0, 1])
+    before = np.array([0.1, 0.2, 0.2, 0.2, 0.4, 0.5, 0.5, 0.9])
+    after = np.array([0.1, 0.6, 0.2, 0.6, 0.3, 0.7, 0.4, 0.9])
+    result = paired_block_intervals(
+        np.arange(8),
+        labels,
+        before,
+        after,
+        [0.3, 0.5],
+        block_size=2,
+        replicates=100,
+        seed=7,
+    )
+    draws = np.random.default_rng(7).multinomial(4, np.full(4, 0.25), size=100)
+    deltas = [
+        roc_auc_score(labels, after, sample_weight=d[np.arange(8) // 2])
+        - roc_auc_score(labels, before, sample_weight=d[np.arange(8) // 2])
+        for d in draws
+    ]
+    row = next(r for r in result["rows"] if r["metric"] == "auroc")
+    np.testing.assert_allclose(
+        [row["lower"], row["upper"]], np.quantile(deltas, [0.025, 0.975])
+    )
+    identical = paired_block_intervals(
+        np.arange(8),
+        labels,
+        before,
+        before,
+        [0.3, 0.3],
+        block_size=2,
+        replicates=100,
+        seed=7,
+    )
+    assert all(
+        r["difference"] == r["lower"] == r["upper"] == 0 for r in identical["rows"]
+    )
+
+
+def test_paired_block_intervals_reject_duplicate_ids_and_invalid_blocks():
+    from experiments.metrics import paired_block_intervals
+    import pytest
+
+    with pytest.raises(ValueError, match="consecutive"):
+        paired_block_intervals(
+            [0, 0, 2, 3],
+            [0, 1, 0, 1],
+            [0.1, 0.2, 0.3, 0.4],
+            [0.2, 0.3, 0.4, 0.5],
+            [0.2, 0.3],
+            block_size=2,
+        )
+    with pytest.raises(ValueError, match="at least two"):
+        paired_block_intervals(
+            [0, 1, 2, 3],
+            [0, 1, 0, 1],
+            [0.1, 0.2, 0.3, 0.4],
+            [0.2, 0.3, 0.4, 0.5],
+            [0.2, 0.3],
+            block_size=4,
+        )
+
+
+def test_temporal_normal_only_windows_keep_false_alarm_metrics():
+    m = manifest()
+    m["label"] = 0
+    m["kind"] = "normal"
+    m["onset_t"] = -1
+    result = evaluate(m, 50, 60)
+    raw = result[result.method == "raw"].iloc[0]
+    assert raw.halt_fp == 3 and raw.halt_tn == 3
+    assert raw.halt_f1 == 0 and raw.halt_frame_false_positive_rate == 0.5
+    assert np.isnan(raw.auroc) and np.isnan(raw.halt_frame_recall)
+
+
+def test_temporal_planning_does_not_require_checkpoint(tmp_path, monkeypatch):
+    import json
+    import sys
+    from experiments.run_temporal import main
+
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "ckpt": str(tmp_path / "missing.ckpt"),
+                "checkpoint_sha256": "unavailable",
+                "image_size": 512,
+            }
+        )
+    )
+    path = tmp_path / "manifest.csv"
+    m = manifest().drop(columns="score")
+    m["path"] = [f"seq/{i:06d}.jpg" for i in m.frame_id]
+    m.to_csv(path, index=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_temporal",
+            "--dest",
+            str(tmp_path),
+            "--manifest",
+            str(path),
+            "--config",
+            str(config),
+            "--plan-only",
+        ],
+    )
+    main()

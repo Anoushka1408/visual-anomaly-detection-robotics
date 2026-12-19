@@ -15,6 +15,7 @@ from experiments.sequences import plan_sequences
 from experiments.runtime import score_cached
 from experiments.sequences import validate_sequences
 from experiments.temporal import evaluate
+import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,6 +30,11 @@ def main():
     )
     ap.add_argument("--output", type=Path, default=ROOT / "results/_work/temporal")
     ap.add_argument("--ckpt", type=Path)
+    ap.add_argument(
+        "--manifest", type=Path, help="Use an existing frozen sequence selection"
+    )
+    ap.add_argument("--training-manifest", type=Path)
+    ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--config", type=Path, default=ROOT / "app/config.json")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--step", type=int, default=3)
@@ -51,7 +57,14 @@ def main():
         ap.error("fps must be finite and positive")
     cfg = json.loads(a.config.read_text())
     ckpt = a.ckpt or Path(cfg["ckpt"])
-    man = plan_sequences(a.meta_dir, step=a.step, seed=a.seed)
+    image_size = cfg.get("image_size", 256)
+    if image_size not in (256, 512) or a.threads < 1:
+        ap.error("Unsupported model resolution or invalid thread count")
+    man = (
+        pd.read_csv(a.manifest)
+        if a.manifest
+        else plan_sequences(a.meta_dir, step=a.step, seed=a.seed)
+    )
     validate_sequences(man, a.step)
     if a.smoke:
         man = man.iloc[:: max(1, len(man) // 12)].head(12)
@@ -91,6 +104,38 @@ def main():
         return
     if not ckpt.is_file():
         raise SystemExit(f"Checkpoint not found: {ckpt}")
+    if cfg.get("checkpoint_sha256") and sha256(ckpt) != cfg["checkpoint_sha256"]:
+        ap.error("Checkpoint does not match the calibrated profile")
+    if a.training_manifest:
+        training = pd.read_csv(a.training_manifest)
+        content_hashes = {sha256(a.dest / path) for path in man.path}
+        if content_hashes & set(training.sha256):
+            raise ValueError("Sequence images overlap training content")
+    protocol = dict(
+        checkpoint_sha256=sha256(ckpt),
+        config_sha256=sha256(a.config),
+        image_size=image_size,
+        manifest_sha256=sha256(
+            a.output / ("smoke_manifest.csv" if a.smoke else "manifest.csv")
+        ),
+        source_dataset="Hazards&Robots Corridors v3.1 sequence windows",
+        scope="Retrospective fixed-policy stress test; v1-trained profiles are evaluated across releases, not as same-release validation",
+        training_manifest_sha256=sha256(a.training_manifest)
+        if a.training_manifest
+        else None,
+        thresholds_changed_for_this_evaluation=False,
+        scoring_versions={
+            name: version(name) for name in ("anomalib", "torch", "torchvision")
+        },
+        camera_quality_guard=False,
+    )
+    protocol_path = a.output / ("smoke_protocol.json" if a.smoke else "protocol.json")
+    if protocol_path.exists() and json.loads(protocol_path.read_text()) != protocol:
+        raise ValueError("Evaluation protocol changed; use a fresh output directory")
+    write_json(protocol_path, protocol)
+    import torch
+
+    torch.set_num_threads(a.threads)
     selected = man
     tag = "smoke" if a.smoke else "sequence"
     cache_path = a.output / f"{tag}_cache.json"
@@ -103,8 +148,15 @@ def main():
         a.dest,
         ckpt,
         cache_path,
-        lambda: PatchcorePredictor(ckpt, a.output / "_work", a.batch, a.workers),
-        model_version=version("anomalib"),
+        lambda: PatchcorePredictor(
+            ckpt,
+            a.output / "_work",
+            a.batch,
+            a.workers,
+            pre_trained=False,
+            image_size=image_size,
+        ),
+        model_version=sha256(protocol_path),
         chunk_size=a.chunk_size,
     )
     if a.smoke:
@@ -137,7 +189,12 @@ def main():
                 name: version(name)
                 for name in ("anomalib", "torch", "torchvision", "numpy", "pandas")
             },
-            "scope": "Exploratory fixed thresholds; Halt threshold was calibrated using test labels.",
+            "scope": protocol["scope"],
+            "image_size": image_size,
+            "protocol_sha256": sha256(protocol_path),
+            "threshold_source": cfg.get(
+                "note", "Supplied profile; inspect its calibration provenance"
+            ),
             "delay_unit": "sampled frames",
             "missed_events": "excluded from median delay; included in detection rate",
         },

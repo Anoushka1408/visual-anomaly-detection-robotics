@@ -29,7 +29,37 @@ def evaluate(man, caution, halt, step=3, fps=None):
         scores = joined.score.to_numpy()
         flags = scores >= caution
         metrics = simulate(windows, caution, halt, 1, 1, 1)
+        predicted = scores >= halt
+        hazard = y.astype(bool)
+        tp, fp, fn, tn = [
+            int(a.sum())
+            for a in (
+                predicted & hazard,
+                predicted & ~hazard,
+                ~predicted & hazard,
+                ~predicted & ~hazard,
+            )
+        ]
+        halt_metrics = dict(
+            tp=tp,
+            fp=fp,
+            fn=fn,
+            tn=tn,
+            f1=2 * tp / max(2 * tp + fp + fn, 1),
+            precision=tp / max(tp + fp, 1),
+            recall=tp / (tp + fn) if tp + fn else np.nan,
+            false_positive_rate=fp / (fp + tn) if fp + tn else np.nan,
+        )
+
         row = dict(
+            halt_f1=halt_metrics["f1"],
+            halt_frame_recall=halt_metrics["recall"],
+            halt_frame_false_positive_rate=halt_metrics["false_positive_rate"],
+            halt_precision=halt_metrics["precision"],
+            halt_tp=halt_metrics["tp"],
+            halt_fp=halt_metrics["fp"],
+            halt_fn=halt_metrics["fn"],
+            halt_tn=halt_metrics["tn"],
             method=method,
             window=window,
             alpha=alpha,
