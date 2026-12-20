@@ -290,6 +290,11 @@ def build_industrial(archive):
                 for k, v in metrics.items():
                     if k in row:
                         np.testing.assert_allclose(v, row[k], atol=1e-10, rtol=0)
+        final = final_evaluation_review(z)
+        if final:
+            result["localization_refinement"] = dict(
+                rows=final["localization"], scope=final["localization_scope"]
+            )
         review = load_evaluation_review(z)
         if review:
             result["published_reference"] = review["industrial"]
@@ -570,6 +575,7 @@ def build(archive):
             sources.extend(alarm_budget["sources"])
         import hashlib
 
+        final_evaluation = final_evaluation_review(z)
         deployed_temporal = deployed_temporal_review(z)
         evaluation = load_evaluation_review(z)
         if evaluation:
@@ -580,6 +586,7 @@ def build(archive):
         source_hashes = {n: hashlib.sha256(z.read(n)).hexdigest() for n in sources}
     return dict(
         schema=1,
+        final_evaluation=final_evaluation,
         deployed_temporal=deployed_temporal,
         evaluation_review=evaluation,
         alarm_budget=alarm_budget,
@@ -1001,6 +1008,129 @@ def evaluation_review(archive, dataset_zip, output, paper_dir):
         ),
     )
     print(json.dumps(review, indent=2))
+
+
+def final_evaluation_review(z):
+    import hashlib
+
+    prefix = "final_evaluation/"
+    if prefix + "receipt.json" not in z.namelist():
+        return None
+    receipt = json.loads(z.read(prefix + "receipt.json"))
+    for name, expected in receipt["files"].items():
+        if hashlib.sha256(z.read(prefix + name)).hexdigest() != expected:
+            raise ValueError("Final evaluation evidence changed")
+    runtime = json.loads(z.read(prefix + "runtime/summary.json"))
+    reference = json.loads(z.read("deployed_temporal/run.json"))
+    if runtime["checkpoint_sha256"] != reference["checkpoint_sha256"]:
+        raise ValueError("Runtime benchmark uses a different model")
+    timing_manifest = z.read(prefix + "runtime_manifest.csv")
+    if hashlib.sha256(timing_manifest).hexdigest() != runtime["manifest_sha256"]:
+        raise ValueError("Runtime input manifest changed")
+    timings = pd.read_csv(io.BytesIO(z.read(prefix + "runtime/timings.csv")))
+    selected = pd.read_csv(io.BytesIO(timing_manifest))
+    if (
+        len(timings) != runtime["samples"]
+        or timings.frame_id.tolist() != selected.frame_id.tolist()
+    ):
+        raise ValueError("Runtime sample identities differ")
+    for key, values in runtime["timings"].items():
+        actual = dict(
+            mean=timings[key].mean(),
+            p50=timings[key].quantile(0.5),
+            p95=timings[key].quantile(0.95),
+            max=timings[key].max(),
+        )
+        for metric, value in actual.items():
+            np.testing.assert_allclose(value, values[metric], atol=1e-8, rtol=1e-10)
+    before = json.loads(z.read("mvtec_localization/review.json"))
+    after = json.loads(z.read(prefix + "localization/review.json"))
+    if before["cache_hashes"] != after["cache_hashes"]:
+        raise ValueError("Localisation policies use different score maps")
+    localization = []
+    for row in after["categories"]:
+        old = next(r for r in before["categories"] if r["category"] == row["category"])
+        localization.append(dict(category=row["category"], before=old, after=row))
+    predictions = pd.read_csv(io.BytesIO(z.read(prefix + "halt_f1/predictions.csv")))
+    folds = json.loads(z.read(prefix + "halt_f1/calibration.json"))
+    for fold in folds:
+        if set(fold["calibration_windows"]) & set(fold["evaluation_windows"]):
+            raise ValueError("Calibration/evaluation windows overlap")
+    from app.decisions import StreamFSM
+
+    source = pd.read_csv(io.BytesIO(z.read("deployed_temporal/scores.csv")))
+    protocol = json.loads(z.read(prefix + "halt_f1/protocol.json"))
+    if (
+        hashlib.sha256(z.read("deployed_temporal/scores.csv")).hexdigest()
+        != protocol["scores_sha256"]
+    ):
+        raise ValueError("Cross-fit source differs from final-model scores")
+    if set(predictions.rule) != {"calibrated_threshold", "calibrated_fsm"}:
+        raise ValueError("Incomplete calibrated policy comparison")
+    if {r["test_fold"] for r in folds} != {0, 1} or len(folds) != 2:
+        raise ValueError("Incomplete calibration folds")
+    for fold in folds:
+        for rule, parameters in [
+            ("calibrated_threshold", (1, 1, 1)),
+            (
+                "calibrated_fsm",
+                tuple(
+                    fold[k] for k in ("caution_frames", "halt_frames", "release_frames")
+                ),
+            ),
+        ]:
+            part = predictions[
+                (predictions.rule == rule)
+                & (predictions.test_fold == fold["test_fold"])
+            ]
+            if set(part.window) != set(fold["evaluation_windows"]):
+                raise ValueError("Predictions do not match held-out windows")
+            for name in fold["evaluation_windows"]:
+                observed = part[part.window == name].sort_values("t")
+                expected = source[source.window == name].sort_values("t")
+                keys = ["window", "t", "frame_id", "label", "score"]
+                pd.testing.assert_frame_equal(
+                    observed[keys].reset_index(drop=True),
+                    expected[keys].reset_index(drop=True),
+                    check_dtype=False,
+                    atol=1e-10,
+                    rtol=0,
+                )
+                states = StreamFSM(fold["caution"], fold["halt"], *parameters).run(
+                    expected.score
+                )
+                if observed.state.tolist() != states:
+                    raise ValueError("Saved decisions differ from frozen policy replay")
+    policies = []
+    for rule, frame in predictions.groupby("rule"):
+        if len(frame) != 2700 or frame.frame_id.duplicated().any():
+            raise ValueError("Invalid cross-fit prediction membership")
+        y = frame.label.ne(0)
+        positive = frame.state.eq("HALT")
+        tp, fp, fn, tn = [
+            int(a.sum())
+            for a in (positive & y, positive & ~y, ~positive & y, ~positive & ~y)
+        ]
+        policies.append(
+            dict(
+                rule=rule,
+                tp=tp,
+                fp=fp,
+                fn=fn,
+                tn=tn,
+                recall=tp / (tp + fn),
+                false_positive_rate=fp / (fp + tn),
+                f1=2 * tp / (2 * tp + fp + fn),
+            )
+        )
+    return dict(
+        runtime=runtime,
+        localization=localization,
+        policies=policies,
+        calibration_scope="Final-model retrospective window cross-fit. Normal-validation constraint reduces false alarms but loses hazards; not an approved replacement policy or independent validation.",
+        localization_scope="Fixed normal-validation pixel p99.9 versus p99.5 on identical maps; image-level scores and decisions are unchanged. Report precision and recall together.",
+        gpu_status="GPU evaluation awaits verification: a CPU/GPU clean-score discrepancy is under investigation. Completed calibration and clean scores are retained; robustness results are not yet accepted.",
+    )
 
 
 def deployed_temporal_review(z):

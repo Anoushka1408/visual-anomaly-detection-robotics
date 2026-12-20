@@ -412,3 +412,58 @@ def test_deployed_temporal_evidence_exposes_transfer_failure():
     assert raw["halt_frame_false_positive_rate"] == 0.61
     assert data["premature_halt_onsets"] == 5
     assert len(data["rows"]) == 10
+
+
+def test_final_evaluation_keeps_model_identity_and_policy_costs_visible():
+    import zipfile
+    from experiments.dashboard_data import final_evaluation_review
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        review = final_evaluation_review(z)
+        config = json.loads((ROOT / "app/config.json").read_text())
+    assert review["runtime"]["checkpoint_sha256"] == config["checkpoint_sha256"]
+    assert review["runtime"]["samples"] == 30
+    assert review["runtime"]["input_image_size"] == 512
+    for row in review["localization"]:
+        assert row["after"]["pixel_iou"] > row["before"]["pixel_iou"]
+        assert (
+            row["after"]["background_false_positive_rate"]
+            < row["before"]["background_false_positive_rate"]
+        )
+        assert row["after"]["pixel_recall"] <= row["before"]["pixel_recall"]
+    assert all(r["recall"] < 0.4 for r in review["policies"])
+    assert "not an approved replacement" in review["calibration_scope"]
+
+
+def test_final_evaluation_replays_decisions_not_just_receipt_hashes():
+    import io
+    import zipfile
+    import pandas as pd
+    import pytest
+    from experiments.dashboard_data import final_evaluation_review
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as archive:
+        name = "final_evaluation/halt_f1/predictions.csv"
+        predictions = pd.read_csv(io.BytesIO(archive.read(name)))
+        predictions.loc[0, "state"] = (
+            "HALT" if predictions.loc[0, "state"] != "HALT" else "NORMAL"
+        )
+        altered = predictions.to_csv(index=False).encode()
+        receipt = json.loads(archive.read("final_evaluation/receipt.json"))
+        receipt["files"]["halt_f1/predictions.csv"] = hashlib.sha256(
+            altered
+        ).hexdigest()
+
+        class ChangedArchive:
+            def namelist(self):
+                return archive.namelist()
+
+            def read(self, path):
+                if path == name:
+                    return altered
+                if path == "final_evaluation/receipt.json":
+                    return json.dumps(receipt).encode()
+                return archive.read(path)
+
+        with pytest.raises(ValueError, match="policy replay"):
+            final_evaluation_review(ChangedArchive())

@@ -1,5 +1,178 @@
 {
   "schema": 1,
+  "final_evaluation": {
+    "runtime": {
+      "samples": 30,
+      "warmup_calls": 3,
+      "initialization_ms": 28208.17989995703,
+      "first_frame_including_checkpoint_load_ms": 1272.4681000690907,
+      "timings": {
+        "frame_pipeline_ms": {
+          "mean": 1169.4228100435187,
+          "p50": 1173.8352499669418,
+          "p95": 1532.251265097875,
+          "max": 1598.351800115779
+        },
+        "model_call_ms": {
+          "mean": 1148.3166666666666,
+          "p50": 1146.4,
+          "p95": 1509.1899999999996,
+          "max": 1575.0
+        }
+      },
+      "peak_sampled_process_rss_bytes": 1127972864,
+      "rss_sample_interval_ms": 20,
+      "os_peak_working_set_bytes": 1145737216,
+      "model_parameters_bytes": 99450112,
+      "model_buffers_bytes": 37911645,
+      "gpu_peak_allocated_bytes": null,
+      "input_image_size": 512,
+      "requested_accelerator": "cpu",
+      "normal_validation_only": true,
+      "decision_policy_note": "Current calibrated deployment profile",
+      "device": "cpu",
+      "torch_threads": 8,
+      "platform": "Windows-11-10.0.26300-SP0",
+      "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+      "logical_cpus": 16,
+      "physical_cpus": 8,
+      "versions": {
+        "torch": "2.14.0+cpu",
+        "anomalib": "2.6.2",
+        "numpy": "2.5.5",
+        "psutil": "7.2.2"
+      },
+      "checkpoint_sha256": "31df7e8d9f0b444e3d1deeb06df1a27951c78c1e23e1297fecbe8ea1cab24074",
+      "config_sha256": "f9a460a3a76e1776bb067aa122c284f34af8447c436f00584d61c877f53c2af0",
+      "manifest_sha256": "6abb71ff309ae4d27bf5da1e7eafe16c18c4d04b1d405012453371607190f541",
+      "implementation_sha256": "1f9a856ba4370f9adc51bff6f5ba8c30a7c1078764e15e1ff4afe1165cdc82ef",
+      "api_implementation_sha256": "64b5067b833e205b3aa03a4a74c6304db768165b6b36208acc088caf0ea37b7b",
+      "runtime_source_sha256": {
+        "__init__.py": "6521bc69cec748e7f4715832c11e18c40bd38ed82bd25ce318c8b954dec9282b",
+        "decisions.py": "251ff04f8140c26075c29f967e5191af802d70f6a15cd4728e54b0a695bdd315",
+        "detectors.py": "1dc7a73e060d6627587756534aa28932d765dc64b097c12ccd294ee0b1d14e99",
+        "main.py": "64b5067b833e205b3aa03a4a74c6304db768165b6b36208acc088caf0ea37b7b",
+        "quality.py": "e8b91a3844d6cebffe0b0115230ca021d79c766b77f9ea7ac1bc083b6d63ab59",
+        "rendering.py": "803201f28c6287ba45787cc292acd39000338ab85d733b779b41269b7d395dc3",
+        "video.py": "be53ea25df3a2b83e561635a750d88590da4a53ee57fee062db6a6419cf1648c"
+      },
+      "scope": "Single-process sequential frame pipeline, includes temp-file model adapter, heatmap encoding and health/FSM response. Excludes HTTP transport and upload decode. No concurrent project model experiments detected; other machine activity is not controlled."
+    },
+    "localization": [
+      {
+        "category": "bottle",
+        "before": {
+          "category": "bottle",
+          "pixel_average_precision": 0.7696231030607039,
+          "pixel_auroc": 0.9807662902488166,
+          "aupro05": 0.6522523958958026,
+          "pixel_threshold": 27.19293212890625,
+          "image_threshold": 32.14680547714233,
+          "pixel_precision": 0.32200600281613595,
+          "pixel_recall": 0.9991472645396187,
+          "pixel_iou": 0.32191753334753365,
+          "background_false_positive_rate": 0.17102462470446564,
+          "cropped_out_defects": 0
+        },
+        "after": {
+          "category": "bottle",
+          "pixel_average_precision": 0.7696231030607039,
+          "pixel_auroc": 0.9807662902488166,
+          "aupro05": 0.6522523958958026,
+          "pixel_threshold": 28.954124450683594,
+          "image_threshold": 32.14680547714233,
+          "pixel_precision": 0.38326307468561865,
+          "pixel_recall": 0.995672447382709,
+          "pixel_iou": 0.3826256968155743,
+          "background_false_positive_rate": 0.1302526964832904,
+          "cropped_out_defects": 0
+        }
+      },
+      {
+        "category": "cable",
+        "before": {
+          "category": "cable",
+          "pixel_average_precision": 0.6533476911203487,
+          "pixel_auroc": 0.9756964406188071,
+          "aupro05": 0.6062454556854152,
+          "pixel_threshold": 41.89377212524414,
+          "image_threshold": 46.88000335693359,
+          "pixel_precision": 0.4131251978474201,
+          "pixel_recall": 0.8879486307195101,
+          "pixel_iou": 0.39265499539291826,
+          "background_false_positive_rate": 0.04913663439812882,
+          "cropped_out_defects": 0
+        },
+        "after": {
+          "category": "cable",
+          "pixel_average_precision": 0.6533476911203487,
+          "pixel_auroc": 0.9756964406188071,
+          "aupro05": 0.6062454556854152,
+          "pixel_threshold": 43.43611145019531,
+          "image_threshold": 46.88000335693359,
+          "pixel_precision": 0.49815816699725207,
+          "pixel_recall": 0.80366558938595,
+          "pixel_iou": 0.4441102344626628,
+          "background_false_positive_rate": 0.03153760908024728,
+          "cropped_out_defects": 0
+        }
+      },
+      {
+        "category": "carpet",
+        "before": {
+          "category": "carpet",
+          "pixel_average_precision": 0.6082051665481059,
+          "pixel_auroc": 0.9877285701513823,
+          "aupro05": 0.6985437573200127,
+          "pixel_threshold": 26.832260131835938,
+          "image_threshold": 29.439353466033936,
+          "pixel_precision": 0.09507853702595975,
+          "pixel_recall": 0.997308580046829,
+          "pixel_iou": 0.09505414738126174,
+          "background_false_positive_rate": 0.19809215799238372,
+          "cropped_out_defects": 0
+        },
+        "after": {
+          "category": "carpet",
+          "pixel_average_precision": 0.6082051665481059,
+          "pixel_auroc": 0.9877285701513823,
+          "aupro05": 0.6985437573200127,
+          "pixel_threshold": 27.887508392333984,
+          "image_threshold": 29.439353466033936,
+          "pixel_precision": 0.13019103148290298,
+          "pixel_recall": 0.9963420019831516,
+          "pixel_iou": 0.130128831591709,
+          "background_false_positive_rate": 0.13891865882769064,
+          "cropped_out_defects": 0
+        }
+      }
+    ],
+    "policies": [
+      {
+        "rule": "calibrated_fsm",
+        "tp": 205,
+        "fp": 82,
+        "fn": 395,
+        "tn": 2018,
+        "recall": 0.3416666666666667,
+        "false_positive_rate": 0.039047619047619046,
+        "f1": 0.46223224351747466
+      },
+      {
+        "rule": "calibrated_threshold",
+        "tp": 214,
+        "fp": 100,
+        "fn": 386,
+        "tn": 2000,
+        "recall": 0.3566666666666667,
+        "false_positive_rate": 0.047619047619047616,
+        "f1": 0.4682713347921225
+      }
+    ],
+    "calibration_scope": "Final-model retrospective window cross-fit. Normal-validation constraint reduces false alarms but loses hazards; not an approved replacement policy or independent validation.",
+    "localization_scope": "Fixed normal-validation pixel p99.9 versus p99.5 on identical maps; image-level scores and decisions are unchanged. Report precision and recall together.",
+    "gpu_status": "GPU evaluation awaits verification: a CPU/GPU clean-score discrepancy is under investigation. Completed calibration and clean scores are retained; robustness results are not yet accepted."
+  },
   "deployed_temporal": {
     "rows": [
       {
@@ -5872,7 +6045,7 @@
     "evaluation_review/protocol.json": "ed42c5e1f3992c7a4a7b3ccdbb39644f4d1987a01a01f96a96170096e9594a30",
     "evaluation_review/run.json": "2974ae6928cf6aaa8f00d53496ccb5b9a36d60a61e331d72273beebe6a6961dc"
   },
-  "archive_sha256": "9a37cad5d9f2586b2fabcb83724e3a34dbb546f80c53f8427436099d4289e59c",
+  "archive_sha256": "e2df4219f600071eb07b9fdce3b156c816e1b8f8899af174df6de2849be01b0f",
   "scope": "Original Corridors v1; retrospective evaluation on previously examined frames",
   "pending": "Expanded model recovered and integrated. Independent validation and final report pending."
 }

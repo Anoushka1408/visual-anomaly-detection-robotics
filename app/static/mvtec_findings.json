@@ -1116,6 +1116,98 @@
     ],
     "deployed": false
   },
+  "localization_refinement": {
+    "rows": [
+      {
+        "category": "bottle",
+        "before": {
+          "category": "bottle",
+          "pixel_average_precision": 0.7696231030607039,
+          "pixel_auroc": 0.9807662902488166,
+          "aupro05": 0.6522523958958026,
+          "pixel_threshold": 27.19293212890625,
+          "image_threshold": 32.14680547714233,
+          "pixel_precision": 0.32200600281613595,
+          "pixel_recall": 0.9991472645396187,
+          "pixel_iou": 0.32191753334753365,
+          "background_false_positive_rate": 0.17102462470446564,
+          "cropped_out_defects": 0
+        },
+        "after": {
+          "category": "bottle",
+          "pixel_average_precision": 0.7696231030607039,
+          "pixel_auroc": 0.9807662902488166,
+          "aupro05": 0.6522523958958026,
+          "pixel_threshold": 28.954124450683594,
+          "image_threshold": 32.14680547714233,
+          "pixel_precision": 0.38326307468561865,
+          "pixel_recall": 0.995672447382709,
+          "pixel_iou": 0.3826256968155743,
+          "background_false_positive_rate": 0.1302526964832904,
+          "cropped_out_defects": 0
+        }
+      },
+      {
+        "category": "cable",
+        "before": {
+          "category": "cable",
+          "pixel_average_precision": 0.6533476911203487,
+          "pixel_auroc": 0.9756964406188071,
+          "aupro05": 0.6062454556854152,
+          "pixel_threshold": 41.89377212524414,
+          "image_threshold": 46.88000335693359,
+          "pixel_precision": 0.4131251978474201,
+          "pixel_recall": 0.8879486307195101,
+          "pixel_iou": 0.39265499539291826,
+          "background_false_positive_rate": 0.04913663439812882,
+          "cropped_out_defects": 0
+        },
+        "after": {
+          "category": "cable",
+          "pixel_average_precision": 0.6533476911203487,
+          "pixel_auroc": 0.9756964406188071,
+          "aupro05": 0.6062454556854152,
+          "pixel_threshold": 43.43611145019531,
+          "image_threshold": 46.88000335693359,
+          "pixel_precision": 0.49815816699725207,
+          "pixel_recall": 0.80366558938595,
+          "pixel_iou": 0.4441102344626628,
+          "background_false_positive_rate": 0.03153760908024728,
+          "cropped_out_defects": 0
+        }
+      },
+      {
+        "category": "carpet",
+        "before": {
+          "category": "carpet",
+          "pixel_average_precision": 0.6082051665481059,
+          "pixel_auroc": 0.9877285701513823,
+          "aupro05": 0.6985437573200127,
+          "pixel_threshold": 26.832260131835938,
+          "image_threshold": 29.439353466033936,
+          "pixel_precision": 0.09507853702595975,
+          "pixel_recall": 0.997308580046829,
+          "pixel_iou": 0.09505414738126174,
+          "background_false_positive_rate": 0.19809215799238372,
+          "cropped_out_defects": 0
+        },
+        "after": {
+          "category": "carpet",
+          "pixel_average_precision": 0.6082051665481059,
+          "pixel_auroc": 0.9877285701513823,
+          "aupro05": 0.6985437573200127,
+          "pixel_threshold": 27.887508392333984,
+          "image_threshold": 29.439353466033936,
+          "pixel_precision": 0.13019103148290298,
+          "pixel_recall": 0.9963420019831516,
+          "pixel_iou": 0.130128831591709,
+          "background_false_positive_rate": 0.13891865882769064,
+          "cropped_out_defects": 0
+        }
+      }
+    ],
+    "scope": "Fixed normal-validation pixel p99.9 versus p99.5 on identical maps; image-level scores and decisions are unchanged. Report precision and recall together."
+  },
   "published_reference": {
     "rows": [
       {
