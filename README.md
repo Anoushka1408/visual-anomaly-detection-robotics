@@ -130,10 +130,22 @@ To render new scenario evidence without writing a report:
 python -m experiments.presentation --checkpoint results/_work/deployed/model.ckpt --output results/_work/new_presentation
 ```
 
-Use a fresh output directory. `scripts/colab.ipynb` rebuilds the 2,400-image model
-from the frozen code/data bundles and saves the checkpoint to Google Drive before
-evaluation. Keep at least 500 MB free in Drive. It is a recovery workflow, not
-required for normal dashboard use. Returned weights must pass local parity checks.
+Use a fresh output directory. `scripts/colab.ipynb` runs the final-model calibration
+and robustness evaluation from its paired `colab_final_evaluation.zip`. The bundle
+contains the existing checkpoint and verified images; no Zenodo download or model
+training is needed. It checks GPU availability before upload, saves score caches
+to Drive, and keeps temporary corrupted images in Colab storage. Keep at least
+200 MB free in Drive. The final cell saves the results ZIP to Drive before downloading.
+The earlier checkpoint-recovery notebook is preserved inside the evidence archive.
+
+The completed final-model CPU benchmark measures a median 1.17 s and p95 1.53 s
+per frame over 30 normal validation images, excluding HTTP upload. This is not a
+real-time robot-control demonstration. A fixed normal-validation pixel-p99.9
+candidate improves MVTec mask IoU for all three categories relative to p99.5, but
+reduces cable pixel recall. Both policies and their costs are shown in the dashboard.
+The current model's retrospective HALT-F1 cross-fit reduces false stops but loses
+substantial hazard recall; it has not replaced the live policy. Full final-model
+robustness and target-release normal-validation calibration await verified GPU results.
 
 ## Scope and remaining research limitations
 
