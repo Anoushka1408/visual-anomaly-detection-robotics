@@ -368,7 +368,41 @@ interface DeployedTemporal {
     onsets: number;
   }[];
 }
+interface LocalizationPolicyMetrics {
+  pixel_iou: number;
+  pixel_precision: number;
+  pixel_recall: number;
+  background_false_positive_rate: number;
+}
+interface LocalizationRefinement {
+  rows: {
+    category: string;
+    before: LocalizationPolicyMetrics;
+    after: LocalizationPolicyMetrics;
+  }[];
+  scope: string;
+}
+interface FinalEvaluation {
+  runtime: {
+    samples: number;
+    timings: { frame_pipeline_ms: { p50: number; p95: number } };
+    peak_sampled_process_rss_bytes: number;
+  };
+  policies: {
+    rule: string;
+    recall: number;
+    false_positive_rate: number;
+    f1: number;
+    tp: number;
+    fp: number;
+    fn: number;
+    tn: number;
+  }[];
+  calibration_scope: string;
+  gpu_status: string;
+}
 interface FindingsData {
+  final_evaluation?: FinalEvaluation;
   deployed_temporal?: DeployedTemporal;
   evaluation_review?: EvaluationReview;
   alarm_budget: AlarmBudgetData | null;
@@ -871,6 +905,7 @@ function AppearanceFindings({
 
 function IndustrialFindings() {
   const [data, setData] = useState<{
+    localization_refinement?: LocalizationRefinement;
     published_reference?: PublishedIndustrial;
     localization?: LocalizationData;
     pooling?: PoolingData;
@@ -1011,6 +1046,50 @@ function IndustrialFindings() {
     ),
     data.localization
       ? h(LocalisationFindings, { data: data.localization, category })
+      : null,
+    data.localization_refinement
+      ? h(
+          "section",
+          { className: "localization-refinement" },
+          h(
+            "h3",
+            null,
+            "Can a stricter normal-only threshold improve the mask?",
+          ),
+          h(EvidenceTable, {
+            headers: [
+              "Pixel policy",
+              "IoU",
+              "Precision",
+              "Recall",
+              "Background false positives",
+            ],
+            rows: data.localization_refinement.rows
+              .filter((r) => r.category === category)
+              .flatMap((r) => [
+                [
+                  "Original p99.5",
+                  percent(r.before.pixel_iou),
+                  percent(r.before.pixel_precision),
+                  percent(r.before.pixel_recall),
+                  percent(r.before.background_false_positive_rate),
+                ],
+                [
+                  "Fixed p99.9 candidate",
+                  percent(r.after.pixel_iou),
+                  percent(r.after.pixel_precision),
+                  percent(r.after.pixel_recall),
+                  percent(r.after.background_false_positive_rate),
+                ],
+              ]),
+          }),
+          h(
+            "p",
+            { className: "note" },
+            data.localization_refinement.scope +
+              " The candidate improves mask overlap in all three categories, but cable pixel recall falls. This is a precision?recall trade-off, not perfect segmentation.",
+          ),
+        )
       : null,
     data.pooling ? h(PoolingFindings, { data: data.pooling, category }) : null,
     h(
@@ -1891,11 +1970,31 @@ function EvaluationFindings({ data }: { data: EvaluationReview }) {
   );
 }
 
-function DeployedTemporalFindings({ data }: { data: DeployedTemporal }) {
+function DeployedTemporalFindings({
+  data,
+  review,
+}: {
+  data: DeployedTemporal;
+  review?: FinalEvaluation;
+}) {
   return h(
     "article",
     { className: "card deployed-temporal" },
     h("h2", null, "Does the deployed policy transfer to sequence data?"),
+    review
+      ? h(
+          "p",
+          { className: "note" },
+          "Final-model CPU frame pipeline: median " +
+            (review.runtime.timings.frame_pipeline_ms.p50 / 1000).toFixed(2) +
+            " s; p95 " +
+            (review.runtime.timings.frame_pipeline_ms.p95 / 1000).toFixed(2) +
+            " s across " +
+            review.runtime.samples +
+            " normal validation images. Includes model inference, heatmap and decision processing; excludes HTTP upload. Not real-time robot control.",
+        )
+      : null,
+
     h(
       "p",
       null,
@@ -1924,6 +2023,31 @@ function DeployedTemporalFindings({ data }: { data: DeployedTemporal }) {
         String(r.false_halt_episodes),
       ]),
     }),
+    review
+      ? h(
+          "section",
+          { className: "final-calibration" },
+          h("h3", null, "Retrospective HALT-F1 calibration: not adopted"),
+          h(EvidenceTable, {
+            headers: [
+              "Policy",
+              "Recall",
+              "False-positive rate",
+              "F1",
+              "TP / FP / FN / TN",
+            ],
+            rows: review.policies.map((r) => [
+              r.rule,
+              percent(r.recall),
+              percent(r.false_positive_rate),
+              percent(r.f1),
+              [r.tp, r.fp, r.fn, r.tn].join(" / "),
+            ]),
+          }),
+          h("p", { className: "note" }, review.calibration_scope),
+          h("p", { className: "callout" }, review.gpu_status),
+        )
+      : null,
     h("p", { className: "note" }, data.interpretation),
     h(
       "p",
@@ -2318,7 +2442,10 @@ function CorridorFindings() {
       ? h(GrowthFindings, { data: data.training_growth })
       : null,
     data.deployed_temporal
-      ? h(DeployedTemporalFindings, { data: data.deployed_temporal })
+      ? h(DeployedTemporalFindings, {
+          data: data.deployed_temporal,
+          review: data.final_evaluation,
+        })
       : null,
     h(ResearchScenes),
     h(

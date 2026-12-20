@@ -324,6 +324,35 @@ function IndustrialFindings() {
         percent(primary.aupro) +
         " (FPR limit 0.30). Pixel ranking and region overlap describe localisation, not the image-level flag."), h("div", { className: "table-scroll" }, h("table", null, h("thead", null, h("tr", null, ["Policy", "Recall", "False alarms", "F1", "TP / FP / FN / TN"].map((t) => h("th", { key: t }, t)))), h("tbody", null, rows.map((r) => h("tr", { key: r.policy }, h("td", null, r.policy), h("td", null, percent(r.recall)), h("td", null, percent(r.false_positive_rate)), h("td", null, percent(r.f1)), h("td", null, [r.tp, r.fp, r.fn, r.tn].join(" / "))))))), h("p", { className: "callout" }, "Fixed p99 candidate, selected from normal validation only. Carpet: three fewer false alarms but one additional missed defect. Cable: three fewer false alarms but eight additional misses. Bottle: unchanged. No policy is automatically deployed."), data.localization
         ? h(LocalisationFindings, { data: data.localization, category })
+        : null, data.localization_refinement
+        ? h("section", { className: "localization-refinement" }, h("h3", null, "Can a stricter normal-only threshold improve the mask?"), h(EvidenceTable, {
+            headers: [
+                "Pixel policy",
+                "IoU",
+                "Precision",
+                "Recall",
+                "Background false positives",
+            ],
+            rows: data.localization_refinement.rows
+                .filter((r) => r.category === category)
+                .flatMap((r) => [
+                [
+                    "Original p99.5",
+                    percent(r.before.pixel_iou),
+                    percent(r.before.pixel_precision),
+                    percent(r.before.pixel_recall),
+                    percent(r.before.background_false_positive_rate),
+                ],
+                [
+                    "Fixed p99.9 candidate",
+                    percent(r.after.pixel_iou),
+                    percent(r.after.pixel_precision),
+                    percent(r.after.pixel_recall),
+                    percent(r.after.background_false_positive_rate),
+                ],
+            ]),
+        }), h("p", { className: "note" }, data.localization_refinement.scope +
+            " The candidate improves mask overlap in all three categories, but cable pixel recall falls. This is a precision?recall trade-off, not perfect segmentation."))
         : null, data.pooling ? h(PoolingFindings, { data: data.pooling, category }) : null, h("details", null, h("summary", null, "Defect types and corruption failures"), h("p", null, "Standard p95: flagged / total for each test type; 'good' flags are false alarms."), h("ul", null, data.defects
         .filter((r) => r.category === category && r.policy === "p95")
         .map((r) => h("li", { key: r.defect }, r.defect + ": " + r.flagged + " / " + r.images))), h("div", { className: "table-scroll" }, h("table", null, h("thead", null, h("tr", null, ["Condition (p95)", "AUROC", "Recall", "False alarms"].map((t) => h("th", { key: t }, t)))), h("tbody", null, data.conditions
@@ -630,8 +659,16 @@ function EvaluationFindings({ data }) {
     }), h("p", { className: "note" }, data.difficulty_note +
         " Groups are descriptive, not new training or threshold-selection data."));
 }
-function DeployedTemporalFindings({ data }) {
-    return h("article", { className: "card deployed-temporal" }, h("h2", null, "Does the deployed policy transfer to sequence data?"), h("p", null, data.frames.toLocaleString() +
+function DeployedTemporalFindings({ data, review, }) {
+    return h("article", { className: "card deployed-temporal" }, h("h2", null, "Does the deployed policy transfer to sequence data?"), review
+        ? h("p", { className: "note" }, "Final-model CPU frame pipeline: median " +
+            (review.runtime.timings.frame_pipeline_ms.p50 / 1000).toFixed(2) +
+            " s; p95 " +
+            (review.runtime.timings.frame_pipeline_ms.p95 / 1000).toFixed(2) +
+            " s across " +
+            review.runtime.samples +
+            " normal validation images. Includes model inference, heatmap and decision processing; excludes HTTP upload. Not real-time robot control.")
+        : null, h("p", null, data.frames.toLocaleString() +
         " frames in " +
         data.windows +
         " existing windows. Same deployed 2,400-image model and unchanged v1 thresholds; v3.1 sequence data. No additional fitting or threshold tuning."), h(EvidenceTable, {
@@ -653,7 +690,24 @@ function DeployedTemporalFindings({ data }) {
             percent(r.halt_f1),
             String(r.false_halt_episodes),
         ]),
-    }), h("p", { className: "note" }, data.interpretation), h("p", { className: "note" }, data.scope +
+    }), review
+        ? h("section", { className: "final-calibration" }, h("h3", null, "Retrospective HALT-F1 calibration: not adopted"), h(EvidenceTable, {
+            headers: [
+                "Policy",
+                "Recall",
+                "False-positive rate",
+                "F1",
+                "TP / FP / FN / TN",
+            ],
+            rows: review.policies.map((r) => [
+                r.rule,
+                percent(r.recall),
+                percent(r.false_positive_rate),
+                percent(r.f1),
+                [r.tp, r.fp, r.fn, r.tn].join(" / "),
+            ]),
+        }), h("p", { className: "note" }, review.calibration_scope), h("p", { className: "callout" }, review.gpu_status))
+        : null, h("p", { className: "note" }, data.interpretation), h("p", { className: "note" }, data.scope +
         ". Sampled-frame delays are not seconds or measured robot stopping times."));
 }
 function Findings() {
@@ -830,7 +884,10 @@ function CorridorFindings() {
         : null, data.training_growth
         ? h(GrowthFindings, { data: data.training_growth })
         : null, data.deployed_temporal
-        ? h(DeployedTemporalFindings, { data: data.deployed_temporal })
+        ? h(DeployedTemporalFindings, {
+            data: data.deployed_temporal,
+            review: data.final_evaluation,
+        })
         : null, h(ResearchScenes), h("p", { className: "population-summary" }, "The 600-image PatchCore 512px control flags " +
         Math.round(pc.recall * data.hazard_frames).toLocaleString() +
         " of " +

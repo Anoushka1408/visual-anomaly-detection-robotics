@@ -114,6 +114,8 @@ def main():
             expect(page.locator(".evaluation-review")).to_contain_text("1181")
             expect(page.locator(".deployed-temporal")).to_contain_text("61.0%")
             expect(page.locator(".deployed-temporal")).to_contain_text("Five of six")
+            expect(page.locator(".deployed-temporal")).to_contain_text("median 1.17 s")
+            expect(page.locator(".final-calibration")).to_contain_text("not adopted")
             expect(page.locator(".growth-findings")).to_contain_text("654 additional")
             expect(page.locator(".appearance-controls")).to_contain_text(
                 "Colour histogram nearest normal"
@@ -248,6 +250,9 @@ def main():
                 "MVTec: detect defects"
             )
             expect(page.locator(".localisation-findings")).to_contain_text("Up to 1%")
+            expect(page.locator(".localization-refinement")).to_contain_text(
+                "Fixed p99.9 candidate"
+            )
             page.locator(".localisation-image").scroll_into_view_if_needed()
             page.wait_for_function(
                 "() => {const img=document.querySelector('.localisation-image');return img && img.complete && img.naturalWidth > 0;}"
