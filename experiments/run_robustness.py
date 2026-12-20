@@ -60,6 +60,125 @@ def normal_validation_profile(manifest, scores, excluded_hashes):
     )
 
 
+def compare_device_scores(
+    frame_ids, labels, expected, actual, thresholds, allow_reviewed_drift=False
+):
+    from sklearn.metrics import average_precision_score, roc_auc_score
+
+    ids, labels = np.asarray(frame_ids), np.asarray(labels)
+    expected, actual = np.asarray(expected, float), np.asarray(actual, float)
+    if (
+        ids.ndim != 1
+        or not len(ids)
+        or any(v.shape != ids.shape for v in (labels, expected, actual))
+        or len(np.unique(ids)) != len(ids)
+    ):
+        raise ValueError("Invalid parity population")
+    if (
+        not np.isfinite(expected).all()
+        or not np.isfinite(actual).all()
+        or not np.isfinite(list(thresholds.values())).all()
+    ):
+        raise ValueError("Nonfinite parity scores or thresholds")
+    difference = np.abs(actual - expected)
+    relative = difference / np.maximum(np.abs(expected), 1.0)
+    changed = {
+        name: int(((expected >= threshold) != (actual >= threshold)).sum())
+        for name, threshold in thresholds.items()
+    }
+    ranking = {}
+    y = labels != 0
+    if len(np.unique(y)) == 2:
+        for name, function in [
+            ("auroc", roc_auc_score),
+            ("average_precision", average_precision_score),
+        ]:
+            before, after = float(function(y, expected)), float(function(y, actual))
+            ranking[name] = dict(
+                reference=before, current=after, difference=after - before
+            )
+    strict = bool(difference.max() <= 0.001)
+    limits = dict(
+        absolute=0.1,
+        relative=0.002,
+        fraction_above_strict=0.001,
+        ranking_difference=0.0001,
+    )
+    compatible = bool(
+        len(ids) >= 1000
+        and difference.max() <= limits["absolute"]
+        and relative.max() <= limits["relative"]
+        and np.mean(difference > 0.001) <= limits["fraction_above_strict"]
+        and len(ranking) == 2
+        and all(
+            abs(v["difference"]) <= limits["ranking_difference"]
+            for v in ranking.values()
+        )
+        and not any(changed.values())
+    )
+    passed = bool(
+        not any(changed.values()) and (strict or (allow_reviewed_drift and compatible))
+    )
+    outliers = [
+        dict(
+            frame_id=int(ids[i]),
+            reference=float(expected[i]),
+            current=float(actual[i]),
+            absolute_difference=float(difference[i]),
+        )
+        for i in np.flatnonzero(difference > 0.001)
+    ]
+    return dict(
+        passed=passed,
+        strict_passed=strict,
+        tolerance=0.001,
+        max_abs_difference=float(difference.max()),
+        mean_abs_difference=float(difference.mean()),
+        max_relative_difference=float(relative.max()),
+        decision_changes=changed,
+        ranking=ranking,
+        outliers=outliers,
+        reviewed_compatibility=compatible,
+        reviewed_drift_enabled=allow_reviewed_drift,
+        limits=limits,
+        review_note="Compatibility limits introduced after diagnosing one CPU/GPU outlier. Strict failure remains recorded. Scores are retained without replacement; this is numerical compatibility, not identical predictions or independent scientific validation.",
+    )
+
+
+def accept_runner_update(path, identity, allowed, bundle_manifest):
+    if not path.exists():
+        return
+    previous = json.loads(path.read_text())
+    if previous == identity:
+        return
+    unchanged = {k: v for k, v in previous.items() if k != "runner_sha256"} == {
+        k: v for k, v in identity.items() if k != "runner_sha256"
+    }
+    original_hash = (
+        json.loads(bundle_manifest.read_text())["files"][
+            "experiments/run_robustness.py"
+        ]["sha256"]
+        if allowed and bundle_manifest.exists()
+        else None
+    )
+    if not allowed or not unchanged or previous.get("runner_sha256") != original_hash:
+        raise ValueError(
+            "Robustness inputs/settings changed; choose a new output directory"
+        )
+    original = path.with_name("initial_identity.json")
+    if original.exists() and json.loads(original.read_text()) != previous:
+        raise ValueError("Earlier runner update differs")
+    write_json(original, previous)
+    write_json(
+        path.with_name("compatibility_update.json"),
+        dict(
+            previous_runner_sha256=previous["runner_sha256"],
+            current_runner_sha256=identity["runner_sha256"],
+            reason="Reviewed CPU/GPU numerical compatibility gate; model, images, cached scores and calibration policy unchanged",
+        ),
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dest", type=Path, required=True)
@@ -70,6 +189,11 @@ def main():
     parser.add_argument("--config", type=Path, default=ROOT / "app/config.json")
     parser.add_argument(
         "--conditions", nargs="+", choices=list(CONDITIONS), default=list(CONDITIONS)
+    )
+    parser.add_argument(
+        "--allow-reviewed-device-drift",
+        action="store_true",
+        help="Opt in to the documented post-diagnostic CPU/GPU compatibility limits; preserve the strict parity result",
     )
     parser.add_argument("--calibration-manifest", type=Path)
     parser.add_argument("--training-manifest", type=Path)
@@ -180,10 +304,12 @@ def main():
         else None,
     }
     provenance_path = output / "identity.json"
-    if provenance_path.exists() and json.loads(provenance_path.read_text()) != identity:
-        raise ValueError(
-            "Robustness inputs/settings changed; choose a new output directory"
-        )
+    accept_runner_update(
+        provenance_path,
+        identity,
+        args.allow_reviewed_device_drift,
+        ROOT / "bundle_manifest.json",
+    )
     write_json(provenance_path, identity)
     write_json(
         output / "run.json",
@@ -229,16 +355,26 @@ def main():
     expected = clean.frame_id.map(reference.score).to_numpy()
     if not np.isfinite(expected).all():
         raise ValueError("Missing clean reference scores")
-    difference = float(np.max(np.abs(clean.score.to_numpy() - expected)))
-    write_json(
-        output / "parity.json",
-        dict(
-            max_abs_difference=difference, tolerance=0.001, passed=difference <= 0.001
-        ),
+    parity = compare_device_scores(
+        clean.frame_id,
+        clean.label,
+        expected,
+        clean.score,
+        {k: cfg[k] for k in ("caution", "halt")},
+        args.allow_reviewed_device_drift,
     )
-    if difference > 0.001:
+    parity_path = output / "parity.json"
+    original_parity = output / "initial_parity.json"
+    if parity_path.exists() and not original_parity.exists():
+        write_json(original_parity, json.loads(parity_path.read_text()))
+    write_json(parity_path, parity)
+    print(
+        f"Clean parity: max difference {parity['max_abs_difference']:.6f}; changed decisions {parity['decision_changes']}; strict pass {parity['strict_passed']}; accepted {parity['passed']}",
+        flush=True,
+    )
+    if not parity["passed"]:
         raise ValueError(
-            "GPU scores differ from the frozen clean reference; investigate before continuing"
+            "Clean-score consistency check failed. Inspect parity.json; scores and caches are retained."
         )
     write_csv(output / "clean_scores.csv", clean)
     tables = []

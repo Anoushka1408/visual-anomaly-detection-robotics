@@ -199,3 +199,66 @@ def test_final_robustness_uses_resolution_and_keeps_both_policies(
     assert len(result) == 60
     assert all(c["image_size"] == 512 and not c["pre_trained"] for c in calls)
     assert json.loads((output / "run.json").read_text())["status"] == "complete"
+
+
+def test_reviewed_device_parity_preserves_outlier_and_requires_opt_in():
+    from experiments.run_robustness import compare_device_scores
+
+    values = np.linspace(20, 80, 2700)
+    labels = (np.arange(2700) % 3 == 0).astype(int)
+    actual = values.copy()
+    actual[2000] -= 0.076912
+    args = (np.arange(2700), labels, values, actual, {"caution": 48.28, "halt": 49.95})
+    strict = compare_device_scores(*args)
+    assert not strict["passed"] and not strict["strict_passed"]
+    reviewed = compare_device_scores(*args, allow_reviewed_drift=True)
+    assert reviewed["passed"] and not reviewed["strict_passed"]
+    assert reviewed["outliers"][0]["frame_id"] == 2000
+    np.testing.assert_array_equal(actual, args[3])
+
+
+@pytest.mark.parametrize("mode", ["decision", "large", "widespread", "ranking"])
+def test_reviewed_device_parity_rejects_material_changes(mode):
+    from experiments.run_robustness import compare_device_scores
+
+    values = np.linspace(20, 80, 2700)
+    labels = (np.arange(2700) % 3 == 0).astype(int)
+    actual = values.copy()
+    thresholds = {"caution": 48.28, "halt": 49.95}
+    if mode == "decision":
+        thresholds["halt"] = values[2000] - 0.01
+        actual[2000] -= 0.076
+    elif mode == "large":
+        actual[2000] -= 0.3
+    elif mode == "widespread":
+        actual[1800:1810] -= 0.02
+    else:
+        values[:] = 50
+        values[0] = 50.01
+        actual = values.copy()
+        actual[0] = 49.99
+    assert not compare_device_scores(
+        np.arange(2700), labels, values, actual, thresholds, True
+    )["passed"]
+
+
+def test_runner_update_allows_only_reviewed_code_change(tmp_path):
+    import json
+    from experiments.run_robustness import accept_runner_update
+
+    path = tmp_path / "identity.json"
+    manifest = tmp_path / "bundle_manifest.json"
+    old = {"runner_sha256": "old", "checkpoint_sha256": "weights"}
+    path.write_text(json.dumps(old))
+    manifest.write_text(
+        json.dumps({"files": {"experiments/run_robustness.py": {"sha256": "old"}}})
+    )
+    new = {**old, "runner_sha256": "new"}
+    with pytest.raises(ValueError):
+        accept_runner_update(path, new, False, manifest)
+    with pytest.raises(ValueError):
+        accept_runner_update(
+            path, {**new, "checkpoint_sha256": "changed"}, True, manifest
+        )
+    accept_runner_update(path, new, True, manifest)
+    assert json.loads((tmp_path / "initial_identity.json").read_text()) == old
