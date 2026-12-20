@@ -226,7 +226,7 @@ def defect_size_band(fraction):
     return "over_5_percent"
 
 
-def localization_review(archive, output, cache_root, root):
+def localization_review(archive, output, cache_root, root, pixel_percentile=99.5):
     """Measure size and mask quality using preserved maps; no model refitting."""
     import io, zipfile
     from sklearn.metrics import average_precision_score
@@ -236,7 +236,7 @@ def localization_review(archive, output, cache_root, root):
     protocol = dict(
         categories=["bottle", "cable", "carpet"],
         area_bands=[0.01, 0.05],
-        pixel_percentile=99.5,
+        pixel_percentile=pixel_percentile,
         pixel_threshold="Pooled normal validation pixels only",
         image_policy="Archived normal validation p95",
         region_metric="AUPRO integrated to background FPR 0.05",
@@ -288,7 +288,7 @@ def localization_review(archive, output, cache_root, root):
             val_scores, val_maps = load(
                 "validation", int((manifest.split == "val").sum())
             )
-            pixel_threshold = float(np.percentile(val_maps, 99.5))
+            pixel_threshold = float(np.percentile(val_maps, pixel_percentile))
             image_threshold = float(np.percentile(val_scores, 95))
             freeze(
                 output / f"{category}_policy.json",
@@ -405,7 +405,7 @@ def localization_review(archive, output, cache_root, root):
             categories=summaries,
             size_groups=groups,
             cache_hashes=cache_hashes,
-            limitations="Fixed pretrained PatchCore; three categories. Defect areas and pixel metrics refer to evaluated 224px crops. Size groups are descriptive and may have few samples. Normal-validation pixel p99.5 is not test-optimised. No robot localisation claim.",
+            limitations="Fixed pretrained PatchCore; three categories. Defect areas and pixel metrics refer to evaluated 224px crops. Size groups are descriptive and may have few samples. Normal-validation pixel percentile is fixed before scoring test masks; not test-optimised. No robot localisation claim.",
         ),
     )
     print(pd.DataFrame(summaries).to_string(index=False), flush=True)
@@ -662,6 +662,9 @@ def main():
         default=Path("results/_work/previous/mvtec_reference"),
     )
     parser.add_argument("--localization-review", action="store_true")
+    parser.add_argument(
+        "--pixel-percentile", type=float, choices=[99.5, 99.9], default=99.5
+    )
     parser.add_argument("--pooling-review", action="store_true")
     parser.add_argument("--localization-examples", action="store_true")
     parser.add_argument("--assets", type=Path, default=Path("app/static/images"))
@@ -675,7 +678,9 @@ def main():
         pooling_review(args.archive, args.output, args.cache_root)
         return
     if args.localization_review:
-        localization_review(args.archive, args.output, args.cache_root, args.root)
+        localization_review(
+            args.archive, args.output, args.cache_root, args.root, args.pixel_percentile
+        )
         return
     if args.review:
         review(args.archive, args.output, args.cache_root)

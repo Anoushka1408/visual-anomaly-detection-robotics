@@ -26,6 +26,40 @@ from experiments.temporal import evaluate
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def validate_calibration_manifest(manifest, excluded_hashes):
+    if manifest.empty or not {"frame_id", "label", "sha256"}.issubset(manifest):
+        raise ValueError("Need a declared normal-validation manifest")
+    if (
+        manifest.frame_id.duplicated().any()
+        or manifest.sha256.duplicated().any()
+        or not manifest.label.eq(0).all()
+    ):
+        raise ValueError("Calibration requires distinct normal frames only")
+    if set(manifest.sha256) & set(excluded_hashes):
+        raise ValueError("Calibration overlaps training or evaluation content")
+
+
+def normal_validation_profile(manifest, scores, excluded_hashes):
+    validate_calibration_manifest(manifest, excluded_hashes)
+    if set(scores) != set(manifest.frame_id):
+        raise ValueError("Calibration scores do not match declared frames")
+    values = np.asarray([scores[int(i)] for i in manifest.frame_id], dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError("Nonfinite calibration scores")
+    caution, halt = np.percentile(values, [90, 95])
+    if halt <= caution:
+        raise ValueError("Calibration scores do not support distinct thresholds")
+    return dict(
+        caution=float(caution),
+        halt=float(halt),
+        frames=len(values),
+        policy="v3_normal_validation",
+        objective="Fixed normal-validation p90/p95; no anomaly-label tuning",
+        deployment_ready=False,
+        scope="Target-release calibration study; not untouched-recording validation",
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dest", type=Path, required=True)
@@ -37,6 +71,11 @@ def main():
     parser.add_argument(
         "--conditions", nargs="+", choices=list(CONDITIONS), default=list(CONDITIONS)
     )
+    parser.add_argument("--calibration-manifest", type=Path)
+    parser.add_argument("--training-manifest", type=Path)
+    parser.add_argument("--work-dir", type=Path)
+    parser.add_argument("--device", choices=["auto", "cpu", "gpu"], default="auto")
+    parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--chunk-size", type=int, default=128)
     parser.add_argument("--seed", type=int, default=0)
@@ -48,15 +87,28 @@ def main():
     args = parser.parse_args()
     if args.batch < 1 or args.chunk_size < 1 or not 0 < args.burst_length < args.period:
         parser.error("Invalid batch/chunk size or burst schedule")
+    if args.threads < 1 or (args.calibration_manifest and not args.training_manifest):
+        parser.error(
+            "Calibration requires training membership; threads must be positive"
+        )
     cfg = json.loads(args.config.read_text())
+    image_size = cfg.get("image_size", 256)
+    if image_size not in (256, 512):
+        parser.error("Unsupported model resolution")
     checkpoint = Path(cfg["ckpt"])
     source_run = json.loads((args.source / "run.json").read_text())
     checkpoint_hash = sha256(checkpoint)
-    if checkpoint_hash != source_run["checkpoint_sha256"]:
+    if checkpoint_hash != source_run["checkpoint_sha256"] or checkpoint_hash != cfg.get(
+        "checkpoint_sha256", checkpoint_hash
+    ):
         raise ValueError("Checkpoint differs from the clean experiment")
+    if any(cfg[key] != source_run[key] for key in ("caution", "halt")):
+        raise ValueError("Source thresholds differ from the frozen clean experiment")
     manifest = pd.read_csv(args.source / "manifest.csv")
     if sha256(args.source / "manifest.csv") != source_run["manifest_sha256"]:
         raise ValueError("Clean manifest has changed")
+    if image_size != source_run.get("image_size", 256):
+        raise ValueError("Resolution differs from the clean experiment")
     step = source_run["step"]
     validate_sequences(manifest, step)
     # Separate smoke output cannot overwrite complete experimental results.
@@ -64,38 +116,48 @@ def main():
     if args.smoke:
         manifest = manifest.iloc[:: max(1, len(manifest) // 12)].head(12).copy()
     output.mkdir(parents=True, exist_ok=True)
-    model_version = version("anomalib")
+    work = args.work_dir or output / "_work"
+    model_version = json.dumps(
+        dict(
+            image_size=image_size,
+            versions={n: version(n) for n in ("anomalib", "torch", "torchvision")},
+        ),
+        sort_keys=True,
+    )
+    import torch
+
+    torch.set_num_threads(args.threads)
     predictor = None
 
     def factory():
         nonlocal predictor
         if predictor is None:
             predictor = PatchcorePredictor(
-                checkpoint, output / "_work/model", args.batch, 0
+                checkpoint,
+                work / "model",
+                args.batch,
+                0,
+                accelerator=args.device,
+                pre_trained=False,
+                image_size=image_size,
             )
         return predictor
 
     start = time.perf_counter()
-    # Validate the full content-addressed clean cache before reusing any baseline scores.
-    clean_cache = (
-        output / "clean_cache.json"
-        if args.smoke
-        else args.source / "sequence_cache.json"
-    )
-    clean_scores = score_cached(
-        manifest,
-        args.dest,
-        checkpoint,
-        clean_cache,
-        factory,
-        model_version,
-        args.chunk_size,
-    )
-    clean = manifest.copy()
-    clean["score"] = clean.frame_id.map(clean_scores)
     source_hashes = {
         str(r.frame_id): sha256(args.dest / r.path) for r in manifest.itertuples()
     }
+    calibration = (
+        pd.read_csv(args.calibration_manifest) if args.calibration_manifest else None
+    )
+    if calibration is not None:
+        for row in calibration.itertuples():
+            if sha256(args.dest / row.path) != row.sha256:
+                raise ValueError("Calibration image differs from frozen manifest")
+        excluded = set(source_hashes.values()) | set(
+            pd.read_csv(args.training_manifest).sha256
+        )
+        validate_calibration_manifest(calibration, excluded)
     identity = {
         "checkpoint_sha256": checkpoint_hash,
         "model_version": model_version,
@@ -108,6 +170,14 @@ def main():
         "period": args.period,
         "burst_length": args.burst_length,
         "smoke": args.smoke,
+        "image_size": image_size,
+        "conditions": args.conditions,
+        "calibration_manifest_sha256": sha256(args.calibration_manifest)
+        if args.calibration_manifest
+        else None,
+        "training_manifest_sha256": sha256(args.training_manifest)
+        if args.training_manifest
+        else None,
     }
     provenance_path = output / "identity.json"
     if provenance_path.exists() and json.loads(provenance_path.read_text()) != identity:
@@ -124,18 +194,71 @@ def main():
             "identity_sha256": sha256(provenance_path),
         },
     )
+    policies = {"source_v1": cfg}
+    if calibration is not None:
+        print(f"Scoring {len(calibration)} frozen normal validation images", flush=True)
+        calibration_scores = score_cached(
+            calibration,
+            args.dest,
+            checkpoint,
+            output / "calibration_cache.json",
+            factory,
+            model_version,
+            args.chunk_size,
+        )
+        profile = normal_validation_profile(calibration, calibration_scores, excluded)
+        profile.update(checkpoint_sha256=checkpoint_hash, image_size=image_size)
+        write_json(output / "adapted_profile.json", profile)
+        write_csv(
+            output / "calibration_scores.csv",
+            calibration.assign(score=calibration.frame_id.map(calibration_scores)),
+        )
+        policies["v3_normal_validation"] = profile
+    clean_scores = score_cached(
+        manifest,
+        args.dest,
+        checkpoint,
+        output / "clean_cache.json",
+        factory,
+        model_version,
+        args.chunk_size,
+    )
+    clean = manifest.copy()
+    clean["score"] = clean.frame_id.map(clean_scores)
+    reference = pd.read_csv(args.source / "scores.csv").set_index("frame_id")
+    expected = clean.frame_id.map(reference.score).to_numpy()
+    if not np.isfinite(expected).all():
+        raise ValueError("Missing clean reference scores")
+    difference = float(np.max(np.abs(clean.score.to_numpy() - expected)))
+    write_json(
+        output / "parity.json",
+        dict(
+            max_abs_difference=difference, tolerance=0.001, passed=difference <= 0.001
+        ),
+    )
+    if difference > 0.001:
+        raise ValueError(
+            "GPU scores differ from the frozen clean reference; investigate before continuing"
+        )
+    write_csv(output / "clean_scores.csv", clean)
     tables = []
     if not args.smoke:
-        baseline = evaluate(clean, cfg["caution"], cfg["halt"], step)
-        tables.append(
-            baseline.assign(condition="clean", schedule="clean", corrupted_frames=0)
-        )
+        for policy, profile in policies.items():
+            tables.append(
+                evaluate(clean, profile["caution"], profile["halt"], step).assign(
+                    policy=policy,
+                    condition="clean",
+                    schedule="clean",
+                    corrupted_frames=0,
+                )
+            )
+        write_csv(output / "comparison.csv", pd.concat(tables, ignore_index=True))
     for condition in args.conditions:
         print(f"Preparing {condition}: {len(manifest)} frames", flush=True)
         altered = manifest.copy()
         paths = []
         for row in manifest.itertuples():
-            path = output / "_work/images" / condition / f"{row.frame_id:06d}.png"
+            path = work / "images" / condition / f"{row.frame_id:06d}.png"
             path.parent.mkdir(parents=True, exist_ok=True)
             image = cv2.imread(str(args.dest / row.path))
             degraded = corrupt(image, condition, window_seed(row.window, args.seed))
@@ -154,7 +277,7 @@ def main():
             args.chunk_size,
         )
         # Only delete the exact generated paths inside this experiment workspace.
-        generated_root = (output / "_work/images").resolve()
+        generated_root = (work / "images").resolve()
         for generated in paths:
             target = Path(generated).resolve()
             if not target.is_relative_to(generated_root):
@@ -172,14 +295,16 @@ def main():
             scored["corrupted"] = mask
             validate_sequences(scored, step, require_scores=True)
             write_csv(output / f"{condition}_{schedule}_scores.csv", scored)
-            table = evaluate(scored, cfg["caution"], cfg["halt"], step)
-            tables.append(
-                table.assign(
-                    condition=condition,
-                    schedule=schedule,
-                    corrupted_frames=int(mask.sum()),
+            for policy, profile in policies.items():
+                table = evaluate(scored, profile["caution"], profile["halt"], step)
+                tables.append(
+                    table.assign(
+                        policy=policy,
+                        condition=condition,
+                        schedule=schedule,
+                        corrupted_frames=int(mask.sum()),
+                    )
                 )
-            )
         write_csv(output / "comparison.csv", pd.concat(tables, ignore_index=True))
         print(f"Completed {condition}", flush=True)
     if not args.smoke:
@@ -193,7 +318,9 @@ def main():
                 "windows": int(clean.window.nunique()),
                 "step": step,
                 "elapsed_seconds_this_invocation": time.perf_counter() - start,
-                "scope": "Exploratory paired corruption study; test-informed fixed thresholds; no policy selection.",
+                "scope": "Paired corruption study of a frozen model. Source and target-normal-validation policies are reported separately; no test-label threshold tuning.",
+                "image_size": image_size,
+                "policies": list(policies),
                 "occlusion": "Fixed location within each window; burst toggles visibility.",
                 "timing": "Sampled frames, not seconds. Model runtime is not a latency benchmark.",
                 "camera_health_guard": "Excluded: detector-score and per-frame-threshold decisions only.",

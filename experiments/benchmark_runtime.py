@@ -47,6 +47,8 @@ def main():
                 f"-m experiments.{name}" in command
                 for name in [
                     "run_robustness",
+                    "run_temporal",
+                    "run_public_calibration",
                     "run_mvtec",
                     "run_transfer",
                     "run_transfer_clip",
@@ -159,7 +161,10 @@ def main():
             "input_image_size": args.image_size,
             "requested_accelerator": args.accelerator,
             "normal_validation_only": args.normal_validation,
-            "decision_policy_note": "Existing application policy used only to measure execution cost; not calibrated for candidate model",
+            "decision_policy_note": "Current calibrated deployment profile"
+            if sha256(api.detector.ckpt) == api.CONFIG.get("checkpoint_sha256")
+            and args.image_size == api.CONFIG.get("image_size")
+            else "Timing-only candidate; not the calibrated deployment profile",
             "device": str(next(model.parameters()).device),
             "torch_threads": torch.get_num_threads(),
             "platform": platform.platform(),
