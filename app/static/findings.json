@@ -12555,6 +12555,104 @@
         "average_precision": 0.7424712292134225
       }
     ],
+    "per_class": [
+      {
+        "class_id": 1,
+        "name": "Water",
+        "hazard_frames": 469,
+        "baseline_detected": 339,
+        "candidate_detected": 363,
+        "baseline_recall": 0.7228144989339019,
+        "candidate_recall": 0.7739872068230277,
+        "recovered": 26,
+        "newly_missed": 2,
+        "remaining_misses": 106
+      },
+      {
+        "class_id": 2,
+        "name": "Class 2 (label naming unresolved)",
+        "hazard_frames": 1820,
+        "baseline_detected": 1508,
+        "candidate_detected": 1692,
+        "baseline_recall": 0.8285714285714286,
+        "candidate_recall": 0.9296703296703297,
+        "recovered": 186,
+        "newly_missed": 2,
+        "remaining_misses": 128
+      },
+      {
+        "class_id": 3,
+        "name": "Class 3 (label naming unresolved)",
+        "hazard_frames": 1658,
+        "baseline_detected": 1127,
+        "candidate_detected": 1217,
+        "baseline_recall": 0.6797346200241254,
+        "candidate_recall": 0.7340168878166465,
+        "recovered": 95,
+        "newly_missed": 5,
+        "remaining_misses": 441
+      },
+      {
+        "class_id": 4,
+        "name": "Defects",
+        "hazard_frames": 1727,
+        "baseline_detected": 1727,
+        "candidate_detected": 1727,
+        "baseline_recall": 1.0,
+        "candidate_recall": 1.0,
+        "recovered": 0,
+        "newly_missed": 0,
+        "remaining_misses": 0
+      },
+      {
+        "class_id": 5,
+        "name": "Hanging cable",
+        "hazard_frames": 284,
+        "baseline_detected": 133,
+        "candidate_detected": 184,
+        "baseline_recall": 0.46830985915492956,
+        "candidate_recall": 0.647887323943662,
+        "recovered": 51,
+        "newly_missed": 0,
+        "remaining_misses": 100
+      },
+      {
+        "class_id": 6,
+        "name": "Floor",
+        "hazard_frames": 667,
+        "baseline_detected": 509,
+        "candidate_detected": 578,
+        "baseline_recall": 0.7631184407796102,
+        "candidate_recall": 0.8665667166416792,
+        "recovered": 69,
+        "newly_missed": 0,
+        "remaining_misses": 89
+      },
+      {
+        "class_id": 7,
+        "name": "Human",
+        "hazard_frames": 1196,
+        "baseline_detected": 732,
+        "candidate_detected": 896,
+        "baseline_recall": 0.6120401337792643,
+        "candidate_recall": 0.7491638795986622,
+        "recovered": 165,
+        "newly_missed": 1,
+        "remaining_misses": 300
+      },
+      {
+        "class_id": 8,
+        "name": "Screws",
+        "hazard_frames": 559,
+        "baseline_detected": 460,
+        "candidate_detected": 532,
+        "baseline_recall": 0.8228980322003577,
+        "candidate_recall": 0.9516994633273703,
+        "recovered": 72,
+        "newly_missed": 0,
+        "remaining_misses": 27
+      }
+    ],
     "paired": [
       {
         "name": "All hazard classes",

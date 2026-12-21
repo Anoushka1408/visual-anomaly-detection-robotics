@@ -278,6 +278,16 @@ interface GrowthExample {
   }[];
 }
 interface GrowthData {
+  per_class: {
+    class_id: number;
+    name: string;
+    hazard_frames: number;
+    baseline_recall: number;
+    candidate_recall: number;
+    recovered: number;
+    newly_missed: number;
+    remaining_misses: number;
+  }[];
   examples: GrowthExample[];
   models: GrowthRow[];
   subsets: (GrowthRow & {
@@ -1302,6 +1312,41 @@ function GrowthFindings({ data }: { data: GrowthData }) {
         " previous misses recovered; " +
         paired.newly_missed +
         " previously detected frames now missed (600 to 2,400).",
+    ),
+    h(
+      "section",
+      { className: "all-hazard-classes" },
+      h("h3", null, "Every hazard class: gains and remaining misses"),
+      h(
+        "p",
+        { className: "note" },
+        "All eight original-v1 hazard labels are included. These are frame counts, not independent incidents or measurements of object size. Classes 2 and 3 retain numeric IDs because their names have not been verified for this release.",
+      ),
+      h(EvidenceTable, {
+        headers: [
+          "Hazard",
+          "Frames",
+          "600-image recall",
+          "2,400-image recall",
+          "Recovered misses",
+          "New misses",
+          "Still missed",
+        ],
+        rows: data.per_class.map((r) => [
+          r.name,
+          r.hazard_frames,
+          percent(r.baseline_recall),
+          percent(r.candidate_recall),
+          r.recovered,
+          r.newly_missed,
+          r.remaining_misses,
+        ]),
+      }),
+      h(
+        "p",
+        { className: "note" },
+        "Recovered and new misses compare the exact same frames at each model's validation-only threshold. The common normal-frame false-alarm rate rises from 4.51% to 6.46%; subgroup gains do not remove that cost.",
+      ),
     ),
     h("h3", null, "Inspect successes and failures"),
     h(

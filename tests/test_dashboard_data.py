@@ -562,3 +562,22 @@ def test_final_gpu_verifier_rejects_corrupt_export_before_metrics(tmp_path):
     with pytest.raises(ValueError, match="Changed export member: run.json"):
         verify_final_gpu(results, results, results, tmp_path / "verification.json")
     assert not (tmp_path / "verification.json").exists()
+
+
+def test_all_growth_classes_cover_every_hazard_and_keep_regressions():
+    import zipfile
+    from experiments.dashboard_data import training_growth_review
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        data = training_growth_review(z)
+    rows = data["per_class"]
+    assert {r["class_id"] for r in rows} == set(range(1, 9))
+    assert sum(r["hazard_frames"] for r in rows) == 8380
+    assert sum(r["remaining_misses"] for r in rows) == 1191
+    assert sum(r["candidate_detected"] - r["baseline_detected"] for r in rows) == 654
+    assert sum(r["newly_missed"] for r in rows) == 10
+    for r in rows:
+        assert (
+            r["candidate_detected"] - r["baseline_detected"]
+            == r["recovered"] - r["newly_missed"]
+        )

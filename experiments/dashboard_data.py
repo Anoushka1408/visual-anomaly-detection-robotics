@@ -11,6 +11,16 @@ from experiments.runtime import sha256, write_json, write_csv
 from experiments.metrics import binary_metrics, normal_threshold
 
 ROOT = Path(__file__).resolve().parents[1]
+ROBOT_LABELS = {
+    1: "Water",
+    2: "Class 2 (label naming unresolved)",
+    3: "Class 3 (label naming unresolved)",
+    4: "Defects",
+    5: "Hanging cable",
+    6: "Floor",
+    7: "Human",
+    8: "Screws",
+}
 
 
 def training_growth_review(z):
@@ -133,6 +143,26 @@ def training_growth_review(z):
                 newly_missed=int(np.sum(mask & predictions[600] & ~predictions[2400])),
             )
         )
+    per_class = []
+    for label in sorted(set(labels) - {0}):
+        mask = labels == label
+        count = int(mask.sum())
+        baseline_tp = int(np.sum(mask & predictions[600]))
+        candidate_tp = int(np.sum(mask & predictions[2400]))
+        per_class.append(
+            dict(
+                class_id=int(label),
+                name=ROBOT_LABELS[int(label)],
+                hazard_frames=count,
+                baseline_detected=baseline_tp,
+                candidate_detected=candidate_tp,
+                baseline_recall=baseline_tp / count,
+                candidate_recall=candidate_tp / count,
+                recovered=int(np.sum(mask & ~predictions[600] & predictions[2400])),
+                newly_missed=int(np.sum(mask & predictions[600] & ~predictions[2400])),
+                remaining_misses=count - candidate_tp,
+            )
+        )
     examples = []
     conditions = [
         (
@@ -193,6 +223,7 @@ def training_growth_review(z):
     return dict(
         models=rows,
         subsets=subsets,
+        per_class=per_class,
         paired=paired,
         examples=examples,
         runtime=frame("runtime.csv").to_dict("records"),
@@ -417,16 +448,7 @@ def build(archive):
                 **{k: float(dino[k].mean()) for k in fields},
             )
         )
-        labels = {
-            1: "Water",
-            2: "Class 2 (label naming unresolved)",
-            3: "Class 3 (label naming unresolved)",
-            4: "Defects",
-            5: "Hanging cable",
-            6: "Floor",
-            7: "Human",
-            8: "Screws",
-        }
+        labels = ROBOT_LABELS
         classes = [
             dict(
                 name=labels[int(r.class_id)],

@@ -134,6 +134,9 @@ def main():
             page.get_by_role("combobox", name="Test false-alarm ceiling").select_option(
                 "0.05"
             )
+            expect(page.locator(".all-hazard-classes tbody tr")).to_have_count(8)
+            expect(page.locator(".all-hazard-classes")).to_contain_text("New misses")
+            expect(page.locator(".all-hazard-classes")).to_contain_text("Class 2")
             page.get_by_label("Inspect hazard group").select_option("Screws")
             expect(page.locator(".growth-chart")).to_contain_text("95.2%")
             page.get_by_label("Recorded growth scenario").select_option("2")
