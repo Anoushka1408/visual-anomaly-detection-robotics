@@ -1010,6 +1010,319 @@ def evaluation_review(archive, dataset_zip, output, paper_dir):
     print(json.dumps(review, indent=2))
 
 
+def verify_final_gpu(results_zip, input_bundle, evidence, output):
+    import hashlib
+    from experiments.run_robustness import (
+        compare_device_scores,
+        normal_validation_profile,
+    )
+    from experiments.robustness import CONDITIONS, burst_mask, replace_scores
+    from experiments.temporal import evaluate
+
+    def digest(raw):
+        return hashlib.sha256(raw).hexdigest()
+
+    def match(actual, expected):
+        if isinstance(expected, dict):
+            if set(actual) != set(expected):
+                raise ValueError("Verification keys differ")
+            for key in expected:
+                match(actual[key], expected[key])
+        elif isinstance(expected, list):
+            if len(actual) != len(expected):
+                raise ValueError("Verification lengths differ")
+            for a, b in zip(actual, expected):
+                match(a, b)
+        elif isinstance(expected, (float, int)) and not isinstance(expected, bool):
+            np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-9)
+        elif actual != expected:
+            raise ValueError("Verification value differs")
+
+    with (
+        zipfile.ZipFile(results_zip) as z,
+        zipfile.ZipFile(input_bundle) as inputs,
+        zipfile.ZipFile(evidence) as previous,
+    ):
+        names = z.namelist()
+        receipt = json.loads(z.read("export_receipt.json"))
+        if (
+            len(names) != len(set(names))
+            or set(names) != set(receipt) | {"export_receipt.json"}
+            or z.testzip() is not None
+        ):
+            raise ValueError("Incomplete or duplicate result members")
+        for name, expected in receipt.items():
+            if digest(z.read(name)) != expected:
+                raise ValueError(f"Changed export member: {name}")
+        bundled = json.loads(inputs.read("bundle_manifest.json"))
+        pinned = json.loads(previous.read("final_evaluation/bundle_receipt.json"))
+        if (
+            sha256(input_bundle) != pinned["sha256"]
+            or z.read("input_bundle_sha256.txt").decode().strip() != pinned["sha256"]
+        ):
+            raise ValueError("Input bundle differs from the prepared experiment")
+        match(json.loads(z.read("bundle_manifest.json")), bundled)
+        amended_hash = sha256(ROOT / "experiments/run_robustness.py")
+        for name, identity in bundled["files"].items():
+            if name.startswith(("experiments/", "app/")):
+                raw = z.read("code/" + name)
+                expected = (
+                    amended_hash
+                    if name == "experiments/run_robustness.py"
+                    else identity["sha256"]
+                )
+                if digest(raw) != expected:
+                    raise ValueError(f"Unreviewed source change: {name}")
+            elif name in (
+                "config.json",
+                "calibration_manifest.csv",
+                "training_manifest.csv",
+            ) or name.startswith("source/"):
+                if z.read(name) != inputs.read(name):
+                    raise ValueError(f"Frozen input changed: {name}")
+        run = json.loads(z.read("run.json"))
+        identity = json.loads(z.read("identity.json"))
+        if (
+            run["status"] != "complete"
+            or run["conditions"] != list(CONDITIONS)
+            or identity["smoke"]
+        ):
+            raise ValueError("Full robustness study is incomplete")
+        if (
+            digest(z.read("identity.json")) != run["identity_sha256"]
+            or identity["runner_sha256"] != amended_hash
+        ):
+            raise ValueError("Runner provenance mismatch")
+        for name, key in [
+            ("config.json", "config_sha256"),
+            ("calibration_manifest.csv", "calibration_manifest_sha256"),
+            ("training_manifest.csv", "training_manifest_sha256"),
+            ("source/manifest.csv", "manifest_sha256"),
+        ]:
+            if digest(z.read(name)) != identity[key]:
+                raise ValueError("Input identity mismatch")
+        config = json.loads(z.read("config.json"))
+        if (
+            identity["checkpoint_sha256"] != bundled["checkpoint_sha256"]
+            or config["checkpoint_sha256"] != bundled["checkpoint_sha256"]
+            or identity["image_size"] != 512
+        ):
+            raise ValueError("Wrong checkpoint or image resolution")
+        initial = json.loads(z.read("initial_identity.json"))
+        update = json.loads(z.read("compatibility_update.json"))
+        if (
+            initial["runner_sha256"]
+            != bundled["files"]["experiments/run_robustness.py"]["sha256"]
+            or update["current_runner_sha256"] != amended_hash
+            or update["previous_runner_sha256"] != initial["runner_sha256"]
+        ):
+            raise ValueError("Unverified compatibility amendment")
+        match(
+            {k: v for k, v in initial.items() if k != "runner_sha256"},
+            {k: v for k, v in identity.items() if k != "runner_sha256"},
+        )
+
+        def table(name):
+            return pd.read_csv(io.BytesIO(z.read(name)))
+
+        manifest = table("source/manifest.csv")
+        calibration = table("calibration_manifest.csv")
+        training = table("training_manifest.csv")
+        if (
+            len(manifest) != 2700
+            or manifest.window.nunique() != 18
+            or len(calibration) != 2801
+        ):
+            raise ValueError("Unexpected evaluation population")
+        expected_images = {
+            str(r.frame_id): bundled["files"]["data/" + r.path]["sha256"]
+            for r in manifest.itertuples()
+        }
+        match(identity["source_images"], expected_images)
+
+        def cache_scores(name, images):
+            cache = json.loads(z.read(name))
+            match(
+                cache["identity"],
+                dict(
+                    schema=1,
+                    checkpoint_sha256=bundled["checkpoint_sha256"],
+                    model_version=identity["model_version"],
+                    images=images,
+                ),
+            )
+            scores = {int(k): float(v) for k, v in cache["scores"].items()}
+            if (
+                set(scores) != {int(k) for k in images}
+                or not np.isfinite(list(scores.values())).all()
+            ):
+                raise ValueError("Incomplete/nonfinite score cache")
+            return scores
+
+        clean_scores = cache_scores("clean_cache.json", expected_images)
+        clean = manifest.assign(score=manifest.frame_id.map(clean_scores))
+        pd.testing.assert_frame_equal(
+            table("clean_scores.csv"), clean, check_dtype=False, atol=1e-9, rtol=0
+        )
+        cal_images = {str(r.frame_id): r.sha256 for r in calibration.itertuples()}
+        cal_scores = cache_scores("calibration_cache.json", cal_images)
+        pd.testing.assert_frame_equal(
+            table("calibration_scores.csv"),
+            calibration.assign(score=calibration.frame_id.map(cal_scores)),
+            check_dtype=False,
+            atol=1e-9,
+            rtol=0,
+        )
+        profile = normal_validation_profile(
+            calibration,
+            cal_scores,
+            set(training.sha256) | set(expected_images.values()),
+        )
+        profile.update(checkpoint_sha256=bundled["checkpoint_sha256"], image_size=512)
+        match(json.loads(z.read("adapted_profile.json")), profile)
+        reference = table("source/scores.csv").set_index("frame_id")
+        parity = compare_device_scores(
+            clean.frame_id,
+            clean.label,
+            clean.frame_id.map(reference.score),
+            clean.score,
+            {k: config[k] for k in ("caution", "halt")},
+            True,
+        )
+        match(json.loads(z.read("parity.json")), parity)
+        if not parity["passed"]:
+            raise ValueError("Reviewed numerical compatibility failed")
+        policies = {"source_v1": config, "v3_normal_validation": profile}
+        rebuilt = []
+        for policy, thresholds in policies.items():
+            rebuilt.append(
+                evaluate(
+                    clean, thresholds["caution"], thresholds["halt"], run["step"]
+                ).assign(
+                    policy=policy,
+                    condition="clean",
+                    schedule="clean",
+                    corrupted_frames=0,
+                )
+            )
+        for condition in CONDITIONS:
+            cache = json.loads(z.read(condition + "_cache.json"))
+            scores = cache_scores(
+                condition + "_cache.json", cache["identity"]["images"]
+            )
+            if set(scores) != set(clean_scores):
+                raise ValueError("Corruption population differs")
+            for schedule, mask in [
+                ("persistent", np.ones(len(clean), bool)),
+                (
+                    "burst",
+                    burst_mask(
+                        clean,
+                        identity["period"],
+                        identity["burst_length"],
+                        identity["seed"],
+                    ),
+                ),
+            ]:
+                altered = replace_scores(clean, scores, mask).assign(corrupted=mask)
+                pd.testing.assert_frame_equal(
+                    table(f"{condition}_{schedule}_scores.csv"),
+                    altered,
+                    check_dtype=False,
+                    atol=1e-9,
+                    rtol=0,
+                )
+                for policy, thresholds in policies.items():
+                    rebuilt.append(
+                        evaluate(
+                            altered,
+                            thresholds["caution"],
+                            thresholds["halt"],
+                            run["step"],
+                        ).assign(
+                            policy=policy,
+                            condition=condition,
+                            schedule=schedule,
+                            corrupted_frames=int(mask.sum()),
+                        )
+                    )
+        rebuilt = pd.concat(rebuilt, ignore_index=True)
+        pd.testing.assert_frame_equal(
+            table("comparison.csv"), rebuilt, check_dtype=False, atol=1e-9, rtol=1e-10
+        )
+        if len(rebuilt) != 340:
+            raise ValueError("Missing policy/condition/smoother combinations")
+        report = dict(
+            status="verified",
+            returned_zip_sha256=sha256(results_zip),
+            input_bundle_sha256=pinned["sha256"],
+            checkpoint_sha256=bundled["checkpoint_sha256"],
+            rows_recomputed=len(rebuilt),
+            conditions=list(CONDITIONS),
+            calibration_frames=len(calibration),
+            sequence_frames=len(clean),
+            windows=18,
+            parity=parity,
+            profile=profile,
+            deployment_approved=False,
+            conclusion="Normal-only recalibration sharply reduces false stops but misses most hazards. Candidate rejected for deployment; the original-v1 live profile remains unchanged.",
+            clean=rebuilt[
+                (rebuilt.condition == "clean") & (rebuilt.method == "raw")
+            ].to_dict("records"),
+            sources=receipt,
+            verifier_sha256=sha256(Path(__file__)),
+        )
+        write_json(output, report)
+        print(
+            json.dumps(
+                {
+                    k: v
+                    for k, v in report.items()
+                    if k not in ("sources", "parity", "profile")
+                },
+                indent=2,
+            )
+        )
+    return report
+
+
+def load_final_gpu(z):
+    import hashlib
+
+    prefix = "final_gpu/"
+    if prefix + "verification.json" not in z.namelist():
+        return None
+    receipt = json.loads(z.read(prefix + "receipt.json"))
+    for name, key in [
+        ("verification.json", "verification_sha256"),
+        ("verifier_source.py", "verifier_sha256"),
+    ]:
+        if hashlib.sha256(z.read(prefix + name)).hexdigest() != receipt[key]:
+            raise ValueError("GPU verification receipt changed")
+    verified = json.loads(z.read(prefix + "verification.json"))
+    if (
+        verified["status"] != "verified"
+        or verified["rows_recomputed"] != 340
+        or verified["deployment_approved"]
+    ):
+        raise ValueError("Unexpected GPU verification/deployment status")
+    for name, expected in verified["sources"].items():
+        if hashlib.sha256(z.read(prefix + name)).hexdigest() != expected:
+            raise ValueError("Verified GPU evidence changed")
+    table = pd.read_csv(io.BytesIO(z.read(prefix + "comparison.csv")))
+    rows = table.astype(object).where(pd.notna(table), None).to_dict("records")
+    return dict(
+        rows=rows,
+        clean=verified["clean"],
+        parity=verified["parity"],
+        calibration_frames=verified["calibration_frames"],
+        sequence_frames=verified["sequence_frames"],
+        conclusion=verified["conclusion"],
+        checkpoint_sha256=verified["checkpoint_sha256"],
+        status="verified; candidate rejected",
+    )
+
+
 def final_evaluation_review(z):
     import hashlib
 
@@ -1129,7 +1442,10 @@ def final_evaluation_review(z):
         policies=policies,
         calibration_scope="Final-model retrospective window cross-fit. Normal-validation constraint reduces false alarms but loses hazards; not an approved replacement policy or independent validation.",
         localization_scope="Fixed normal-validation pixel p99.9 versus p99.5 on identical maps; image-level scores and decisions are unchanged. Report precision and recall together.",
-        gpu_status="GPU evaluation awaits verification: a CPU/GPU clean-score discrepancy is under investigation. Completed calibration and clean scores are retained; robustness results are not yet accepted.",
+        gpu=load_final_gpu(z),
+        gpu_status="Full final-model GPU evaluation verified. Recalibration candidate rejected because hazard recall falls to 7%."
+        if "final_gpu/verification.json" in z.namelist()
+        else "Final-model GPU evaluation awaits verified results.",
     )
 
 
@@ -1212,13 +1528,27 @@ def load_evaluation_review(z):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verify-final-results", type=Path)
+    parser.add_argument("--input-bundle", type=Path)
+    parser.add_argument("--verification-output", type=Path)
     parser.add_argument("--sensitivity-output", type=Path)
     parser.add_argument("--evaluation-output", type=Path)
     parser.add_argument("--paper-dir", type=Path)
     parser.add_argument("--appearance-output", type=Path)
     parser.add_argument("--dataset-zip", type=Path)
     args = parser.parse_args()
-    if args.evaluation_output:
+    if args.verify_final_results:
+        if not args.input_bundle or not args.verification_output:
+            parser.error(
+                "Verification requires --input-bundle and --verification-output"
+            )
+        verify_final_gpu(
+            args.verify_final_results,
+            args.input_bundle,
+            ROOT / "results/evidence.zip",
+            args.verification_output,
+        )
+    elif args.evaluation_output:
         if not args.dataset_zip or not args.paper_dir:
             parser.error("--evaluation-output requires --dataset-zip and --paper-dir")
         evaluation_review(

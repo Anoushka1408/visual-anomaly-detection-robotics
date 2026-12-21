@@ -467,3 +467,98 @@ def test_final_evaluation_replays_decisions_not_just_receipt_hashes():
 
         with pytest.raises(ValueError, match="policy replay"):
             final_evaluation_review(ChangedArchive())
+
+
+def test_final_gpu_keeps_all_conditions_and_rejects_missed_hazards():
+    import zipfile
+    import pytest
+    from experiments.dashboard_data import load_final_gpu
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        data = load_final_gpu(z)
+        verified = json.loads(z.read("final_gpu/verification.json"))
+        assert (
+            hashlib.sha256(z.read("final_gpu/verifier_source.py")).hexdigest()
+            == verified["verifier_sha256"]
+        )
+    assert (
+        data["checkpoint_sha256"]
+        == json.loads((ROOT / "app/config.json").read_text())["checkpoint_sha256"]
+    )
+    assert len(data["rows"]) == 340
+    assert data["calibration_frames"] == 2801 and data["sequence_frames"] == 2700
+    assert not verified["deployment_approved"]
+    assert data["parity"]["passed"] and not data["parity"]["strict_passed"]
+    assert data["parity"]["decision_changes"] == {"caution": 0, "halt": 0}
+    for policy in ("source_v1", "v3_normal_validation"):
+        rows = [r for r in data["rows"] if r["policy"] == policy]
+        assert len(rows) == 170
+        for condition, schedule in [("clean", "clean")] + [
+            (c, s) for c in verified["conditions"] for s in ("persistent", "burst")
+        ]:
+            part = [
+                r
+                for r in rows
+                if r["condition"] == condition and r["schedule"] == schedule
+            ]
+            assert len(part) == 10
+            assert len({(r["method"], r["window"], r["alpha"]) for r in part}) == 10
+            assert all(
+                r["halt_tp"] + r["halt_fn"] == 600
+                and r["halt_fp"] + r["halt_tn"] == 2100
+                for r in part
+            )
+    clean = {r["policy"]: r for r in data["clean"]}
+    source, candidate = clean["source_v1"], clean["v3_normal_validation"]
+    assert [source[k] for k in ("halt_tp", "halt_fp", "halt_fn", "halt_tn")] == [
+        600,
+        1281,
+        0,
+        819,
+    ]
+    assert [candidate[k] for k in ("halt_tp", "halt_fp", "halt_fn", "halt_tn")] == [
+        42,
+        7,
+        558,
+        2093,
+    ]
+    assert candidate["halt_frame_recall"] == pytest.approx(0.07)
+    assert candidate["halt_frame_false_positive_rate"] == pytest.approx(7 / 2100)
+    assert candidate["halt_f1"] < source["halt_f1"]
+    assert candidate["auroc"] == source["auroc"]
+
+
+def test_final_gpu_loader_rejects_changed_scores():
+    import zipfile
+    import pytest
+    from experiments.dashboard_data import load_final_gpu
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as archive:
+
+        class ChangedArchive:
+            def namelist(self):
+                return archive.namelist()
+
+            def read(self, name):
+                raw = archive.read(name)
+                return raw + b"\n" if name == "final_gpu/clean_scores.csv" else raw
+
+        with pytest.raises(ValueError, match="Verified GPU evidence changed"):
+            load_final_gpu(ChangedArchive())
+
+
+def test_final_gpu_verifier_rejects_corrupt_export_before_metrics(tmp_path):
+    import zipfile
+    import pytest
+    from experiments.dashboard_data import verify_final_gpu
+
+    results = tmp_path / "results.zip"
+    with zipfile.ZipFile(results, "w") as z:
+        z.writestr(
+            "export_receipt.json",
+            json.dumps({"run.json": hashlib.sha256(b"original").hexdigest()}),
+        )
+        z.writestr("run.json", b"changed")
+    with pytest.raises(ValueError, match="Changed export member: run.json"):
+        verify_final_gpu(results, results, results, tmp_path / "verification.json")
+    assert not (tmp_path / "verification.json").exists()
