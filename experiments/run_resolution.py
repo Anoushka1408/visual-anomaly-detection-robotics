@@ -72,15 +72,49 @@ def save_tensor(value, path):
     temporary.replace(path)
 
 
-def build_memory(base_checkpoint, train, root, output, size, budget, device, batch=4):
+def build_memory(
+    base_checkpoint,
+    train,
+    root,
+    output,
+    size,
+    budget,
+    device,
+    batch=4,
+    *,
+    seed=0,
+    feature_cache=None,
+    candidates=256,
+):
     """Resume hashed feature chunks; restart deterministic coreset selection if interrupted."""
     import torch
     from anomalib.models import Patchcore
     from anomalib.models.components.sampling import KCenterGreedy
     from lightning.pytorch import seed_everything
 
-    seed_everything(0, workers=True)
+    if seed < 0 or candidates < 1:
+        raise ValueError("Invalid memory seed or candidate count")
+    seed_everything(seed, workers=True)
     checkpoint = output / "model.ckpt"
+    cache_root = Path(feature_cache) if feature_cache is not None else output
+    if feature_cache is not None:
+        from experiments.run_foundation import freeze
+
+        feature_identity = dict(
+            base_checkpoint_sha256=sha256(base_checkpoint),
+            image_size=size,
+            candidates=candidates,
+            batch=batch,
+            device=device,
+            versions={n: version(n) for n in ("torch", "torchvision", "anomalib")},
+            implementation_sha256=sha256(Path(__file__)),
+            training=train[["source_frame_id", "sha256"]].to_dict("records"),
+        )
+        freeze(cache_root / "identity.json", feature_identity)
+        freeze(
+            output / "fit_identity.json",
+            dict(**feature_identity, seed=seed, memory_vectors=budget),
+        )
     complete = output / "fit.json"
     if complete.exists():
         report = json.loads(complete.read_text())
@@ -99,13 +133,13 @@ def build_memory(base_checkpoint, train, root, output, size, budget, device, bat
     model.to(device)
     model.model.train()
     model.model.feature_extractor.eval()  # never update pretrained batch-normalization statistics
-    index_path = output / "features.json"
+    index_path = cache_root / "features.json"
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
     chunks = []
     for start in range(0, len(train), batch):
         rows = train.iloc[start : start + batch]
         name = f"features_{start:04d}.pt"
-        path = output / "_work" / name
+        path = cache_root / "_work" / name
         if name in index:
             if not path.exists() or sha256(path) != index[name]:
                 raise ValueError("Feature cache checksum differs")
@@ -122,9 +156,9 @@ def build_memory(base_checkpoint, train, root, output, size, budget, device, bat
                 chosen = [
                     embedding[
                         i,
-                        patch_indices(embedding.shape[1], 256, row.source_frame_id).to(
-                            device
-                        ),
+                        patch_indices(
+                            embedding.shape[1], candidates, row.source_frame_id
+                        ).to(device),
                     ].cpu()
                     for i, row in enumerate(rows.itertuples())
                 ]
@@ -142,9 +176,13 @@ def build_memory(base_checkpoint, train, root, output, size, budget, device, bat
     pool = torch.cat(
         [torch.load(p, map_location="cpu", weights_only=True) for p in chunks]
     ).to(device)
-    if pool.shape != (len(train) * 256, 1536) or not torch.isfinite(pool).all():
+    if pool.shape != (len(train) * candidates, 1536) or not torch.isfinite(pool).all():
         raise ValueError("Unexpected candidate pool")
-    seed_everything(0, workers=True)
+    print(
+        f"Selecting {budget} memory vectors from {len(pool)} candidates (seed {seed})",
+        flush=True,
+    )
+    seed_everything(seed, workers=True)
     sampler = KCenterGreedy(pool, sampling_ratio=budget / len(pool))
     sampler.coreset_size = (
         budget  # exact integer budget, not rounded floating-point ratio
@@ -158,8 +196,8 @@ def build_memory(base_checkpoint, train, root, output, size, budget, device, bat
     base["resolution_experiment"] = dict(
         image_size=size,
         memory_vectors=budget,
-        candidates_per_image=256,
-        seed=0,
+        candidates_per_image=candidates,
+        seed=seed,
         note="Inference must use matching explicit image_size",
     )
     # Save actual preprocessing in Lightning hyperparameters for standalone loading too.
@@ -178,6 +216,7 @@ def build_memory(base_checkpoint, train, root, output, size, budget, device, bat
             memory_vectors=budget,
             memory_bytes=memory.numel() * memory.element_size(),
             selection="anomalib k-center greedy on fixed sampled candidates",
+            seed=seed,
         ),
     )
     return checkpoint
