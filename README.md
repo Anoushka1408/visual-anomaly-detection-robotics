@@ -96,7 +96,7 @@ The dashboard only needs its shared example images and a checkpoint, not full da
 | --- | --- |
 | `app/` | API, model adapter, decisions and dashboard |
 | `experiments/` | Dataset preparation, retained study runners and evaluation |
-| `scripts/` | One Colab recovery notebook, browser check and evidence restoration |
+| `scripts/` | One Colab experiment notebook, browser check and evidence restoration |
 | `tests/` | Calculation, provenance, API and integration checks |
 | `results/` | One evidence archive and a summary CSV |
 | `results/_work/` | Ignored local weights and regenerable working files |
@@ -130,13 +130,16 @@ To render new scenario evidence without writing a report:
 python -m experiments.presentation --checkpoint results/_work/deployed/model.ckpt --output results/_work/new_presentation
 ```
 
-Use a fresh output directory. `scripts/colab.ipynb` runs the final-model calibration
-and robustness evaluation from its paired `colab_final_evaluation.zip`. The bundle
-contains the existing checkpoint and verified images; no Zenodo download or model
-training is needed. It checks GPU availability before upload, saves score caches
-to Drive, and keeps temporary corrupted images in Colab storage. Keep at least
-200 MB free in Drive. The final cell saves the results ZIP to Drive before downloading.
-The earlier checkpoint-recovery notebook is preserved inside the evidence archive.
+Use a fresh output directory. `scripts/colab.ipynb` now runs the ordered confirmation
+study using its paired `colab_confirmation.zip`: repeated coreset seeds, matched-v3.1
+temporal scoring, and one fixed-budget normal-image augmentation candidate.
+The bundle contains existing, hash-verified images and a checkpoint; no remote
+dataset download is needed. Keep at least 5 GB free in Drive. Temporary features
+stay in Colab storage, while checkpoints and scores persist in Drive. Each completed
+stage exports its results automatically. The final download cell also works on CPU.
+These experiments are prepared, not yet measured; existing dashboard results remain
+unchanged until returned scores pass verification. The previous completed evaluation
+notebook remains available in Git history.
 
 The completed final-model CPU benchmark measures a median 1.17 s and p95 1.53 s
 per frame over 30 normal validation images, excluding HTTP upload. This is not a
