@@ -144,8 +144,15 @@ real-time robot-control demonstration. A fixed normal-validation pixel-p99.9
 candidate improves MVTec mask IoU for all three categories relative to p99.5, but
 reduces cable pixel recall. Both policies and their costs are shown in the dashboard.
 The current model's retrospective HALT-F1 cross-fit reduces false stops but loses
-substantial hazard recall; it has not replaced the live policy. Full final-model
-robustness and target-release normal-validation calibration await verified GPU results.
+substantial hazard recall; it has not replaced the live policy. The final-model GPU evaluation is complete: all 340 metric rows were recomputed
+from saved scores. Calibration on 2,801 separate normal v3.1 images reduces clean
+sequence false HALTs from 1,281 to 7, but hazard detections fall from 600 to 42
+(**100% to 7% recall**). This candidate is rejected and is not deployed. Raw AUROC
+falls from 77.10% on clean windows to 51.29% under persistent 25% occlusion.
+The dashboard's Temporal robustness view shows every condition and scoring rule.
+One CPU/GPU score exceeded the strict tolerance; reviewed numerical compatibility
+preserved that failure and all scores, with no Caution/HALT decision changes.
+Compatibility limits were introduced after diagnosis, not preregistered.
 
 ## Scope and remaining research limitations
 

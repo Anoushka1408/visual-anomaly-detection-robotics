@@ -382,7 +382,36 @@ interface LocalizationRefinement {
   }[];
   scope: string;
 }
+interface FinalGpuRow {
+  policy: string;
+  condition: string;
+  schedule: string;
+  method: string;
+  window: number;
+  alpha: number;
+  auroc: number;
+  halt_frame_recall: number;
+  halt_frame_false_positive_rate: number;
+  halt_f1: number;
+  halt_tp: number;
+  halt_fp: number;
+  halt_fn: number;
+  halt_tn: number;
+  false_halt_episodes: number;
+}
+interface FinalGpu {
+  rows: FinalGpuRow[];
+  clean: FinalGpuRow[];
+  calibration_frames: number;
+  sequence_frames: number;
+  parity: {
+    strict_passed: boolean;
+    max_abs_difference: number;
+    decision_changes: { caution: number; halt: number };
+  };
+}
 interface FinalEvaluation {
+  gpu?: FinalGpu | null;
   runtime: {
     samples: number;
     timings: { frame_pipeline_ms: { p50: number; p95: number } };
@@ -1484,6 +1513,7 @@ interface V3Study {
   limitations: string[];
 }
 interface StudyData {
+  final_evaluation?: FinalEvaluation;
   consistent_release: V3Study | null;
   transfer: {
     scenario: string;
@@ -1546,6 +1576,197 @@ function EvidenceTable(props: {
     ),
   );
 }
+function FinalGpuFindings({ data }: { data: FinalGpu }) {
+  const [policy, setPolicy] = useState("source_v1");
+  const [schedule, setSchedule] = useState("persistent");
+  const [rule, setRule] = useState("raw/1/1");
+  const ruleKey = (r: FinalGpuRow) => `${r.method}/${r.window}/${r.alpha}`;
+  const ruleLabel = (r: FinalGpuRow) =>
+    r.method === "raw"
+      ? "Raw score"
+      : r.method === "ema"
+        ? `EMA alpha ${r.alpha}`
+        : `${r.method} / ${r.window} frames`;
+  const rules = data.rows.filter(
+    (r) => r.condition === "clean" && r.policy === policy,
+  );
+  const rows = data.rows.filter(
+    (r) =>
+      r.policy === policy &&
+      ruleKey(r) === rule &&
+      (r.condition === "clean" || r.schedule === schedule),
+  );
+  const rawRows = data.rows.filter(
+    (r) =>
+      r.policy === "source_v1" &&
+      r.method === "raw" &&
+      (r.condition === "clean" || r.schedule === schedule),
+  );
+  const policyLabel = (p: string) =>
+    p === "source_v1"
+      ? "Original source thresholds"
+      : "Target-normal calibration (rejected)";
+  return h(
+    "article",
+    { className: "card final-gpu" },
+    h(
+      "p",
+      { className: "eyebrow" },
+      "FINAL 2,400-IMAGE MODEL / COMPLETED GPU EVALUATION",
+    ),
+    h("h2", null, "Fewer false stops can hide missed hazards"),
+    h(
+      "p",
+      null,
+      `${data.sequence_frames.toLocaleString()} existing v3.1 sequence frames: 600 hazard and 2,100 normal frames in 18 windows. The v1-trained checkpoint is fixed. Candidate thresholds use only ${data.calibration_frames.toLocaleString()} separate normal v3.1 validation images (p90 / p95), with no image-content overlap with training or these sequence windows.`,
+    ),
+    h(EvidenceTable, {
+      headers: [
+        "Clean / raw policy",
+        "Hazards detected / 600",
+        "False HALTs / 2,100",
+        "HALT recall",
+        "Normal-frame false HALTs",
+        "HALT F1",
+      ],
+      rows: data.clean.map((r) => [
+        policyLabel(r.policy),
+        r.halt_tp,
+        r.halt_fp,
+        percent(r.halt_frame_recall),
+        `${(100 * r.halt_frame_false_positive_rate).toFixed(2)}%`,
+        percent(r.halt_f1),
+      ]),
+    }),
+    h(
+      "p",
+      { className: "callout" },
+      "Candidate rejected: it misses 558 of 600 hazard frames. The original source policy also fails on this release because it stops on 61% of normal frames. Neither is evidence of reliable cross-release operation; the live v1 demo keeps its existing policy.",
+    ),
+    h("h3", null, "How corruption changes score ranking"),
+    h(
+      "p",
+      { className: "note" },
+      "Raw-score AUROC on a fixed 0 to 100% scale; 50% is chance-level ranking. Threshold recalibration cannot improve AUROC. Motion blur uses 9/25-pixel kernels; Gaussian blur uses sigma 1/3; brightness multiplies intensities by 0.5/1.6; occlusion masks 10%/25% of image area. Persistent corruption affects every frame; bursts affect scheduled frames within each window.",
+    ),
+    h(
+      "figure",
+      { className: "gpu-ranking" },
+      rawRows.map((r) =>
+        h(
+          "div",
+          { className: "gpu-ranking-row", key: r.condition },
+          h("span", null, r.condition.replace(/_/g, " ")),
+          h(
+            "div",
+            { className: "gpu-ranking-track", "aria-hidden": true },
+            h("span", { style: { width: `${100 * r.auroc}%` } }),
+          ),
+          h("strong", null, percent(r.auroc)),
+        ),
+      ),
+      h(
+        "figcaption",
+        null,
+        `Raw scores / ${schedule === "persistent" ? "persistent corruption" : "short bursts"}. The vertical marker is 50% AUROC. These are artificial stress tests, not new independent recordings.`,
+      ),
+    ),
+    h("h3", null, "Inspect every tested condition and decision rule"),
+    h(
+      "div",
+      { className: "gpu-controls" },
+      h(
+        "label",
+        null,
+        "Final-model policy ",
+        h(
+          "select",
+          {
+            value: policy,
+            onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+              setPolicy(e.target.value),
+          },
+          h("option", { value: "source_v1" }, "Original source thresholds"),
+          h(
+            "option",
+            { value: "v3_normal_validation" },
+            "Target-normal candidate",
+          ),
+        ),
+      ),
+      h(
+        "label",
+        null,
+        "Final-model schedule ",
+        h(
+          "select",
+          {
+            value: schedule,
+            onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+              setSchedule(e.target.value),
+          },
+          h("option", { value: "persistent" }, "Persistent"),
+          h("option", { value: "burst" }, "Short bursts"),
+        ),
+      ),
+      h(
+        "label",
+        null,
+        "Final-model smoothing ",
+        h(
+          "select",
+          {
+            value: rule,
+            onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+              setRule(e.target.value),
+          },
+          rules.map((r) =>
+            h("option", { value: ruleKey(r), key: ruleKey(r) }, ruleLabel(r)),
+          ),
+        ),
+      ),
+    ),
+    h(EvidenceTable, {
+      headers: [
+        "Condition",
+        "AUROC",
+        "HALT recall",
+        "Normal-frame false HALTs",
+        "HALT F1",
+        "False episodes",
+      ],
+      rows: rows.map((r) => [
+        r.condition,
+        percent(r.auroc),
+        percent(r.halt_frame_recall),
+        `${(100 * r.halt_frame_false_positive_rate).toFixed(2)}%`,
+        percent(r.halt_f1),
+        r.false_halt_episodes,
+      ]),
+    }),
+    h(
+      "p",
+      { className: "note" },
+      "All 340 metric rows were independently recomputed from saved scores: two policies, ten scoring rules, clean frames and eight corruptions under two schedules. Selection here only changes the display; it does not tune or deploy a policy. Recall and false-alarm columns refer specifically to HALT.",
+    ),
+    h(
+      "details",
+      null,
+      h("summary", null, "Numerical compatibility and evaluation limits"),
+      h(
+        "p",
+        null,
+        `The strict CPU/GPU tolerance failed for one of 2,700 frames (maximum score difference ${data.parity.max_abs_difference.toFixed(6)}). Reviewed compatibility was accepted after investigation, with ${data.parity.decision_changes.caution} Caution and ${data.parity.decision_changes.halt} HALT decisions changed. Original scores and the strict failure are preserved; the compatibility limits were introduced after diagnosis.`,
+      ),
+      h(
+        "p",
+        null,
+        "These previously inspected windows are a retrospective cross-release stress test. They do not replace the main v1 benchmark or establish independent robot safety. Source thresholds already trigger HALT before five of the six hazard onsets, so onset coverage alone is misleading.",
+      ),
+    ),
+  );
+}
+
 function OtherStudies(props: { kind: string; data: StudyData }) {
   const [schedule, setSchedule] = useState("persistent");
   const d = props.data;
@@ -1604,15 +1825,18 @@ function OtherStudies(props: { kind: string; data: StudyData }) {
   return h(
     "section",
     { className: "study-content" },
+    d.final_evaluation?.gpu
+      ? h(FinalGpuFindings, { data: d.final_evaluation.gpu })
+      : null,
     h(
       "article",
       { className: "card" },
       h("p", { className: "eyebrow" }, "ROBOT SEQUENCES / RETROSPECTIVE"),
-      h("h2", null, "Fewer interruptions, with a detection cost"),
+      h("h2", null, "Earlier-model temporal study"),
       h(
         "p",
         null,
-        "18 selected windows, 2,700 frames and six hazard onsets. Persistence requires sustained evidence before changing the flag. Calibration uses folds, but previously examined windows are not independent recordings.",
+        "Historical results from the earlier checkpoint, not the final 2,400-image model. 18 selected windows, 2,700 frames and six hazard onsets. Persistence requires sustained evidence before changing the flag. Calibration uses folds, but previously examined windows are not independent recordings.",
       ),
       h(EvidenceTable, {
         headers: [
@@ -1655,7 +1879,7 @@ function OtherStudies(props: { kind: string; data: StudyData }) {
     h(
       "article",
       { className: "card" },
-      h("h2", null, "What blur, darkness and occlusion change"),
+      h("h2", null, "Earlier-model corruption comparison"),
       h(
         "p",
         null,
@@ -2045,7 +2269,12 @@ function DeployedTemporalFindings({
             ]),
           }),
           h("p", { className: "note" }, review.calibration_scope),
-          h("p", { className: "callout" }, review.gpu_status),
+          h(
+            "p",
+            { className: "callout" },
+            review.gpu_status +
+              " Open Robot: Temporal robustness for the completed GPU comparison and all corruption conditions.",
+          ),
         )
       : null,
     h("p", { className: "note" }, data.interpretation),

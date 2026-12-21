@@ -232,10 +232,22 @@ def main():
                 "button", name="Robot: Temporal robustness", exact=False
             ).click()
             expect(
-                page.get_by_text(
-                    "Fewer interruptions, with a detection cost", exact=True
-                )
+                page.get_by_text("Earlier-model temporal study", exact=True)
             ).to_be_visible()
+            gpu = page.locator(".final-gpu")
+            expect(gpu).to_contain_text("Candidate rejected")
+            expect(gpu).to_contain_text("558 of 600")
+            expect(gpu.locator(".gpu-ranking-row")).to_have_count(9)
+            expect(gpu).to_contain_text("51.3%")
+            page.get_by_label("Final-model policy").select_option(
+                "v3_normal_validation"
+            )
+            expect(gpu).to_contain_text("0.33%")
+            page.get_by_label("Final-model smoothing").select_option("mean/5/1")
+            page.get_by_label("Final-model schedule").select_option("burst")
+            expect(gpu.locator(".gpu-ranking-row")).to_have_count(9)
+            expect(gpu.locator("table").nth(1).locator("tbody tr")).to_have_count(9)
+            page.get_by_label("Final-model smoothing").select_option("raw/1/1")
             page.get_by_label("Corruption schedule").select_option("burst")
             expect(page.locator(".study-content")).to_contain_text("occlusion_25")
             assert page.evaluate(

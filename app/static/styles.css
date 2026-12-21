@@ -949,3 +949,54 @@ header.study-header h1 {
     grid-template-columns: 1fr;
   }
 }
+
+.gpu-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.gpu-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+.gpu-controls select {
+  max-width: 100%;
+}
+.gpu-ranking {
+  margin: 1rem 0;
+}
+.gpu-ranking-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(70px, 3fr) 4rem;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.55rem 0;
+  font-size: 0.9rem;
+}
+.gpu-ranking-track {
+  height: 0.8rem;
+  background: #e2e8f0;
+  border-radius: 3px;
+  position: relative;
+}
+.gpu-ranking-track > span {
+  display: block;
+  height: 100%;
+  background: #287c91;
+  border-radius: 3px;
+}
+.gpu-ranking-track::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  border-left: 1px solid #334155;
+}
+.gpu-ranking figcaption {
+  margin-top: 1rem;
+  font-size: 0.85rem;
+}

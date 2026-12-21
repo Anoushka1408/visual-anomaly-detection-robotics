@@ -482,6 +482,71 @@ function ResearchScenes() {
 function EvidenceTable(props) {
     return h("div", { className: "table-scroll" }, h("table", null, h("thead", null, h("tr", null, props.headers.map((t) => h("th", { key: t, scope: "col" }, t)))), h("tbody", null, props.rows.map((r, i) => h("tr", { key: i }, r.map((v, j) => h("td", { key: j }, v)))))));
 }
+function FinalGpuFindings({ data }) {
+    const [policy, setPolicy] = useState("source_v1");
+    const [schedule, setSchedule] = useState("persistent");
+    const [rule, setRule] = useState("raw/1/1");
+    const ruleKey = (r) => `${r.method}/${r.window}/${r.alpha}`;
+    const ruleLabel = (r) => r.method === "raw"
+        ? "Raw score"
+        : r.method === "ema"
+            ? `EMA alpha ${r.alpha}`
+            : `${r.method} / ${r.window} frames`;
+    const rules = data.rows.filter((r) => r.condition === "clean" && r.policy === policy);
+    const rows = data.rows.filter((r) => r.policy === policy &&
+        ruleKey(r) === rule &&
+        (r.condition === "clean" || r.schedule === schedule));
+    const rawRows = data.rows.filter((r) => r.policy === "source_v1" &&
+        r.method === "raw" &&
+        (r.condition === "clean" || r.schedule === schedule));
+    const policyLabel = (p) => p === "source_v1"
+        ? "Original source thresholds"
+        : "Target-normal calibration (rejected)";
+    return h("article", { className: "card final-gpu" }, h("p", { className: "eyebrow" }, "FINAL 2,400-IMAGE MODEL / COMPLETED GPU EVALUATION"), h("h2", null, "Fewer false stops can hide missed hazards"), h("p", null, `${data.sequence_frames.toLocaleString()} existing v3.1 sequence frames: 600 hazard and 2,100 normal frames in 18 windows. The v1-trained checkpoint is fixed. Candidate thresholds use only ${data.calibration_frames.toLocaleString()} separate normal v3.1 validation images (p90 / p95), with no image-content overlap with training or these sequence windows.`), h(EvidenceTable, {
+        headers: [
+            "Clean / raw policy",
+            "Hazards detected / 600",
+            "False HALTs / 2,100",
+            "HALT recall",
+            "Normal-frame false HALTs",
+            "HALT F1",
+        ],
+        rows: data.clean.map((r) => [
+            policyLabel(r.policy),
+            r.halt_tp,
+            r.halt_fp,
+            percent(r.halt_frame_recall),
+            `${(100 * r.halt_frame_false_positive_rate).toFixed(2)}%`,
+            percent(r.halt_f1),
+        ]),
+    }), h("p", { className: "callout" }, "Candidate rejected: it misses 558 of 600 hazard frames. The original source policy also fails on this release because it stops on 61% of normal frames. Neither is evidence of reliable cross-release operation; the live v1 demo keeps its existing policy."), h("h3", null, "How corruption changes score ranking"), h("p", { className: "note" }, "Raw-score AUROC on a fixed 0 to 100% scale; 50% is chance-level ranking. Threshold recalibration cannot improve AUROC. Motion blur uses 9/25-pixel kernels; Gaussian blur uses sigma 1/3; brightness multiplies intensities by 0.5/1.6; occlusion masks 10%/25% of image area. Persistent corruption affects every frame; bursts affect scheduled frames within each window."), h("figure", { className: "gpu-ranking" }, rawRows.map((r) => h("div", { className: "gpu-ranking-row", key: r.condition }, h("span", null, r.condition.replace(/_/g, " ")), h("div", { className: "gpu-ranking-track", "aria-hidden": true }, h("span", { style: { width: `${100 * r.auroc}%` } })), h("strong", null, percent(r.auroc)))), h("figcaption", null, `Raw scores / ${schedule === "persistent" ? "persistent corruption" : "short bursts"}. The vertical marker is 50% AUROC. These are artificial stress tests, not new independent recordings.`)), h("h3", null, "Inspect every tested condition and decision rule"), h("div", { className: "gpu-controls" }, h("label", null, "Final-model policy ", h("select", {
+        value: policy,
+        onChange: (e) => setPolicy(e.target.value),
+    }, h("option", { value: "source_v1" }, "Original source thresholds"), h("option", { value: "v3_normal_validation" }, "Target-normal candidate"))), h("label", null, "Final-model schedule ", h("select", {
+        value: schedule,
+        onChange: (e) => setSchedule(e.target.value),
+    }, h("option", { value: "persistent" }, "Persistent"), h("option", { value: "burst" }, "Short bursts"))), h("label", null, "Final-model smoothing ", h("select", {
+        value: rule,
+        onChange: (e) => setRule(e.target.value),
+    }, rules.map((r) => h("option", { value: ruleKey(r), key: ruleKey(r) }, ruleLabel(r)))))), h(EvidenceTable, {
+        headers: [
+            "Condition",
+            "AUROC",
+            "HALT recall",
+            "Normal-frame false HALTs",
+            "HALT F1",
+            "False episodes",
+        ],
+        rows: rows.map((r) => [
+            r.condition,
+            percent(r.auroc),
+            percent(r.halt_frame_recall),
+            `${(100 * r.halt_frame_false_positive_rate).toFixed(2)}%`,
+            percent(r.halt_f1),
+            r.false_halt_episodes,
+        ]),
+    }), h("p", { className: "note" }, "All 340 metric rows were independently recomputed from saved scores: two policies, ten scoring rules, clean frames and eight corruptions under two schedules. Selection here only changes the display; it does not tune or deploy a policy. Recall and false-alarm columns refer specifically to HALT."), h("details", null, h("summary", null, "Numerical compatibility and evaluation limits"), h("p", null, `The strict CPU/GPU tolerance failed for one of 2,700 frames (maximum score difference ${data.parity.max_abs_difference.toFixed(6)}). Reviewed compatibility was accepted after investigation, with ${data.parity.decision_changes.caution} Caution and ${data.parity.decision_changes.halt} HALT decisions changed. Original scores and the strict failure are preserved; the compatibility limits were introduced after diagnosis.`), h("p", null, "These previously inspected windows are a retrospective cross-release stress test. They do not replace the main v1 benchmark or establish independent robot safety. Source thresholds already trigger HALT before five of the six hazard onsets, so onset coverage alone is misleading.")));
+}
 function OtherStudies(props) {
     const [schedule, setSchedule] = useState("persistent");
     const d = props.data;
@@ -505,7 +570,9 @@ function OtherStudies(props) {
             ]),
         }), h("p", { className: "callout" }, "Both methods flag 100% of normal Factory and Tunnel test frames at the source threshold. High recall here does not mean useful detection: the system also alarms on every normal frame."), h("h3", null, "What needs to improve"), h("p", null, "Target-normal calibration is the next research need. Target test labels must not select thresholds. No target-calibrated improvement or unseen-environment reliability is claimed.")));
     const conditionRows = d.robustness.filter((r) => r.schedule === schedule || r.condition === "clean");
-    return h("section", { className: "study-content" }, h("article", { className: "card" }, h("p", { className: "eyebrow" }, "ROBOT SEQUENCES / RETROSPECTIVE"), h("h2", null, "Fewer interruptions, with a detection cost"), h("p", null, "18 selected windows, 2,700 frames and six hazard onsets. Persistence requires sustained evidence before changing the flag. Calibration uses folds, but previously examined windows are not independent recordings."), h(EvidenceTable, {
+    return h("section", { className: "study-content" }, d.final_evaluation?.gpu
+        ? h(FinalGpuFindings, { data: d.final_evaluation.gpu })
+        : null, h("article", { className: "card" }, h("p", { className: "eyebrow" }, "ROBOT SEQUENCES / RETROSPECTIVE"), h("h2", null, "Earlier-model temporal study"), h("p", null, "Historical results from the earlier checkpoint, not the final 2,400-image model. 18 selected windows, 2,700 frames and six hazard onsets. Persistence requires sustained evidence before changing the flag. Calibration uses folds, but previously examined windows are not independent recordings."), h(EvidenceTable, {
         headers: [
             "Policy",
             "HALT recall",
@@ -525,7 +592,7 @@ function OtherStudies(props) {
     }), h("p", { className: "callout" }, "Persistence reduces false episodes from 15 to 3 (80% fewer), but HALT recall falls from 69.33% to 66.33%. All six onsets are detected; that small sample does not establish safety."), h("details", null, h("summary", null, "Detection delay by evaluation fold"), h(EvidenceTable, {
         headers: ["Fold", "Rule", "Median delay (frames)"],
         rows: d.delays.map((r) => [r.test_fold, r.rule, r.median_halt_delay]),
-    }), h("p", { className: "note" }, "Fold medians are shown separately; they cannot be averaged into a pooled median."))), h("article", { className: "card" }, h("h2", null, "What blur, darkness and occlusion change"), h("p", null, "Raw scores versus a fixed five-frame mean. This exploratory comparison uses its original policy, distinct from the calibrated persistence study above. All tested conditions are shown, not just favourable examples."), h("label", null, "Corruption schedule ", h("select", {
+    }), h("p", { className: "note" }, "Fold medians are shown separately; they cannot be averaged into a pooled median."))), h("article", { className: "card" }, h("h2", null, "Earlier-model corruption comparison"), h("p", null, "Raw scores versus a fixed five-frame mean. This exploratory comparison uses its original policy, distinct from the calibrated persistence study above. All tested conditions are shown, not just favourable examples."), h("label", null, "Corruption schedule ", h("select", {
         value: schedule,
         onChange: (e) => setSchedule(e.target.value),
     }, h("option", { value: "persistent" }, "Persistent"), h("option", { value: "burst" }, "Short bursts"))), h(EvidenceTable, {
@@ -706,7 +773,8 @@ function DeployedTemporalFindings({ data, review, }) {
                 percent(r.f1),
                 [r.tp, r.fp, r.fn, r.tn].join(" / "),
             ]),
-        }), h("p", { className: "note" }, review.calibration_scope), h("p", { className: "callout" }, review.gpu_status))
+        }), h("p", { className: "note" }, review.calibration_scope), h("p", { className: "callout" }, review.gpu_status +
+            " Open Robot: Temporal robustness for the completed GPU comparison and all corruption conditions."))
         : null, h("p", { className: "note" }, data.interpretation), h("p", { className: "note" }, data.scope +
         ". Sampled-frame delays are not seconds or measured robot stopping times."));
 }
