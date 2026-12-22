@@ -135,8 +135,8 @@ study using its paired `colab_confirmation.zip`: repeated coreset seeds, matched
 temporal scoring, and one fixed-budget normal-image augmentation candidate.
 The bundle contains existing, hash-verified images and a checkpoint; no remote
 dataset download is needed. Setup/upload cells 1-3 run on CPU; only experiment
-cells 4-6 require a GPU. Reuse the saved Drive ZIP after switching runtimes. Keep at least 5 GB free in Drive. Temporary features
-stay in Colab storage, while checkpoints and scores persist in Drive. Each completed
+cells 4-6 require a GPU. Reuse the saved Drive ZIP after switching runtimes. Keep
+at least 5 GB free in Drive. Temporary features stay in Colab storage, while checkpoints and scores persist in Drive. Each completed
 stage exports its results automatically. The final download cell also works on CPU.
 These experiments are prepared, not yet measured; existing dashboard results remain
 unchanged until returned scores pass verification. The previous completed evaluation
@@ -157,6 +157,56 @@ The dashboard's Temporal robustness view shows every condition and scoring rule.
 One CPU/GPU score exceeded the strict tolerance; reviewed numerical compatibility
 preserved that failure and all scores, with no Caution/HALT decision changes.
 Compatibility limits were introduced after diagnosis, not preregistered.
+
+## Proposal and supervisor review
+
+Status checked against the revised proposal on 22 December 2026. **Implemented**
+means the experiment or feature exists and has evidence; it does not mean its
+hypothesis succeeded. No new GPU confirmation results have been received yet.
+
+| Requirement | Status and evidence | What remains |
+| --- | --- | --- |
+| Published PatchCore on robot-camera data, with a named baseline | Implemented: original Corridors comparison, adapted autoencoder and published-paper context | Exact baseline reproduction is unavailable; do not describe the cross-paper numbers as a controlled comparison |
+| MVTec reference and localisation | Implemented: bottle, cable and carpet; image metrics, pixel AUROC, AUPRO, IoU, small-defect and peak-location analysis | No claim about all 15 categories or robot pixel localisation |
+| Temporal scoring and latency | Implemented: raw, mean, median and EMA; false-alarm episodes, onset coverage and delay | Pending GPU matched-release confirmation; existing windows are not independent recordings |
+| Corridors to Factory/Tunnel transfer, including CLIP | Implemented: source-only fitting and target evaluation; poor transfer retained | CLIP uses global embedding nearest neighbours, not a spatial PatchCore backbone swap |
+| Blur, illumination and occlusion robustness | Implemented: clean/degraded conditions, persistent/burst corruption and temporal variants | Pending GPU fixed-budget augmentation comparison; improvement is not yet demonstrated |
+| Calibrated Normal/Caution/Halt decisions | Implemented: validation thresholds, persistence and retrospective HALT-F1 comparison | Recalibration lost too much recall and was rejected; no independently validated safety policy |
+| API, React dashboard and four scenarios | Implemented: image/clip inference, heatmaps, timeline and four robot examples with generated flags | Behaviour recommendations only; no physical robot control or real-time streaming claim |
+| Reproducibility, runtime and memory | Implemented: verified manifests/checkpoints, saved scores, offline tracking, CPU benchmark, tests and Docker/CI setup | Pending GPU repeat-seed confirmation and verification of its returned export |
+| Report and submission | Interim report retained; final report deferred | Final write-up and submission packaging, including the agreed repository access |
+
+The professor's concern about superficial detection is addressed with **non-person
+hazard breakdowns**, simple appearance-based controls, small-defect groups,
+annotated MVTec heatmaps and joint detection/localisation counts. These expose
+failures as well as successes: for carpet defects occupying at most 1% of the crop,
+33 of 34 images are flagged, but only 22 have the strongest heatmap point inside
+the annotated defect. Correct detection alone is not proof of correct localisation.
+
+The remaining confirmation work is ordered: **repeat seeds ? matched-release
+temporal evaluation ? augmentation robustness ? verify returned evidence and
+update the dashboard**. None of these candidates replaces the live model
+without an explicit comparison of gains and costs. Original proposal assumptions
+about the published baseline metric, release/class counts and the chosen libraries
+must be corrected in the final report rather than silently treated as fulfilled.
+
+## Reading the code
+
+For the live demonstration, follow this path:
+
+1. `app/main.py` validates the model profile and receives an image or clip.
+2. `app/detectors.py` runs PatchCore and returns its raw score and anomaly map.
+3. `app/decisions.py` applies causal smoothing and consecutive-frame state rules.
+4. `app/quality.py` adds appearance warnings; it cannot independently trigger Halt.
+5. `app/rendering.py` prepares the heatmap and illustrative region for display.
+6. `app/static/app.ts` displays the result; `app/video.py` repeats the same flow in
+   source-frame order with a separate decision history for each clip.
+
+Research charts follow a different computation path: retained experiment runners
+produce scores and protocols ? `results/evidence.zip` preserves the evidence ?
+`experiments/dashboard_data.py` verifies and summarises it ? the dashboard displays
+those recorded measurements. Uploading an image does not retrain the model or
+recompute the research tables. Edit TypeScript source, not generated `app.js`.
 
 ## Scope and remaining research limitations
 
