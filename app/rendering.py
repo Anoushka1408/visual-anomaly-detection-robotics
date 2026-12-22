@@ -15,8 +15,11 @@ def png_b64(arr):
 
 
 def anomalous_region(amap):
-    """Bounding box of the strongest connected hot region (fractions of the displayed full frame).
-    A heuristic: Hazards&Robots has no pixel masks, so this is not validated."""
+    """Bound the largest connected region above 70% of the map maximum.
+
+    Coordinates are fractions of the displayed frame. This heuristic has no
+    robot pixel-mask validation and does not establish obstacle boundaries.
+    """
     if amap.max() <= 0:
         return None
     mask = (amap >= 0.7 * amap.max()).astype(np.uint8)
@@ -24,11 +27,17 @@ def anomalous_region(amap):
     if not contours:
         return None
     x, y, w, h = cv2.boundingRect(max(contours, key=cv2.contourArea))
-    H, W = amap.shape
-    return {"x0": x / W, "y0": y / H, "x1": (x + w) / W, "y1": (y + h) / H}
+    height, width = amap.shape
+    return {
+        "x0": x / width,
+        "y0": y / height,
+        "x1": (x + w) / width,
+        "y1": (y + h) / height,
+    }
 
 
 def render_frame(img, amap, heatmap_scale):
+    """Encode a display frame and raw-score heatmap using a fixed shared scale."""
     if amap.shape != (224, 224):
         amap = cv2.resize(amap, (224, 224))
     heat = (np.clip(amap / heatmap_scale, 0, 1) * 255).astype(np.uint8)

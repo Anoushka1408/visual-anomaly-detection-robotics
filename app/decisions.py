@@ -5,10 +5,9 @@ from math import isfinite
 from statistics import mean, median
 
 
-# Temporal
-
-
 class TemporalScorer:
+    """Smooth scores causally; reset between clips to prevent history leakage."""
+
     def __init__(self, method="raw", window=5, alpha=0.3):
         if method not in {"raw", "mean", "median", "ema"}:
             raise ValueError("Unknown temporal method")
@@ -44,12 +43,16 @@ class TemporalScorer:
         return [self.update(score) for score in scores]
 
 
-# Fsm
-
 NORMAL, CAUTION, HALT = "NORMAL", "CAUTION", "HALT"
 
 
 class StreamFSM:
+    """Require consecutive threshold crossings before changing recommendation.
+
+    Scores equal to a threshold count as above it. Release requires consecutive
+    frames below the relevant threshold; all persistence lengths count samples.
+    """
+
     def __init__(
         self, caution, halt, caution_frames=1, halt_frames=1, release_frames=1
     ):
@@ -60,44 +63,49 @@ class StreamFSM:
             for v in (caution_frames, halt_frames, release_frames)
         ):
             raise ValueError("Persistence settings must be positive integers")
-        self.t1, self.t2 = caution, halt
-        self.kc, self.kh, self.m = caution_frames, halt_frames, release_frames
+        self.caution_threshold = caution
+        self.halt_threshold = halt
+        self.caution_frames = caution_frames
+        self.halt_frames = halt_frames
+        self.release_frames = release_frames
         self.reset()
 
     def reset(self):
         self.state = NORMAL
         self.frames = 0
-        self._above1 = self._above2 = self._below1 = self._below2 = 0
+        self._above_caution = 0
+        self._above_halt = 0
+        self._below_caution = 0
+        self._below_halt = 0
 
     def update(self, score):
         if not isfinite(score):
             raise ValueError("score must be finite")
-        above1, above2 = score >= self.t1, score >= self.t2
-        self._above1 = self._above1 + 1 if above1 else 0
-        self._above2 = self._above2 + 1 if above2 else 0
-        self._below1 = 0 if above1 else self._below1 + 1
-        self._below2 = 0 if above2 else self._below2 + 1
+        above_caution = score >= self.caution_threshold
+        above_halt = score >= self.halt_threshold
+        self._above_caution = self._above_caution + 1 if above_caution else 0
+        self._above_halt = self._above_halt + 1 if above_halt else 0
+        self._below_caution = 0 if above_caution else self._below_caution + 1
+        self._below_halt = 0 if above_halt else self._below_halt + 1
         if self.state == NORMAL:
-            if self._above2 >= self.kh:
+            if self._above_halt >= self.halt_frames:
                 self.state = HALT
-            elif self._above1 >= self.kc:
+            elif self._above_caution >= self.caution_frames:
                 self.state = CAUTION
         elif self.state == CAUTION:
-            if self._above2 >= self.kh:
+            if self._above_halt >= self.halt_frames:
                 self.state = HALT
-            elif self._below1 >= self.m:
+            elif self._below_caution >= self.release_frames:
                 self.state = NORMAL
         else:  # HALT
-            if self._below2 >= self.m:
-                self.state = CAUTION if above1 else NORMAL
+            if self._below_halt >= self.release_frames:
+                self.state = CAUTION if above_caution else NORMAL
         self.frames += 1
         return self.state
 
     def run(self, scores):
         return [self.update(s) for s in scores]
 
-
-# Decisions
 
 COMMANDS = {
     "NORMAL": "Continue",
@@ -111,6 +119,7 @@ def score_state(score, caution, halt):
 
 
 def apply_quality_guard(state, flags):
+    """Raise a normal decision to Caution when image quality is suspect, never Halt."""
     if not flags:
         return state, ""
     detail = ", ".join(flags)

@@ -26,6 +26,8 @@ class MockDetector:
 
 
 class PatchcoreDetector:
+    """Load a checkpoint on first inference and return raw scores and anomaly maps."""
+
     name = "patchcore"
 
     def __init__(
@@ -63,20 +65,22 @@ class PatchcoreDetector:
         from anomalib.data import PredictDataset
         from torch.utils.data import DataLoader
 
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "frame.png"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "frame.png"
             cv2.imwrite(str(path), img_bgr)
-            ds = PredictDataset(path=path)
-            dl = DataLoader(ds, batch_size=1, num_workers=0, collate_fn=ds.collate_fn)
-            preds = self.engine.predict(
+            dataset = PredictDataset(path=path)
+            loader = DataLoader(
+                dataset, batch_size=1, num_workers=0, collate_fn=dataset.collate_fn
+            )
+            predictions = self.engine.predict(
                 model=self.model,
-                dataloaders=dl,
+                dataloaders=loader,
                 ckpt_path=self.ckpt if self.first else None,
             )
         self.first = False
-        b = preds[0]
-        score = float(b.pred_score.reshape(-1)[0])
-        if b.anomaly_map is None:
+        batch = predictions[0]
+        score = float(batch.pred_score.reshape(-1)[0])
+        if batch.anomaly_map is None:
             raise RuntimeError("model returned no anomaly map")
-        amap = np.asarray(b.anomaly_map.detach().cpu()).squeeze().astype(np.float32)
+        amap = np.asarray(batch.anomaly_map.detach().cpu()).squeeze().astype(np.float32)
         return score, amap

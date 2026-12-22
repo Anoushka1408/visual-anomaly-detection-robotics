@@ -4,6 +4,7 @@ import cv2
 
 
 def quality_metrics(img_bgr):
+    """Measure brightness, dark coverage and sharpness on a fixed-size BGR image."""
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     small = cv2.resize(gray, (256, 256), interpolation=cv2.INTER_AREA)
     lap = float(cv2.Laplacian(small, cv2.CV_64F).var())
@@ -18,20 +19,21 @@ def quality_metrics(img_bgr):
     }
 
 
-def quality_flags(m, q):
+def quality_flags(metrics, limits):
+    """Compare measurements with configured limits; flags are appearance warnings."""
     flags = []
     blurred = False
-    if "blur_ratio_max" in q:
-        blurred = m["blur_ratio"] > q["blur_ratio_max"]
-    elif "sharpness_min" in q:  # older config
-        blurred = m["sharpness"] < q["sharpness_min"]
+    if "blur_ratio_max" in limits:
+        blurred = metrics["blur_ratio"] > limits["blur_ratio_max"]
+    elif "sharpness_min" in limits:  # older config
+        blurred = metrics["sharpness"] < limits["sharpness_min"]
     if blurred:
         flags.append("blurred")
-    if m["brightness"] < q["brightness_min"]:
+    if metrics["brightness"] < limits["brightness_min"]:
         flags.append("too dark")
-    if m["brightness"] > q["brightness_max"]:
+    if metrics["brightness"] > limits["brightness_max"]:
         flags.append("too bright")
-    if m["dark_fraction"] > q["dark_fraction_max"]:
+    if metrics["dark_fraction"] > limits["dark_fraction_max"]:
         flags.append("blocked or dark region")
     return flags
 

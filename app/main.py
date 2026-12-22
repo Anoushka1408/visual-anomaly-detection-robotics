@@ -1,4 +1,4 @@
-"""Robot perception API: upload a camera frame, get the PatchCore anomaly score, a heatmap,"""
+"""Serve image and clip inference with heatmaps and behaviour recommendations."""
 
 import json
 import hashlib
@@ -53,6 +53,7 @@ else:
 
 
 def validate_profile(config, checkpoint=None):
+    """Validate thresholds and bind them to the checkpoint used for calibration."""
     size = config.get("image_size", 256)
     if size not in (256, 512):
         raise ValueError("Profile image_size must be 256 or 512")
@@ -129,10 +130,15 @@ def health():
 
 
 def analyse_frame(img, stream=None):
-    t0 = time.perf_counter()
+    """Score a BGR frame, then apply temporal decisions and the quality warning.
+
+    A stream belongs to one clip. Returned states use full-precision scores;
+    rounding is only for display. Model inference is serialized across requests.
+    """
+    started = time.perf_counter()
     with lock:  # the model is not thread-safe
         score, amap = detector.run(img)
-    latency = (time.perf_counter() - t0) * 1000
+    latency = (time.perf_counter() - started) * 1000
 
     vmax = CONFIG["halt"] * 1.25
     frame_png, heatmap_png, amap = render_frame(img, amap, vmax)
@@ -140,8 +146,8 @@ def analyse_frame(img, stream=None):
     state = score_state(score, CONFIG["caution"], CONFIG["halt"])
     temporal_score, fsm_state = stream.update(score) if stream else (score, state)
     temporal_state = score_state(temporal_score, CONFIG["caution"], CONFIG["halt"])
-    m = quality_metrics(img)
-    flags = quality_flags(m, CONFIG["quality"])
+    quality = quality_metrics(img)
+    flags = quality_flags(quality, CONFIG["quality"])
     health = "suspect" if flags else "ok"
     final, reason = apply_quality_guard(fsm_state, flags)
 
@@ -160,7 +166,7 @@ def analyse_frame(img, stream=None):
         "crop_png": frame_png,
         "region": anomalous_region(amap) if state != "NORMAL" else None,
         "quality": {
-            **{k: round(v, 3) for k, v in m.items()},
+            **{k: round(v, 3) for k, v in quality.items()},
             "flags": flags,
             "camera_health": health,
         },
