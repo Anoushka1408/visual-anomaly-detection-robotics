@@ -980,6 +980,197 @@
       "source": "https://www.mvtec.com/research-teaching/datasets/mvtec-ad",
       "license": "CC BY-NC-SA 4.0",
       "source_sha256": "e8cb934b2f43031e1f243082de9be2fce0e1818a4bd21bcb4424546807d3e2e4"
+    },
+    "focus": {
+      "groups": [
+        {
+          "category": "bottle",
+          "area_band": "all",
+          "images": 63,
+          "detected": 63,
+          "peak_hits": 61,
+          "detected_and_located": 61,
+          "peak_hit_rate": 0.9682539682539683,
+          "joint_rate": 0.9682539682539683,
+          "uniform_point_reference": 0.09905133928571426,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "bottle",
+          "area_band": "up_to_1_percent",
+          "images": 2,
+          "detected": 2,
+          "peak_hits": 1,
+          "detected_and_located": 1,
+          "peak_hit_rate": 0.5,
+          "joint_rate": 0.5,
+          "uniform_point_reference": 0.007613201530612245,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "bottle",
+          "area_band": "1_to_5_percent",
+          "images": 22,
+          "detected": 22,
+          "peak_hits": 22,
+          "detected_and_located": 22,
+          "peak_hit_rate": 1.0,
+          "joint_rate": 1.0,
+          "uniform_point_reference": 0.030401169700834885,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "bottle",
+          "area_band": "over_5_percent",
+          "images": 39,
+          "detected": 39,
+          "peak_hits": 38,
+          "detected_and_located": 38,
+          "peak_hit_rate": 0.9743589743589743,
+          "joint_rate": 0.9743589743589743,
+          "uniform_point_reference": 0.14246621124411302,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "bottle",
+          "area_band": "outside_crop",
+          "images": 0,
+          "detected": 0,
+          "peak_hits": 0,
+          "detected_and_located": 0,
+          "peak_hit_rate": null,
+          "joint_rate": null,
+          "uniform_point_reference": null,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "cable",
+          "area_band": "all",
+          "images": 92,
+          "detected": 88,
+          "peak_hits": 84,
+          "detected_and_located": 83,
+          "peak_hit_rate": 0.9130434782608695,
+          "joint_rate": 0.9021739130434783,
+          "uniform_point_reference": 0.06113090616681456,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "cable",
+          "area_band": "up_to_1_percent",
+          "images": 5,
+          "detected": 4,
+          "peak_hits": 4,
+          "detected_and_located": 3,
+          "peak_hit_rate": 0.8,
+          "joint_rate": 0.6,
+          "uniform_point_reference": 0.00699936224489796,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "cable",
+          "area_band": "1_to_5_percent",
+          "images": 42,
+          "detected": 42,
+          "peak_hits": 42,
+          "detected_and_located": 42,
+          "peak_hit_rate": 1.0,
+          "joint_rate": 1.0,
+          "uniform_point_reference": 0.03136008867832848,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "cable",
+          "area_band": "over_5_percent",
+          "images": 45,
+          "detected": 42,
+          "peak_hits": 38,
+          "detected_and_located": 38,
+          "peak_hit_rate": 0.8444444444444444,
+          "joint_rate": 0.8444444444444444,
+          "uniform_point_reference": 0.09493161848072564,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "cable",
+          "area_band": "outside_crop",
+          "images": 0,
+          "detected": 0,
+          "peak_hits": 0,
+          "detected_and_located": 0,
+          "peak_hit_rate": null,
+          "joint_rate": null,
+          "uniform_point_reference": null,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "carpet",
+          "area_band": "all",
+          "images": 89,
+          "detected": 88,
+          "peak_hits": 71,
+          "detected_and_located": 71,
+          "peak_hit_rate": 0.797752808988764,
+          "joint_rate": 0.797752808988764,
+          "uniform_point_reference": 0.02687416697718413,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "carpet",
+          "area_band": "up_to_1_percent",
+          "images": 34,
+          "detected": 33,
+          "peak_hits": 22,
+          "detected_and_located": 22,
+          "peak_hit_rate": 0.6470588235294118,
+          "joint_rate": 0.6470588235294118,
+          "uniform_point_reference": 0.005626078556422568,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "carpet",
+          "area_band": "1_to_5_percent",
+          "images": 38,
+          "detected": 38,
+          "peak_hits": 33,
+          "detected_and_located": 33,
+          "peak_hit_rate": 0.868421052631579,
+          "joint_rate": 0.868421052631579,
+          "uniform_point_reference": 0.026739560955961333,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "carpet",
+          "area_band": "over_5_percent",
+          "images": 17,
+          "detected": 17,
+          "peak_hits": 16,
+          "detected_and_located": 16,
+          "peak_hit_rate": 0.9411764705882353,
+          "joint_rate": 0.9411764705882353,
+          "uniform_point_reference": 0.06967122786614646,
+          "tied_peak_images": 0
+        },
+        {
+          "category": "carpet",
+          "area_band": "outside_crop",
+          "images": 0,
+          "detected": 0,
+          "peak_hits": 0,
+          "detected_and_located": 0,
+          "peak_hit_rate": null,
+          "joint_rate": null,
+          "uniform_point_reference": null,
+          "tied_peak_images": 0
+        }
+      ],
+      "protocol": {
+        "rule": "First row-major maximum of the archived anomaly map lies inside the annotated crop mask",
+        "image_policy": "Existing normal-validation p95; unchanged scores and flags",
+        "chance_reference": "Mean annotated defect area: expected hit rate for one uniformly random location per crop, not a trained baseline",
+        "scope": "Retrospective MVTec bottle/cable/carpet analysis. 224px evaluated crops; no robot localisation or segmentation-quality claim.",
+        "code_sha256": "f717d78f1cd6e3ce83d896794ed4a654a8a22df38b37b8f2480771dad1176d32"
+      }
     }
   },
   "pooling": {

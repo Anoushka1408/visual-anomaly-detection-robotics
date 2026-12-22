@@ -411,6 +411,182 @@ def localization_review(archive, output, cache_root, root, pixel_percentile=99.5
     print(pd.DataFrame(summaries).to_string(index=False), flush=True)
 
 
+def peak_locations(maps, masks):
+    maps, masks = np.asarray(maps), np.asarray(masks)
+    if (
+        maps.ndim != 3
+        or maps.shape != masks.shape
+        or not maps.size
+        or not np.isfinite(maps).all()
+    ):
+        raise ValueError("Need matching finite N x H x W maps and masks")
+    if not np.isin(masks, [0, 1]).all():
+        raise ValueError("Masks must be binary")
+    flat = maps.reshape(len(maps), -1)
+    locations = flat.argmax(
+        axis=1
+    )  # First row-major maximum; ties are not selected using masks.
+    positive = masks.reshape(len(masks), -1).astype(bool)
+    return pd.DataFrame(
+        dict(
+            peak_y=locations // maps.shape[2],
+            peak_x=locations % maps.shape[2],
+            peak_hit=positive[np.arange(len(maps)), locations].astype(int),
+            peak_ties=(flat == flat.max(axis=1)[:, None]).sum(axis=1),
+            uniform_point_reference=positive.mean(axis=1),
+        )
+    )
+
+
+def focus_summary(rows):
+    groups = []
+    for category, frame in rows.groupby("category", sort=True):
+        hazards = frame[frame.label != 0]
+        for band in [
+            "all",
+            "up_to_1_percent",
+            "1_to_5_percent",
+            "over_5_percent",
+            "outside_crop",
+        ]:
+            part = hazards if band == "all" else hazards[hazards.area_band == band]
+            count = len(part)
+            groups.append(
+                dict(
+                    category=category,
+                    area_band=band,
+                    images=count,
+                    detected=int(part.flag.sum()),
+                    peak_hits=int(part.peak_hit.sum()),
+                    detected_and_located=int(
+                        (part.flag.astype(bool) & part.peak_hit.astype(bool)).sum()
+                    ),
+                    peak_hit_rate=float(part.peak_hit.mean()) if count else None,
+                    joint_rate=float(
+                        (part.flag.astype(bool) & part.peak_hit.astype(bool)).mean()
+                    )
+                    if count
+                    else None,
+                    uniform_point_reference=float(part.uniform_point_reference.mean())
+                    if count
+                    else None,
+                    tied_peak_images=int((part.peak_ties > 1).sum()),
+                )
+            )
+    return groups
+
+
+def focus_review(archive, output, cache_root, root):
+    import hashlib
+    import io
+    import zipfile
+    from experiments.run_foundation import freeze
+
+    protocol = dict(
+        rule="First row-major maximum of the archived anomaly map lies inside the annotated crop mask",
+        image_policy="Existing normal-validation p95; unchanged scores and flags",
+        chance_reference="Mean annotated defect area: expected hit rate for one uniformly random location per crop, not a trained baseline",
+        scope="Retrospective MVTec bottle/cable/carpet analysis. 224px evaluated crops; no robot localisation or segmentation-quality claim.",
+        code_sha256=sha256(Path(__file__)),
+    )
+    freeze(output / "protocol.json", protocol)
+    all_rows = []
+    sources = {}
+    cache_hashes = {}
+    with zipfile.ZipFile(archive) as z:
+
+        def read(name):
+            raw = z.read(name)
+            sources[name] = hashlib.sha256(raw).hexdigest()
+            return raw
+
+        original = json.loads(read("mvtec_localization/review.json"))
+        measured = pd.read_csv(
+            io.BytesIO(read("mvtec_localization/per_image.csv"))
+        ).fillna("")
+        for category in ("bottle", "cable", "carpet"):
+            prefix = f"mvtec_reference/{category}/"
+            manifest = pd.read_csv(io.BytesIO(read(prefix + "manifest.csv"))).fillna("")
+            test = manifest[manifest.split == "test"].reset_index(drop=True)
+            run = json.loads(read(prefix + "run.json"))
+            reference = pd.read_csv(io.BytesIO(read(prefix + "clean_scores.csv")))
+            rows = measured[measured.category == category].reset_index(drop=True)
+            if list(rows.image_sha256) != list(test.image_sha256) or list(
+                reference.image_sha256
+            ) != list(test.image_sha256):
+                raise ValueError("Localisation population differs")
+            maps = []
+            scores = []
+            for start in range(0, len(test), 32):
+                name = f"{start:06d}.npz"
+                path = (
+                    cache_root
+                    / category
+                    / "_work/predictions"
+                    / run["checkpoint_sha256"]
+                    / "clean"
+                    / name
+                )
+                key = f"{category}/clean/{name}"
+                actual = sha256(path)
+                if actual != original["cache_hashes"][key]:
+                    raise ValueError("Archived localisation map changed")
+                cache_hashes[key] = actual
+                with np.load(path, allow_pickle=False) as data:
+                    maps.extend(data["maps"])
+                    scores.extend(data["scores"])
+            np.testing.assert_allclose(scores, reference.score, atol=1e-8, rtol=0)
+            np.testing.assert_allclose(scores, rows.score, atol=1e-8, rtol=0)
+            if not np.array_equal(
+                rows.flag.to_numpy(), np.asarray(scores) >= rows.threshold.to_numpy()
+            ):
+                raise ValueError("Image decisions differ")
+            masks = []
+            for row in test.itertuples():
+                if not row.mask:
+                    masks.append(np.zeros((224, 224), np.uint8))
+                    continue
+                parts = Path(str(row.mask).replace("\\", "/")).parts
+                position = parts.index(category)
+                path = root.joinpath(*parts[position:]).resolve()
+                if (
+                    not path.is_relative_to(root.resolve())
+                    or sha256(path) != row.mask_sha256
+                ):
+                    raise ValueError("Annotation identity differs")
+                masks.append(crop_mask(path))
+            focus = peak_locations(np.asarray(maps), np.asarray(masks))
+            np.testing.assert_allclose(
+                focus.uniform_point_reference,
+                rows.crop_defect_fraction,
+                atol=1e-12,
+                rtol=0,
+            )
+            rows = pd.concat([rows, focus], axis=1)
+            all_rows.append(rows)
+            print(category, "spatial focus checked", flush=True)
+    frame = pd.concat(all_rows, ignore_index=True)
+    write_csv(output / "per_image.csv", frame)
+    write_json(
+        output / "review.json",
+        dict(
+            protocol=protocol,
+            groups=focus_summary(frame),
+            sources=sources,
+            cache_hashes=cache_hashes,
+        ),
+    )
+    (output / "source.py").write_bytes(Path(__file__).read_bytes())
+    write_json(
+        output / "receipt.json",
+        {
+            name: sha256(output / name)
+            for name in ("protocol.json", "per_image.csv", "review.json", "source.py")
+        },
+    )
+    print(pd.DataFrame(focus_summary(frame)).to_string(index=False), flush=True)
+
+
 def pooled_map_scores(maps, fraction=0.01):
     maps = np.asarray(maps)
     if maps.ndim != 3 or not 0 < fraction <= 1 or not np.isfinite(maps).all():
@@ -662,6 +838,7 @@ def main():
         default=Path("results/_work/previous/mvtec_reference"),
     )
     parser.add_argument("--localization-review", action="store_true")
+    parser.add_argument("--focus-review", action="store_true")
     parser.add_argument(
         "--pixel-percentile", type=float, choices=[99.5, 99.9], default=99.5
     )
@@ -669,6 +846,9 @@ def main():
     parser.add_argument("--localization-examples", action="store_true")
     parser.add_argument("--assets", type=Path, default=Path("app/static/images"))
     args = parser.parse_args()
+    if args.focus_review:
+        focus_review(args.archive, args.output, args.cache_root, args.root)
+        return
     if args.localization_examples:
         localization_examples(
             args.archive, args.output, args.cache_root, args.root, args.assets

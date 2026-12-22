@@ -293,6 +293,8 @@ def build_industrial(archive):
             result["localization"]["illustrations"] = json.loads(
                 z.read("mvtec_localization/examples.json")
             )
+            if "localization_focus/review.json" in z.namelist():
+                result["localization"]["focus"] = load_focus_review(z)
             for row in result["localization"]["categories"]:
                 original = next(
                     r
@@ -330,6 +332,51 @@ def build_industrial(archive):
         if review:
             result["published_reference"] = review["industrial"]
         return result
+
+
+def load_focus_review(z):
+    import hashlib
+    from experiments.run_mvtec import focus_summary
+
+    prefix = "localization_focus/"
+    receipt = json.loads(z.read(prefix + "receipt.json"))
+    for name, digest in receipt.items():
+        if hashlib.sha256(z.read(prefix + name)).hexdigest() != digest:
+            raise ValueError("Spatial-focus receipt changed")
+    report = json.loads(z.read(prefix + "review.json"))
+    if report["protocol"]["code_sha256"] != receipt["source.py"]:
+        raise ValueError("Spatial-focus source identity differs")
+    for name, digest in report["sources"].items():
+        if hashlib.sha256(z.read(name)).hexdigest() != digest:
+            raise ValueError("Spatial-focus input changed")
+    original = pd.read_csv(io.BytesIO(z.read("mvtec_localization/per_image.csv")))
+    rows = pd.read_csv(io.BytesIO(z.read(prefix + "per_image.csv")))
+    keys = [
+        "category",
+        "image_sha256",
+        "mask_sha256",
+        "label",
+        "flag",
+        "crop_defect_fraction",
+        "area_band",
+    ]
+    pd.testing.assert_frame_equal(rows[keys], original[keys], check_dtype=False)
+    if (
+        not rows.peak_hit.isin([0, 1]).all()
+        or not rows.peak_x.between(0, 223).all()
+        or not rows.peak_y.between(0, 223).all()
+        or not rows.peak_ties.ge(1).all()
+    ):
+        raise ValueError("Invalid spatial-focus measurements")
+    np.testing.assert_allclose(
+        rows.uniform_point_reference, rows.crop_defect_fraction, atol=1e-12, rtol=0
+    )
+    actual = pd.DataFrame(focus_summary(rows))
+    expected = pd.DataFrame(report["groups"])
+    pd.testing.assert_frame_equal(
+        actual, expected, check_dtype=False, atol=1e-12, rtol=0
+    )
+    return dict(groups=report["groups"], protocol=report["protocol"])
 
 
 def alarm_budget_review(z):

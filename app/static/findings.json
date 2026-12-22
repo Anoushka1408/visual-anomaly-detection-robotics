@@ -17139,7 +17139,7 @@
     "evaluation_review/protocol.json": "ed42c5e1f3992c7a4a7b3ccdbb39644f4d1987a01a01f96a96170096e9594a30",
     "evaluation_review/run.json": "2974ae6928cf6aaa8f00d53496ccb5b9a36d60a61e331d72273beebe6a6961dc"
   },
-  "archive_sha256": "fdbf3552f9ffbe561dfb91b65d5852d502d15b40970c4afa3d4bf231a10b8862",
+  "archive_sha256": "e81a233311a06ab435b35a40c84838db3b12816d0a12a37d84e9115cf1edd26c",
   "scope": "Original Corridors v1; retrospective evaluation on previously examined frames",
   "pending": "Expanded model recovered and integrated. Independent validation and final report pending."
 }

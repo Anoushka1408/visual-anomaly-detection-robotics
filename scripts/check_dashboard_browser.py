@@ -265,6 +265,10 @@ def main():
                 "MVTec: detect defects"
             )
             expect(page.locator(".localisation-findings")).to_contain_text("Up to 1%")
+            expect(page.locator(".spatial-focus")).to_contain_text("22 / 34")
+            expect(page.locator(".spatial-focus")).to_contain_text(
+                "Uniform-point reference"
+            )
             expect(page.locator(".localization-refinement")).to_contain_text(
                 "Fixed p99.9 candidate"
             )

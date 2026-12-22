@@ -127,7 +127,28 @@ function LocalisationFindings({ data, category, }) {
             String(r.missed),
             r.recall === null ? "Not available" : percent(r.recall),
         ]),
-    }), h("p", { className: "note" }, "Read counts alongside percentages: two successes out of two images cannot establish reliable general performance."), h(EvidenceTable, {
+    }), h("p", { className: "note" }, "Read counts alongside percentages: two successes out of two images cannot establish reliable general performance."), data.focus
+        ? h("section", { className: "spatial-focus" }, h("h3", null, "Does the heatmap point at the actual defect?"), h("p", null, "A correct image flag does not establish correct localisation. We check whether the strongest heatmap point lies inside the annotated defect. All anomalous images are included, even missed detections; the joint count requires both a correct flag and a correctly located peak."), h(EvidenceTable, {
+            headers: [
+                "Defect area",
+                "Images",
+                "Peak on defect",
+                "Detected AND located",
+                "Uniform-point reference",
+            ],
+            rows: data.focus.groups
+                .filter((r) => r.category === category && r.images > 0)
+                .map((r) => [
+                r.area_band === "all"
+                    ? "All anomalous images"
+                    : bands[r.area_band],
+                r.images,
+                `${r.peak_hits} / ${r.images} (${percent(r.peak_hit_rate)})`,
+                `${r.detected_and_located} / ${r.images} (${percent(r.joint_rate)})`,
+                `${(100 * r.uniform_point_reference).toFixed(2)}%`,
+            ]),
+        }), h("p", { className: "note" }, "The uniform-point reference is the mean defect area: the expected hit rate for one randomly placed point, not another trained model. A correct peak does not prove a precise defect boundary; inspect pixel precision and IoU below. This is additional analysis of existing predictions, not a newly improved model."))
+        : null, h(EvidenceTable, {
         headers: [
             "Pixel AP",
             "Region overlap AUPRO@5%",

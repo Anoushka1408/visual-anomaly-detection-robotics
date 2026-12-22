@@ -581,3 +581,26 @@ def test_all_growth_classes_cover_every_hazard_and_keep_regressions():
             r["candidate_detected"] - r["baseline_detected"]
             == r["recovered"] - r["newly_missed"]
         )
+
+
+def test_spatial_focus_counts_keep_detection_separate_from_localisation():
+    import zipfile
+    from experiments.dashboard_data import load_focus_review
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        focus = load_focus_review(z)
+    all_rows = {r["category"]: r for r in focus["groups"] if r["area_band"] == "all"}
+    assert {k: r["peak_hits"] for k, r in all_rows.items()} == {
+        "bottle": 61,
+        "cable": 84,
+        "carpet": 71,
+    }
+    small = {
+        r["category"]: r for r in focus["groups"] if r["area_band"] == "up_to_1_percent"
+    }
+    assert small["carpet"]["detected"] == 33
+    assert small["carpet"]["detected_and_located"] == 22
+    assert small["cable"]["detected_and_located"] == 3
+    for row in focus["groups"]:
+        assert row["detected_and_located"] <= min(row["detected"], row["peak_hits"])
+        assert row["peak_hits"] <= row["images"]

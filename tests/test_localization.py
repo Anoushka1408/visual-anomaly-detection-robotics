@@ -58,3 +58,53 @@ def test_mvtec_holdout_and_mask_alignment(tmp_path):
     aligned = crop_mask(mask_path)
     assert aligned.shape == (224, 224) and set(np.unique(aligned)) == {0, 1}
     assert not crop_mask("").any()
+
+
+def test_peak_location_uses_map_not_mask_to_break_ties():
+    import numpy as np
+    from experiments.run_mvtec import peak_locations
+
+    maps = np.array([[[5.0, 5.0], [0.0, 0.0]], [[0.0, 0.0], [1.0, 4.0]]])
+    masks = np.array([[[0, 1], [0, 0]], [[0, 0], [0, 1]]])
+    rows = peak_locations(maps, masks)
+    assert rows.peak_hit.tolist() == [0, 1]
+    assert rows.peak_ties.tolist() == [2, 1]
+    assert rows.peak_x.tolist() == [0, 1]
+    assert rows.uniform_point_reference.tolist() == [0.25, 0.25]
+
+
+def test_peak_location_rejects_nonfinite_maps_and_nonbinary_masks():
+    import numpy as np
+    import pytest
+    from experiments.run_mvtec import peak_locations
+
+    with pytest.raises(ValueError, match="finite"):
+        peak_locations(np.full((1, 2, 2), np.nan), np.zeros((1, 2, 2)))
+    with pytest.raises(ValueError, match="binary"):
+        peak_locations(np.ones((1, 2, 2)), np.full((1, 2, 2), 2))
+
+
+def test_joint_localisation_does_not_count_missed_or_mislocated_flags():
+    import pandas as pd
+    from experiments.run_mvtec import focus_summary
+
+    frame = pd.DataFrame(
+        dict(
+            category=["cable"] * 4,
+            label=[1, 1, 1, 0],
+            area_band=["up_to_1_percent"] * 3 + ["normal"],
+            flag=[1, 0, 1, 1],
+            peak_hit=[1, 1, 0, 0],
+            peak_ties=[1] * 4,
+            uniform_point_reference=[0.005, 0.005, 0.005, 0],
+        )
+    )
+    rows = focus_summary(frame)
+    all_row = next(r for r in rows if r["area_band"] == "all")
+    assert (
+        all_row["images"] == 3
+        and all_row["detected"] == 2
+        and all_row["peak_hits"] == 2
+    )
+    assert all_row["detected_and_located"] == 1
+    assert all_row["joint_rate"] == 1 / 3
