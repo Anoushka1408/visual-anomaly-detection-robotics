@@ -206,3 +206,42 @@ def test_confirmation_review_stops_on_tampered_results(tmp_path):
         z.writestr("run/run.json", b"changed")
     with pytest.raises(ValueError, match="Changed export member"):
         review_export(path, path)
+
+
+def test_colab_setup_allows_cpu_and_finds_saved_bundle(tmp_path, monkeypatch):
+    import sys
+    import types
+    import subprocess
+
+    notebook = json.loads(
+        (Path(__file__).resolve().parents[1] / "scripts/colab.ipynb").read_text()
+    )
+    cells = [
+        "".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"
+    ]
+    colab = types.ModuleType("google.colab")
+    colab.drive = types.SimpleNamespace(mount=lambda path: None)
+    colab.files = types.SimpleNamespace()
+    monkeypatch.setitem(sys.modules, "google.colab", colab)
+    torch = types.SimpleNamespace(
+        cuda=types.SimpleNamespace(is_available=lambda: False),
+        version=types.SimpleNamespace(cuda=None),
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "colab_confirmation.zip").write_bytes(b"saved input")
+    setup = cells[0].replace(
+        "/content/drive/MyDrive/robot_anomaly_confirmation", work.as_posix()
+    )
+    namespace = {}
+    exec(compile(setup, "setup-cell", "exec"), namespace)
+    assert namespace["saved_bundle"].read_bytes() == b"saved input"
+    calls = []
+    monkeypatch.setattr(
+        subprocess, "run", lambda command, **kwargs: calls.append(command)
+    )
+    exec(compile(cells[1], "dependencies-cell", "exec"), namespace)
+    assert len(calls) == 2
+    assert "assert torch.cuda.is_available" not in calls[1][-1]
+    assert callable(namespace["run_stage"])

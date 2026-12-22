@@ -134,7 +134,8 @@ Use a fresh output directory. `scripts/colab.ipynb` now runs the ordered confirm
 study using its paired `colab_confirmation.zip`: repeated coreset seeds, matched-v3.1
 temporal scoring, and one fixed-budget normal-image augmentation candidate.
 The bundle contains existing, hash-verified images and a checkpoint; no remote
-dataset download is needed. Keep at least 5 GB free in Drive. Temporary features
+dataset download is needed. Setup/upload cells 1-3 run on CPU; only experiment
+cells 4-6 require a GPU. Reuse the saved Drive ZIP after switching runtimes. Keep at least 5 GB free in Drive. Temporary features
 stay in Colab storage, while checkpoints and scores persist in Drive. Each completed
 stage exports its results automatically. The final download cell also works on CPU.
 These experiments are prepared, not yet measured; existing dashboard results remain
