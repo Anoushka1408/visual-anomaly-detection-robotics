@@ -166,6 +166,10 @@ def test_final_robustness_uses_resolution_and_keeps_both_policies(
         }
 
     monkeypatch.setattr(runner, "score_cached", fake_score)
+    fixture_versions = {
+        name: "test-fixture" for name in ("anomalib", "torch", "torchvision")
+    }
+    monkeypatch.setattr(runner, "version", fixture_versions.__getitem__)
     monkeypatch.setitem(
         sys.modules, "torch", types.SimpleNamespace(set_num_threads=lambda n: None)
     )
@@ -198,7 +202,10 @@ def test_final_robustness_uses_resolution_and_keeps_both_policies(
     assert set(result.policy) == {"source_v1", "v3_normal_validation"}
     assert len(result) == 60
     assert all(c["image_size"] == 512 and not c["pre_trained"] for c in calls)
-    assert json.loads((output / "run.json").read_text())["status"] == "complete"
+    run = json.loads((output / "run.json").read_text())
+    assert run["status"] == "complete"
+    identity = json.loads((output / "identity.json").read_text())
+    assert json.loads(identity["model_version"])["versions"] == fixture_versions
 
 
 def test_reviewed_device_parity_preserves_outlier_and_requires_opt_in():
