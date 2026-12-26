@@ -86,6 +86,14 @@ on normal validation images. These are means, not an ensemble or confidence inte
 | 600 | 94.20% | 78.89% | 4.79% | 85.58% |
 | 2,400 | 95.63% | 86.26% | 6.62% | 89.00% |
 
+A secondary retrospective ROC check holds the false-alarm ceiling at 5%:
+the larger model detects **394, 551 and 387 additional hazard frames** across the
+three seeds, with no more false alarms (479 in each control; 479, 479 and 478 in
+the expanded models). The dashboard also shows the 1% and 10% ceilings and
+standardized partial AUROC through 5% FPR. This supports better anomaly ranking,
+not just more permissive alerts. Test-label-derived operating points are not
+deployable thresholds or independent validation.
+
 All three seeds meet the planned gain/cost criteria. This confirms repeatability
 under coreset randomness, not independent generalisation or universal superiority.
 
@@ -132,7 +140,7 @@ The dashboard only needs its shared example images and a checkpoint, not full da
 | `experiments/` | Dataset preparation, retained study runners and evaluation |
 | `scripts/` | One Colab experiment notebook, browser check and evidence restoration |
 | `tests/` | Calculation, provenance, API and integration checks |
-| `results/` | One evidence archive and a summary CSV |
+| `results/` | One verified evidence archive; the dashboard is the current results summary |
 | `results/_work/` | Ignored local weights and regenerable working files |
 | `data/` | Ignored local datasets |
 | `docs/` | Original proposal and unchanged interim report PDF |

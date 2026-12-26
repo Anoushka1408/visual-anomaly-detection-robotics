@@ -105,11 +105,29 @@ def verified_confirmation(returned, reference, saved_review):
             frame = pd.read_csv(io.BytesIO(z.read(f"run/{model}/temporal.csv")))
             temporal.extend(frame.assign(model=model).to_dict("records"))
         robust = pd.read_csv(io.BytesIO(z.read("run/robustness/comparison.csv")))
+        from experiments.metrics import alarm_budget_metrics
+
+        alarm_budgets = []
+        for seed in range(3):
+            for count in (600, 2400):
+                frame = pd.read_csv(
+                    io.BytesIO(z.read(f"run/seeds/{seed}_{count}/test.csv"))
+                )
+                alarm_budgets.append(
+                    dict(
+                        seed=seed,
+                        training_images=count,
+                        **alarm_budget_metrics(
+                            frame.label.ne(0).astype(int), frame.score
+                        ),
+                    )
+                )
     return json_safe(
         dict(
             **expected,
             temporal_rows=temporal,
             robustness_rows=robust.to_dict("records"),
+            alarm_budgets=alarm_budgets,
         )
     )
 

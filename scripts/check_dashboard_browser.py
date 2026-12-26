@@ -121,6 +121,14 @@ def main():
             page.get_by_role(
                 "button", name="Inspect training comparisons", exact=True
             ).click()
+            expect(page.locator(".seed-alarm-budget")).to_contain_text("551")
+            page.get_by_label("Seed comparison false-alarm ceiling").select_option(
+                "0.01"
+            )
+            expect(page.locator(".seed-alarm-budget")).to_contain_text("5703")
+            page.get_by_label("Seed comparison false-alarm ceiling").select_option(
+                "0.05"
+            )
             expect(page.locator(".confirmation-seeds")).to_contain_text("95.63%")
             expect(page.locator(".confirmation-seeds")).to_contain_text("6.62%")
             expect(page.locator(".evaluation-review")).to_contain_text("74.0%")

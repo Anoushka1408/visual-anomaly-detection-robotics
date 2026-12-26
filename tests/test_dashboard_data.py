@@ -648,3 +648,23 @@ def test_confirmation_rejects_modified_archive_member():
         pytest.raises(ValueError, match="evidence changed"),
     ):
         load_confirmation(archive)
+
+
+def test_seed_gains_persist_under_common_false_alarm_ceiling():
+    import zipfile
+    from experiments.dashboard_data import load_confirmation
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        data = load_confirmation(z)
+    assert len(data["alarm_budgets"]) == 6
+    gains = []
+    for seed in range(3):
+        models = [r for r in data["alarm_budgets"] if r["seed"] == seed]
+        points = [
+            next(p for p in r["points"] if p["false_alarm_ceiling"] == 0.05)
+            for r in models
+        ]
+        assert [r["training_images"] for r in models] == [600, 2400]
+        assert points[1]["fp"] <= points[0]["fp"] <= 479
+        gains.append(points[1]["tp"] - points[0]["tp"])
+    assert gains == [394, 551, 387]

@@ -446,6 +446,18 @@ interface ConfirmationRow extends Omit<FinalGpuRow, "policy"> {
   median_halt_delay: number | null;
 }
 interface ConfirmationData {
+  alarm_budgets: {
+    seed: number;
+    training_images: number;
+    standardized_partial_auroc05: number;
+    points: {
+      false_alarm_ceiling: number;
+      actual_false_positive_rate: number;
+      recall: number;
+      tp: number;
+      fp: number;
+    }[];
+  }[];
   status: string;
   deployment_approved: boolean;
   seed_rows: (GrowthRow & { seed: number })[];
@@ -2419,6 +2431,7 @@ function ConfirmationFindings({
   study: string;
 }) {
   const [schedule, setSchedule] = useState("persistent");
+  const [ceiling, setCeiling] = useState(0.05);
   const [rule, setRule] = useState("raw/1/1");
   const percent = (n: number) => (n * 100).toFixed(2) + "%";
   const key = (r: ConfirmationRow) => `${r.method}/${r.window}/${r.alpha}`;
@@ -2459,6 +2472,60 @@ function ConfirmationFindings({
         { className: "note" },
         "All three comparisons pass the planned gain/cost criteria. Higher recall comes with more false alarms. Seed 0 reuses the original measured run; seeds 1 and 2 are additional runs. " +
           data.seed_comparison.limitation,
+      ),
+      h(
+        "section",
+        { className: "seed-alarm-budget" },
+        h("h3", null, "Is the gain only due to more false alarms?"),
+        h(
+          "p",
+          null,
+          "Compare the best observed recall under identical false-alarm ceilings. This secondary retrospective ROC analysis uses test labels; it is not threshold calibration or a deployable policy.",
+        ),
+        h(
+          "label",
+          null,
+          "Seed comparison false-alarm ceiling ",
+          h(
+            "select",
+            {
+              value: ceiling,
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+                setCeiling(Number(e.target.value)),
+            },
+            [0.01, 0.05, 0.1].map((v) =>
+              h("option", { key: v, value: v }, `${v * 100}%`),
+            ),
+          ),
+        ),
+        h(EvidenceTable, {
+          headers: [
+            "Seed",
+            "Training images",
+            "Hazards detected",
+            "False alarms",
+            "Recall",
+            "Standardized partial AUROC (0-5% FPR)",
+          ],
+          rows: data.alarm_budgets.map((r) => {
+            const point = r.points.find(
+              (p) => p.false_alarm_ceiling === ceiling,
+            )!;
+            return [
+              r.seed,
+              r.training_images,
+              point.tp,
+              point.fp,
+              percent(point.recall),
+              r.standardized_partial_auroc05.toFixed(4),
+            ];
+          }),
+        }),
+        h(
+          "p",
+          { className: "note" },
+          "At the 5% ceiling, the expanded model detects 394, 551 and 387 additional hazard frames across seeds 0, 1 and 2, respectively, with no more false alarms. All runs use the same 8,380 hazard and 9,591 normal frames. Tied scores are kept together; actual false-alarm counts can differ slightly. Partial AUROC measures low-false-alarm ranking and does not change with this selector.",
+        ),
       ),
       h(
         "details",
