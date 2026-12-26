@@ -74,6 +74,40 @@ DINOv2 can outperform PatchCore on some metrics; no universal superiority is cla
 Camera-quality limits warn on 7.76% of normal test frames. These are appearance
 warnings, not validated corruption detections.
 
+## Completed confirmation experiments
+
+Three coreset seeds compare 600 and 2,400 normal v1 training images on the same
+17,971 test frames, keeping the memory bank at 6,144 vectors. Seed 0 reuses the
+original experiment; seeds 1 and 2 are additional runs. Each run calibrates p95
+on normal validation images. These are means, not an ensemble or confidence interval.
+
+| Training images | Mean AUROC | Mean hazard recall | Mean false-positive rate | Mean F1 |
+| --- | ---: | ---: | ---: | ---: |
+| 600 | 94.20% | 78.89% | 4.79% | 85.58% |
+| 2,400 | 95.63% | 86.26% | 6.62% | 89.00% |
+
+All three seeds meet the planned gain/cost criteria. This confirms repeatability
+under coreset randomness, not independent generalisation or universal superiority.
+
+A separate v3.1 model uses 600 normal fitting images, 2,801 normal calibration
+images and the existing 2,700-frame sequence sample. Median-5 smoothing reduces
+false-HALT episodes from **17 to 5**, while frame recall changes from **67.67% to
+66.83%**. All six onsets remain detected; median delay increases from zero to
+**two sampled frames**. This passes the planned temporal criterion. It is not a
+new recording-level test, nor the deployed v1 model.
+
+Fixed-budget normal-image augmentation increases mean AUROC by **1.26 percentage
+points** over six persistent blur/illumination conditions and reduces false-HALT
+rate by **7.41 points**, but loses **3.25 points of hazard recall**, exceeding the
+planned two-point limit. It is rejected. Occlusion outcomes and all temporal rules
+remain visible, including the augmented model's missed onset after smoothing.
+
+The existing evidence archive contains the returned export and a compact reference
+of original input metadata and seed-0 scores. `python -m experiments.dashboard_data`
+recomputes the confirmation tables from this evidence without datasets, weights,
+a GPU or the large Colab input ZIP. The original bundle hash and verification
+source snapshot are retained. The final report has not been rewritten.
+
 ## Datasets and fair comparisons
 
 | Study | Data | Models compared |
@@ -138,8 +172,8 @@ dataset download is needed. Setup/upload cells 1-3 run on CPU; only experiment
 cells 4-6 require a GPU. Reuse the saved Drive ZIP after switching runtimes. Keep
 at least 5 GB free in Drive. Temporary features stay in Colab storage, while checkpoints and scores persist in Drive. Each completed
 stage exports its results automatically. The final download cell also works on CPU.
-These experiments are prepared, not yet measured; existing dashboard results remain
-unchanged until returned scores pass verification. The previous completed evaluation
+These experiments are complete. Returned scores passed verification, including all
+340 robustness rows. The live checkpoint is unchanged; augmentation was rejected. The previous completed evaluation
 notebook remains available in Git history.
 
 The completed final-model CPU benchmark measures a median 1.17 s and p95 1.53 s
@@ -160,20 +194,20 @@ Compatibility limits were introduced after diagnosis, not preregistered.
 
 ## Proposal and supervisor review
 
-Status checked against the revised proposal on 22 December 2026. **Implemented**
+Status checked against the revised proposal on 24 December 2026. **Implemented**
 means the experiment or feature exists and has evidence; it does not mean its
-hypothesis succeeded. No new GPU confirmation results have been received yet.
+hypothesis succeeded. All three GPU confirmation stages have completed and their returned scores have been verified.
 
 | Requirement | Status and evidence | What remains |
 | --- | --- | --- |
 | Published PatchCore on robot-camera data, with a named baseline | Implemented: original Corridors comparison, adapted autoencoder and published-paper context | Exact baseline reproduction is unavailable; do not describe the cross-paper numbers as a controlled comparison |
 | MVTec reference and localisation | Implemented: bottle, cable and carpet; image metrics, pixel AUROC, AUPRO, IoU, small-defect and peak-location analysis | No claim about all 15 categories or robot pixel localisation |
-| Temporal scoring and latency | Implemented: raw, mean, median and EMA; false-alarm episodes, onset coverage and delay | Pending GPU matched-release confirmation; existing windows are not independent recordings |
+| Temporal scoring and latency | Implemented: raw, mean, median and EMA; false-alarm episodes, onset coverage and delay | Matched-release confirmation complete; existing windows are not independent recordings |
 | Corridors to Factory/Tunnel transfer, including CLIP | Implemented: source-only fitting and target evaluation; poor transfer retained | CLIP uses global embedding nearest neighbours, not a spatial PatchCore backbone swap |
-| Blur, illumination and occlusion robustness | Implemented: clean/degraded conditions, persistent/burst corruption and temporal variants | Pending GPU fixed-budget augmentation comparison; improvement is not yet demonstrated |
+| Blur, illumination and occlusion robustness | Implemented: clean/degraded conditions, persistent/burst corruption and temporal variants | Fixed-budget augmentation evaluated and rejected: recall loss exceeds the planned limit |
 | Calibrated Normal/Caution/Halt decisions | Implemented: validation thresholds, persistence and retrospective HALT-F1 comparison | Recalibration lost too much recall and was rejected; no independently validated safety policy |
 | API, React dashboard and four scenarios | Implemented: image/clip inference, heatmaps, timeline and four robot examples with generated flags | Behaviour recommendations only; no physical robot control or real-time streaming claim |
-| Reproducibility, runtime and memory | Implemented: verified manifests/checkpoints, saved scores, offline tracking, CPU benchmark, tests and Docker/CI setup | Pending GPU repeat-seed confirmation and verification of its returned export |
+| Reproducibility, runtime and memory | Implemented: verified manifests/checkpoints, saved scores, offline tracking, CPU benchmark, tests and Docker/CI setup | Three coreset seeds verified; this does not establish training-subset or independent-recording uncertainty |
 | Report and submission | Interim report retained; final report deferred | Final write-up and submission packaging, including the agreed repository access |
 
 The professor's concern about superficial detection is addressed with **non-person
@@ -183,10 +217,10 @@ failures as well as successes: for carpet defects occupying at most 1% of the cr
 33 of 34 images are flagged, but only 22 have the strongest heatmap point inside
 the annotated defect. Correct detection alone is not proof of correct localisation.
 
-The remaining confirmation work is ordered: **repeat seeds ? matched-release
-temporal evaluation ? augmentation robustness ? verify returned evidence and
-update the dashboard**. None of these candidates replaces the live model
-without an explicit comparison of gains and costs. Original proposal assumptions
+The confirmation workflow is complete: **repeat seeds, matched-release temporal
+evaluation, augmentation robustness, verified evidence and dashboard integration**.
+The remaining submission work is the final report and packaging. No candidate
+automatically replaces the live model. Original proposal assumptions
 about the published baseline metric, release/class counts and the chosen libraries
 must be corrected in the final report rather than silently treated as fulfilled.
 

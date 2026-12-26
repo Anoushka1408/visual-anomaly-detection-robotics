@@ -108,6 +108,8 @@ def main():
             expect(page.locator(".evaluation-review")).to_contain_text(
                 "Published S8 autoencoder"
             )
+            expect(page.locator(".confirmation-seeds")).to_contain_text("95.63%")
+            expect(page.locator(".confirmation-seeds")).to_contain_text("6.62%")
             expect(page.locator(".evaluation-review")).to_contain_text("74.0%")
             page.get_by_label("Improvement metric").select_option("false_positive_rate")
             expect(page.locator(".evaluation-review")).to_contain_text("+1.95 pp")
@@ -237,6 +239,12 @@ def main():
             expect(
                 page.get_by_text("Earlier-model temporal study", exact=True)
             ).to_be_visible()
+            confirmation = page.locator(".confirmation-temporal")
+            expect(confirmation).to_contain_text("17 to 5")
+            expect(confirmation).to_contain_text("Not accepted for deployment")
+            page.get_by_label("Confirmation corruption schedule").select_option("burst")
+            page.get_by_label("Confirmation scoring rule").select_option("median/5/1")
+            expect(confirmation).to_contain_text("occlusion_25")
             gpu = page.locator(".final-gpu")
             expect(gpu).to_contain_text("Candidate rejected")
             expect(gpu).to_contain_text("558 of 600")
@@ -251,7 +259,9 @@ def main():
             expect(gpu.locator(".gpu-ranking-row")).to_have_count(9)
             expect(gpu.locator("table").nth(1).locator("tbody tr")).to_have_count(9)
             page.get_by_label("Final-model smoothing").select_option("raw/1/1")
-            page.get_by_label("Corruption schedule").select_option("burst")
+            page.locator(".study-content").get_by_label(
+                "Corruption schedule"
+            ).select_option("burst")
             expect(page.locator(".study-content")).to_contain_text("occlusion_25")
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth"

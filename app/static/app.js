@@ -818,6 +818,127 @@ function DeployedTemporalFindings({ data, review, }) {
         : null, h("p", { className: "note" }, data.interpretation), h("p", { className: "note" }, data.scope +
         ". Sampled-frame delays are not seconds or measured robot stopping times."));
 }
+function ConfirmationFindings({ data, study, }) {
+    const [schedule, setSchedule] = useState("persistent");
+    const [rule, setRule] = useState("raw/1/1");
+    const percent = (n) => (n * 100).toFixed(2) + "%";
+    const key = (r) => `${r.method}/${r.window}/${r.alpha}`;
+    if (study === "corridors") {
+        const means = [600, 2400].map((budget) => {
+            const rows = data.seed_rows.filter((r) => r.training_images === budget);
+            const avg = (metric) => percent(rows.reduce((sum, r) => sum + r[metric], 0) / rows.length);
+            return [
+                budget,
+                avg("auroc"),
+                avg("recall"),
+                avg("false_positive_rate"),
+                avg("f1"),
+            ];
+        });
+        return h("article", { className: "card confirmation-seeds" }, h("h2", null, "Does the training gain repeat?"), h("p", null, "Confirmed across all three coreset seeds: 600 versus 2,400 normal training images, the same 17,971 v1 test frames and a fixed 6,144-vector memory bank. Each run uses its own normal-validation p95 threshold."), h(EvidenceTable, {
+            headers: [
+                "Training images",
+                "Mean AUROC",
+                "Mean recall",
+                "Mean false-positive rate",
+                "Mean F1",
+            ],
+            rows: means,
+        }), h("p", { className: "note" }, "All three comparisons pass the planned gain/cost criteria. Higher recall comes with more false alarms. Seed 0 reuses the original measured run; seeds 1 and 2 are additional runs. " +
+            data.seed_comparison.limitation), h("details", null, h("summary", null, "Inspect every seed and hazard group"), h(EvidenceTable, {
+            headers: [
+                "Seed",
+                "Training images",
+                "AUROC",
+                "Recall",
+                "False-positive rate",
+                "F1",
+            ],
+            rows: data.seed_rows.map((r) => [
+                r.seed,
+                r.training_images,
+                percent(r.auroc),
+                percent(r.recall),
+                percent(r.false_positive_rate),
+                percent(r.f1),
+            ]),
+        }), h("p", { className: "note" }, "Class numbers follow the original v1 annotations. Each class is compared with the same normal frames; class false alarms must not be added together."), h(EvidenceTable, {
+            headers: [
+                "Seed",
+                "Training images",
+                "Hazard class",
+                "Detected",
+                "Missed",
+                "Recall",
+            ],
+            rows: data.per_class.map((r) => [
+                r.seed,
+                r.training_images,
+                r.label,
+                r.tp,
+                r.fn,
+                percent(r.recall),
+            ]),
+        })), h("p", { className: "note" }, "Previously inspected data and fixed training subsets: repeated coreset seeds are not an independent test set. The live model remains the recovered 2,400-image v1 checkpoint."));
+    }
+    if (study !== "temporal")
+        return null;
+    const rules = data.temporal_rows.filter((r) => r.model === "matched");
+    const selected = data.robustness_rows.filter((r) => key(r) === rule && (r.schedule === schedule || r.condition === "clean"));
+    const delta = data.robustness.mean_persistent_delta;
+    return h("article", { className: "card confirmation-temporal" }, h("h2", null, "Matched-data temporal confirmation"), h("p", null, "600 v3.1 normal fitting images, 2,801 normal calibration images and 2,700 frames from the existing 18 sequence windows. This is a separate model and study from the deployed v1 detector."), h(EvidenceTable, {
+        headers: [
+            "Rule",
+            "False-HALT episodes",
+            "Hazard frame recall",
+            "Normal frame false-HALT rate",
+            "Onset coverage",
+            "Median delay (sampled frames)",
+        ],
+        rows: [data.temporal.raw, data.temporal.candidate].map((r, i) => [
+            i ? "Median 5" : "Raw",
+            r.false_halt_episodes,
+            percent(r.halt_frame_recall),
+            percent(r.halt_frame_false_positive_rate),
+            percent(r.halt_detect),
+            r.median_halt_delay ?? "Unavailable",
+        ]),
+    }), h("p", { className: "note" }, "Median 5 passes the planned criterion: 17 to 5 false-HALT episodes, all six onsets still detected, five fewer hazard frames detected and a median delay of two sampled frames. Six onsets do not establish deployment reliability; delays are not seconds or robot stopping time."), h("details", null, h("summary", null, "Compare all temporal rules and the source-data control"), h("p", { className: "note" }, "source600: original-v1 memory with v3.1 calibration; matched: v3.1 memory; augmented: v3.1 memory with normal-image augmentation. Each model uses its own normal-validation thresholds."), h(EvidenceTable, {
+        headers: [
+            "Model",
+            "Rule / window / alpha",
+            "AUROC",
+            "Recall",
+            "False-HALT rate",
+            "False-HALT episodes",
+        ],
+        rows: data.temporal_rows.map((r) => [
+            r.model,
+            key(r),
+            percent(r.auroc),
+            percent(r.halt_frame_recall),
+            percent(r.halt_frame_false_positive_rate),
+            r.false_halt_episodes,
+        ]),
+    })), h("h3", null, "Augmentation: an improvement with an unacceptable recall cost"), h("p", null, `Not accepted for deployment. Across the six primary persistent blur/illumination conditions, mean AUROC changes by ${(delta.auroc * 100).toFixed(2)} percentage points, recall by ${(delta.halt_frame_recall * 100).toFixed(2)} points and false-HALT rate by ${(delta.halt_frame_false_positive_rate * 100).toFixed(2)} points. The recall loss exceeds the planned two-point limit.`), h("p", { className: "note" }, "The candidate uses the same normal source images, feature-candidate count and 6,144-vector memory budget. Occlusion remains visible below but was excluded from the primary criterion because it can hide the labelled hazard. Median smoothing of the augmented model also misses one of six onsets."), h("label", null, "Confirmation corruption schedule ", h("select", { value: schedule, onChange: (e) => setSchedule(e.target.value) }, h("option", { value: "persistent" }, "Persistent"), h("option", { value: "burst" }, "Burst"))), h("label", null, "Confirmation scoring rule ", h("select", { value: rule, onChange: (e) => setRule(e.target.value) }, rules.map((r) => h("option", { key: key(r), value: key(r) }, key(r))))), h(EvidenceTable, {
+        headers: [
+            "Condition",
+            "Model",
+            "AUROC",
+            "Recall",
+            "False-HALT rate",
+            "F1",
+        ],
+        rows: selected.map((r) => [
+            r.condition,
+            r.model,
+            percent(r.auroc),
+            percent(r.halt_frame_recall),
+            percent(r.halt_frame_false_positive_rate),
+            percent(r.halt_f1),
+        ]),
+    }), h("p", { className: "note" }, "All 340 robustness rows were recomputed from saved scores. These retrospective experiments do not establish independent recording-level generalisation. No candidate was automatically deployed."));
+}
 function Findings() {
     const [study, setStudy] = useState("corridors");
     const [data, setData] = useState(null);
@@ -903,7 +1024,9 @@ function Findings() {
                 ? "Original v1 matched study: 600 normal fitting images, 2,040 normal validation images, 17,971 test frames. The 600 / 1,200 / 2,400-image comparison is complete; its saved predictions are shown below."
                 : study === "transfer"
                     ? "Original v1 source-to-target study: fit in Corridors; evaluate separate Factory/Tunnel subsets. A different evaluation population from the main corridor study."
-                    : "Selected robot sequence windows, not a new independent dataset. Never interpret MVTec still images as robot video.")), h("p", { className: "pending" }, "Matched v3.1 and larger-training evaluations are complete. The recovered 2,400-image v1 model is integrated into the live demo. Same-release comparisons and cross-release stress tests are reported separately because the unchanged threshold does not transfer reliably."), error
+                    : "Selected robot sequence windows, not a new independent dataset. Never interpret MVTec still images as robot video.")), h("p", { className: "pending" }, "Matched v3.1 and larger-training evaluations are complete. The recovered 2,400-image v1 model is integrated into the live demo. Same-release comparisons and cross-release stress tests are reported separately because the unchanged threshold does not transfer reliably."), data?.confirmation
+        ? h(ConfirmationFindings, { data: data.confirmation, study })
+        : null, error
         ? h("p", { role: "alert" }, error)
         : study === "v3"
             ? data?.consistent_release
