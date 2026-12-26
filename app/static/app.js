@@ -939,6 +939,71 @@ function ConfirmationFindings({ data, study, }) {
         ]),
     }), h("p", { className: "note" }, "All 340 robustness rows were recomputed from saved scores. These retrospective experiments do not establish independent recording-level generalisation. No candidate was automatically deployed."));
 }
+function ResultsOverview({ data, choose, }) {
+    const mean = (count, metric) => {
+        const rows = data.seed_rows.filter((r) => r.training_images === count);
+        return rows.reduce((sum, r) => sum + r[metric], 0) / rows.length;
+    };
+    const compare = (title, metric) => h("div", { className: "overview-measure", key: metric }, h("h3", null, title), [600, 2400].map((count) => h("div", { className: "overview-bar", key: count }, h("span", null, `${count.toLocaleString()} images`), h("span", { className: "overview-track", "aria-hidden": true }, h("span", {
+        style: { width: `${mean(count, metric) * 100}%` },
+        className: count === 2400 ? "expanded" : "baseline",
+    })), h("strong", null, `${(mean(count, metric) * 100).toFixed(2)}%`))));
+    return h("section", { className: "card results-overview", "aria-label": "Results at a glance" }, h("h2", null, "What did we achieve?"), h("p", null, "We adapted published PatchCore to robot-camera images. It learns normal appearance and flags unusual frames; it does not identify every object or guarantee that a scene is safe."), h("div", { className: "overview-grid" }, h("div", null, h("p", { className: "eyebrow" }, "1 / STRONGER DETECTION"), compare("Hazards detected: higher is better", "recall"), compare("Normal frames flagged: lower is better", "false_positive_rate"), compare("F1: balance of precision and recall", "f1"), h("p", { className: "note" }, "Means over three coreset seeds on the same 17,971 v1 test frames. Bars use a 0-100% scale. Memory stays at 6,144 vectors. More training improves detection, but also raises false alarms."), h("button", { onClick: () => choose("corridors") }, "Inspect training comparisons")), h("div", null, h("p", { className: "eyebrow" }, "2 / STEADIER DECISIONS"), h("h3", null, `${data.temporal.raw.false_halt_episodes} to ${data.temporal.candidate.false_halt_episodes} false-HALT episodes`), h("p", null, `Median smoothing on a separate matched-v3.1 model retains all six detected hazard onsets. Hazard-frame recall changes from ${(data.temporal.raw.halt_frame_recall * 100).toFixed(2)}% to ${(data.temporal.candidate.halt_frame_recall * 100).toFixed(2)}%; median detection delay increases to ${data.temporal.candidate.median_halt_delay} sampled frames.`), h("p", { className: "note" }, "A false-HALT episode is a continuous false-stop period, not a single flagged frame. These 18 existing windows are not new independent recordings."), h("button", { onClick: () => choose("temporal") }, "Inspect temporal comparisons"), h("h3", null, "3 / MEASURED BOUNDARIES"), h("p", null, "Small-defect localisation is evaluated against industrial defect masks. Transfer to new robot environments remains unreliable. Augmentation reduced false alarms but lost too much hazard recall, so it was rejected."), h("button", { onClick: () => choose("industrial") }, "Inspect small defects"))), h("details", { className: "metric-guide" }, h("summary", null, "What do the metrics mean?"), h(EvidenceTable, {
+        headers: ["Measure", "Plain-language meaning", "How to read it"],
+        rows: [
+            [
+                "Recall",
+                "Of the real anomalies, how many were detected?",
+                "Higher is better; read alongside false alarms.",
+            ],
+            [
+                "False-positive rate",
+                "Of the normal images, how many were wrongly flagged?",
+                "Lower is better; its denominator is normal images.",
+            ],
+            [
+                "Precision",
+                "Of the flagged images, how many really were anomalies?",
+                "Higher is better; depends on how common anomalies are.",
+            ],
+            [
+                "F1",
+                "One score balancing precision and recall.",
+                "Higher is better, but does not show all error costs.",
+            ],
+            [
+                "AUROC",
+                "How well scores rank anomalies above normal images across thresholds.",
+                "0.5 is chance ranking; 1.0 is perfect ranking. It is not accuracy.",
+            ],
+            [
+                "Average precision",
+                "How well ranked alerts retain precision as more anomalies are detected.",
+                "Higher is better; compare on the same test population.",
+            ],
+            [
+                "Pixel AUROC / AUPRO",
+                "Pixel ranking / overlap with annotated defect regions.",
+                "Higher is better; AUPRO comparisons need the same false-positive limit.",
+            ],
+            [
+                "IoU",
+                "Overlap between predicted and annotated defect areas, divided by their union.",
+                "Higher is better; broad heatmaps can have poor IoU.",
+            ],
+            [
+                "Onset coverage / delay",
+                "How many hazard beginnings are detected, and how many sampled frames it takes.",
+                "Report missed onsets as well as delay; frames are not seconds.",
+            ],
+            [
+                "Anomaly score",
+                "Distance from the model's learned normal appearance.",
+                "Not a probability; scores from different models cannot be directly compared.",
+            ],
+        ],
+    })), h("p", { className: "note" }, "The live demo uses the recovered 2,400-image v1 model. These gains are measured against stated baselines on previously examined data, not proof of superiority over every available model."));
+}
 function Findings() {
     const [study, setStudy] = useState("corridors");
     const [data, setData] = useState(null);
@@ -954,7 +1019,7 @@ function Findings() {
             .catch((e) => setError(String(e)));
     }, []);
     const options = [
-        ["v3", "Robot: Matched v3.1", "NEW / 5,341 test frames"],
+        ["v3", "Robot: Matched v3.1", "Separate release / 5,341 test frames"],
         ["corridors", "Robot: Corridors", "Hazards&Robots v1 / 17,971 frames"],
         [
             "transfer",
@@ -972,7 +1037,9 @@ function Findings() {
             "Bottle, cable, carpet / 350 images",
         ],
     ];
-    return h("div", { className: "study-hub" }, h("header", { className: "study-header" }, h("p", { className: "eyebrow" }, "RESEARCH EXPLORER"), h("h1", null, "Explore each dataset. Understand each result."), h("p", null, "Choose a study to see its population, measured results and remaining weaknesses. Scores from different datasets are never pooled.")), h("article", { className: "card project-contribution" }, h("h2", null, "Published PatchCore, improved and evaluated for robot imagery"), h("p", null, "The contribution is a measured adaptation of an existing model: learning normal visual features, testing how resolution and reference coverage affect detection, and studying temporal decisions under realistic camera changes."), h("div", { className: "contribution-grid" }, h("div", null, h("h3", null, "What we reuse"), h("p", null, "Published PatchCore and pretrained features; open robot and industrial datasets. Autoencoder, DINOv2 and CLIP provide named comparison methods.")), h("div", null, h("h3", null, "What we change"), h("p", null, "Resolution and normal-reference coverage under a fixed feature-memory budget; score aggregation, temporal filtering and a Normal / Caution / Halt decision layer.")), h("div", null, h("h3", null, "What we establish"), h("p", null, "Measured gains and costs on matching test images, small-defect and localisation evidence, and failures under environment transfer. Each study is separate; their best numbers are not combined into one score."))), h("p", { className: "note" }, "An improvement over stated baselines on these experiments is not a claim of market-wide superiority or independently validated deployment performance.")), h("details", { className: "card dataset-map" }, h("summary", null, "Which datasets and models are being compared?"), h("p", null, "Two dataset families, five evaluation views, four learned-model approaches, plus two simple appearance controls. Tabs, releases and image resolutions are not additional dataset families. Seeds are repeated runs, not new model types."), h(EvidenceTable, {
+    return h("div", { className: "study-hub" }, h("header", { className: "study-header" }, h("p", { className: "eyebrow" }, "RESEARCH EXPLORER"), h("h1", null, "Explore each dataset. Understand each result."), h("p", null, "Choose a study to see its population, measured results and remaining weaknesses. Scores from different datasets are never pooled.")), data?.confirmation
+        ? h(ResultsOverview, { data: data.confirmation, choose: setStudy })
+        : null, h("details", { className: "card project-contribution" }, h("summary", null, "What is reused, changed and established?"), h("h2", null, "Published PatchCore, improved and evaluated for robot imagery"), h("p", null, "The contribution is a measured adaptation of an existing model: learning normal visual features, testing how resolution and reference coverage affect detection, and studying temporal decisions under realistic camera changes."), h("div", { className: "contribution-grid" }, h("div", null, h("h3", null, "What we reuse"), h("p", null, "Published PatchCore and pretrained features; open robot and industrial datasets. Autoencoder, DINOv2 and CLIP provide named comparison methods.")), h("div", null, h("h3", null, "What we change"), h("p", null, "Resolution and normal-reference coverage under a fixed feature-memory budget; score aggregation, temporal filtering and a Normal / Caution / Halt decision layer.")), h("div", null, h("h3", null, "What we establish"), h("p", null, "Measured gains and costs on matching test images, small-defect and localisation evidence, and failures under environment transfer. Each study is separate; their best numbers are not combined into one score."))), h("p", { className: "note" }, "An improvement over stated baselines on these experiments is not a claim of market-wide superiority or independently validated deployment performance.")), h("details", { className: "card dataset-map" }, h("summary", null, "Which datasets and models are being compared?"), h("p", null, "Two dataset families, five evaluation views, four learned-model approaches, plus two simple appearance controls. Tabs, releases and image resolutions are not additional dataset families. Seeds are repeated runs, not new model types."), h(EvidenceTable, {
         headers: [
             "Evaluation population",
             "Autoencoder",
@@ -1159,7 +1226,7 @@ function CorridorFindings() {
         chosen.patchcore_auroc.toFixed(4) +
         " / " +
         chosen.dino_auroc.toFixed(4) +
-        " (PatchCore / DINOv2).")), h("article", { className: "card" }, h("h2", null, "How to read this study"), h("ol", { className: "study-steps" }, h("li", null, "Fit both feature memories using the same 600 normal training images."), h("li", null, "Use 2,040 normal validation images to set the stated percentile thresholds."), h("li", null, "Evaluate the same 17,971 original Corridors test frames. Report gains and losses.")), h("p", { className: "note" }, "The backbones, score definitions and input sizes differ. This is a system comparison, not an isolated backbone ablation. Adjacent video frames are correlated; seed ranges are not confidence intervals."), h("div", { className: "pending" }, h("strong", null, "Next experiment / pending"), h("p", null, data.pending)))), h("article", { className: "card error-analysis" }, h("h2", null, "Every test frame accounted for / 600-image control"), h("div", { className: "confusion-grid" }, [
+        " (PatchCore / DINOv2).")), h("article", { className: "card" }, h("h2", null, "How to read this study"), h("ol", { className: "study-steps" }, h("li", null, "Fit both feature memories using the same 600 normal training images."), h("li", null, "Use 2,040 normal validation images to set the stated percentile thresholds."), h("li", null, "Evaluate the same 17,971 original Corridors test frames. Report gains and losses.")), h("p", { className: "note" }, "The backbones, score definitions and input sizes differ. This is a system comparison, not an isolated backbone ablation. Adjacent video frames are correlated; seed ranges are not confidence intervals."), h("div", { className: "pending" }, h("strong", null, "Study status and remaining boundaries"), h("p", null, data.pending)))), h("article", { className: "card error-analysis" }, h("h2", null, "Every test frame accounted for / 600-image control"), h("div", { className: "confusion-grid" }, [
         ["Hazards detected (TP)", counts.tp],
         ["Hazards missed (FN)", counts.fn],
         ["Normal frames falsely flagged (FP)", counts.fp],
@@ -1386,7 +1453,7 @@ function App() {
         className: view === "results" ? "active" : "",
         "aria-pressed": view === "results",
         onClick: () => setView("results"),
-    }, "Research findings")), view === "results" ? h(Findings) : null, h("div", { className: "intro-strip", hidden: view !== "inspect" }, h("p", null, "ROBOT DEMO: the loaded model learns robot-corridor appearance. Example images come from the loaded profile; the default uses original-v1 Corridors scenes. This is not the MVTec industrial model; industrial scores and category-specific models are shown under Research findings."), h("span", { className: "status-tag" }, cfg?.mock
+    }, "Research findings")), view === "results" ? h(Findings) : null, h("div", { className: "intro-strip", hidden: view !== "inspect" }, h("p", null, "Start with one of the four examples below. The model compares the camera image with learned normal corridor appearance, highlights unusual regions and recommends Normal, Caution or Halt. It does not recognise object names or control a real robot. Industrial defect results use separate models under Research findings."), h("span", { className: "status-tag" }, cfg?.mock
         ? "MOCK / synthetic predictions"
         : cfg?.profile?.name || "Connecting to model")), h("main", { hidden: view !== "inspect" }, cfg?.profile
         ? h("div", { className: "callout" }, h("strong", null, `${cfg.profile.image_size}px input | ${cfg.mock ? "Synthetic model" : cfg.profile.checkpoint_verified ? "Checkpoint verified" : "Checkpoint identity not pinned"}`), h("p", null, cfg.profile.note))

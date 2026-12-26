@@ -108,6 +108,19 @@ def main():
             expect(page.locator(".evaluation-review")).to_contain_text(
                 "Published S8 autoencoder"
             )
+            overview = page.locator(".results-overview")
+            expect(overview).to_contain_text("86.26%")
+            expect(overview).to_contain_text("6.62%")
+            page.get_by_text("What do the metrics mean?", exact=True).click()
+            expect(page.locator(".metric-guide")).to_contain_text("It is not accuracy")
+            page.get_by_text("What do the metrics mean?", exact=True).click()
+            page.get_by_role(
+                "button", name="Inspect temporal comparisons", exact=True
+            ).click()
+            expect(page.locator(".confirmation-temporal")).to_be_visible()
+            page.get_by_role(
+                "button", name="Inspect training comparisons", exact=True
+            ).click()
             expect(page.locator(".confirmation-seeds")).to_contain_text("95.63%")
             expect(page.locator(".confirmation-seeds")).to_contain_text("6.62%")
             expect(page.locator(".evaluation-review")).to_contain_text("74.0%")

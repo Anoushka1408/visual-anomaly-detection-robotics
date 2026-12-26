@@ -194,7 +194,7 @@ Compatibility limits were introduced after diagnosis, not preregistered.
 
 ## Proposal and supervisor review
 
-Status checked against the revised proposal on 24 December 2026. **Implemented**
+Status checked against the revised proposal on 26 December 2026. **Implemented**
 means the experiment or feature exists and has evidence; it does not mean its
 hypothesis succeeded. All three GPU confirmation stages have completed and their returned scores have been verified.
 
@@ -237,8 +237,8 @@ For the live demonstration, follow this path:
    source-frame order with a separate decision history for each clip.
 
 Research charts follow a different computation path: retained experiment runners
-produce scores and protocols ? `results/evidence.zip` preserves the evidence ?
-`experiments/dashboard_data.py` verifies and summarises it ? the dashboard displays
+produce scores and protocols; `results/evidence.zip` preserves the evidence;
+`experiments/dashboard_data.py` verifies and summarises it; the dashboard displays
 those recorded measurements. Uploading an image does not retrain the model or
 recompute the research tables. Edit TypeScript source, not generated `app.js`.
 

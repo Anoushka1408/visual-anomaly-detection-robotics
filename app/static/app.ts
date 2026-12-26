@@ -2646,6 +2646,183 @@ function ConfirmationFindings({
   );
 }
 
+function ResultsOverview({
+  data,
+  choose,
+}: {
+  data: ConfirmationData;
+  choose: (study: string) => void;
+}) {
+  const mean = (
+    count: number,
+    metric: "recall" | "false_positive_rate" | "f1",
+  ) => {
+    const rows = data.seed_rows.filter((r) => r.training_images === count);
+    return rows.reduce((sum, r) => sum + r[metric], 0) / rows.length;
+  };
+  const compare = (
+    title: string,
+    metric: "recall" | "false_positive_rate" | "f1",
+  ) =>
+    h(
+      "div",
+      { className: "overview-measure", key: metric },
+      h("h3", null, title),
+      [600, 2400].map((count) =>
+        h(
+          "div",
+          { className: "overview-bar", key: count },
+          h("span", null, `${count.toLocaleString()} images`),
+          h(
+            "span",
+            { className: "overview-track", "aria-hidden": true },
+            h("span", {
+              style: { width: `${mean(count, metric) * 100}%` },
+              className: count === 2400 ? "expanded" : "baseline",
+            }),
+          ),
+          h("strong", null, `${(mean(count, metric) * 100).toFixed(2)}%`),
+        ),
+      ),
+    );
+  return h(
+    "section",
+    { className: "card results-overview", "aria-label": "Results at a glance" },
+    h("h2", null, "What did we achieve?"),
+    h(
+      "p",
+      null,
+      "We adapted published PatchCore to robot-camera images. It learns normal appearance and flags unusual frames; it does not identify every object or guarantee that a scene is safe.",
+    ),
+    h(
+      "div",
+      { className: "overview-grid" },
+      h(
+        "div",
+        null,
+        h("p", { className: "eyebrow" }, "1 / STRONGER DETECTION"),
+        compare("Hazards detected: higher is better", "recall"),
+        compare(
+          "Normal frames flagged: lower is better",
+          "false_positive_rate",
+        ),
+        compare("F1: balance of precision and recall", "f1"),
+        h(
+          "p",
+          { className: "note" },
+          "Means over three coreset seeds on the same 17,971 v1 test frames. Bars use a 0-100% scale. Memory stays at 6,144 vectors. More training improves detection, but also raises false alarms.",
+        ),
+        h(
+          "button",
+          { onClick: () => choose("corridors") },
+          "Inspect training comparisons",
+        ),
+      ),
+      h(
+        "div",
+        null,
+        h("p", { className: "eyebrow" }, "2 / STEADIER DECISIONS"),
+        h(
+          "h3",
+          null,
+          `${data.temporal.raw.false_halt_episodes} to ${data.temporal.candidate.false_halt_episodes} false-HALT episodes`,
+        ),
+        h(
+          "p",
+          null,
+          `Median smoothing on a separate matched-v3.1 model retains all six detected hazard onsets. Hazard-frame recall changes from ${(data.temporal.raw.halt_frame_recall * 100).toFixed(2)}% to ${(data.temporal.candidate.halt_frame_recall * 100).toFixed(2)}%; median detection delay increases to ${data.temporal.candidate.median_halt_delay} sampled frames.`,
+        ),
+        h(
+          "p",
+          { className: "note" },
+          "A false-HALT episode is a continuous false-stop period, not a single flagged frame. These 18 existing windows are not new independent recordings.",
+        ),
+        h(
+          "button",
+          { onClick: () => choose("temporal") },
+          "Inspect temporal comparisons",
+        ),
+        h("h3", null, "3 / MEASURED BOUNDARIES"),
+        h(
+          "p",
+          null,
+          "Small-defect localisation is evaluated against industrial defect masks. Transfer to new robot environments remains unreliable. Augmentation reduced false alarms but lost too much hazard recall, so it was rejected.",
+        ),
+        h(
+          "button",
+          { onClick: () => choose("industrial") },
+          "Inspect small defects",
+        ),
+      ),
+    ),
+    h(
+      "details",
+      { className: "metric-guide" },
+      h("summary", null, "What do the metrics mean?"),
+      h(EvidenceTable, {
+        headers: ["Measure", "Plain-language meaning", "How to read it"],
+        rows: [
+          [
+            "Recall",
+            "Of the real anomalies, how many were detected?",
+            "Higher is better; read alongside false alarms.",
+          ],
+          [
+            "False-positive rate",
+            "Of the normal images, how many were wrongly flagged?",
+            "Lower is better; its denominator is normal images.",
+          ],
+          [
+            "Precision",
+            "Of the flagged images, how many really were anomalies?",
+            "Higher is better; depends on how common anomalies are.",
+          ],
+          [
+            "F1",
+            "One score balancing precision and recall.",
+            "Higher is better, but does not show all error costs.",
+          ],
+          [
+            "AUROC",
+            "How well scores rank anomalies above normal images across thresholds.",
+            "0.5 is chance ranking; 1.0 is perfect ranking. It is not accuracy.",
+          ],
+          [
+            "Average precision",
+            "How well ranked alerts retain precision as more anomalies are detected.",
+            "Higher is better; compare on the same test population.",
+          ],
+          [
+            "Pixel AUROC / AUPRO",
+            "Pixel ranking / overlap with annotated defect regions.",
+            "Higher is better; AUPRO comparisons need the same false-positive limit.",
+          ],
+          [
+            "IoU",
+            "Overlap between predicted and annotated defect areas, divided by their union.",
+            "Higher is better; broad heatmaps can have poor IoU.",
+          ],
+          [
+            "Onset coverage / delay",
+            "How many hazard beginnings are detected, and how many sampled frames it takes.",
+            "Report missed onsets as well as delay; frames are not seconds.",
+          ],
+          [
+            "Anomaly score",
+            "Distance from the model's learned normal appearance.",
+            "Not a probability; scores from different models cannot be directly compared.",
+          ],
+        ],
+      }),
+    ),
+    h(
+      "p",
+      { className: "note" },
+      "The live demo uses the recovered 2,400-image v1 model. These gains are measured against stated baselines on previously examined data, not proof of superiority over every available model.",
+    ),
+  );
+}
+
 function Findings() {
   const [study, setStudy] = useState("corridors");
   const [data, setData] = useState<StudyData | null>(null);
@@ -2660,7 +2837,7 @@ function Findings() {
       .catch((e) => setError(String(e)));
   }, []);
   const options = [
-    ["v3", "Robot: Matched v3.1", "NEW / 5,341 test frames"],
+    ["v3", "Robot: Matched v3.1", "Separate release / 5,341 test frames"],
     ["corridors", "Robot: Corridors", "Hazards&Robots v1 / 17,971 frames"],
     [
       "transfer",
@@ -2692,9 +2869,13 @@ function Findings() {
         "Choose a study to see its population, measured results and remaining weaknesses. Scores from different datasets are never pooled.",
       ),
     ),
+    data?.confirmation
+      ? h(ResultsOverview, { data: data.confirmation, choose: setStudy })
+      : null,
     h(
-      "article",
+      "details",
       { className: "card project-contribution" },
+      h("summary", null, "What is reused, changed and established?"),
       h(
         "h2",
         null,
@@ -3251,7 +3432,7 @@ function CorridorFindings() {
         h(
           "div",
           { className: "pending" },
-          h("strong", null, "Next experiment / pending"),
+          h("strong", null, "Study status and remaining boundaries"),
           h("p", null, data.pending),
         ),
       ),
@@ -3686,7 +3867,7 @@ function App() {
       h(
         "p",
         null,
-        "ROBOT DEMO: the loaded model learns robot-corridor appearance. Example images come from the loaded profile; the default uses original-v1 Corridors scenes. This is not the MVTec industrial model; industrial scores and category-specific models are shown under Research findings.",
+        "Start with one of the four examples below. The model compares the camera image with learned normal corridor appearance, highlights unusual regions and recommends Normal, Caution or Halt. It does not recognise object names or control a real robot. Industrial defect results use separate models under Research findings.",
       ),
       h(
         "span",
