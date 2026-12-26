@@ -1,6 +1,7 @@
 """Build the small dashboard findings asset from preserved, measured CSVs."""
 
 import io
+from functools import lru_cache
 import argparse
 import json
 import numpy as np
@@ -21,6 +22,120 @@ ROBOT_LABELS = {
     7: "Human",
     8: "Screws",
 }
+
+
+def import_confirmation(returned, bundle, archive):
+    """Verify the complete export before preserving a compact, reproducible reference."""
+    import hashlib
+    from experiments.run_confirmation import review_export
+
+    review = review_export(returned, bundle)
+    reference = io.BytesIO()
+    with (
+        zipfile.ZipFile(bundle) as original,
+        zipfile.ZipFile(reference, "w", compression=zipfile.ZIP_DEFLATED) as compact,
+    ):
+        for name in original.namelist():
+            if name in {"bundle_manifest.json", "planned_protocol.json"} or (
+                name.endswith(".csv") and ("/" not in name or name.startswith("seed0/"))
+            ):
+                compact.writestr(name, original.read(name))
+    members = {
+        "returned.zip": Path(returned).read_bytes(),
+        "input_reference.zip": reference.getvalue(),
+        "review.json": json.dumps(review, indent=2, allow_nan=False).encode(),
+        "verifier_source.py": Path(__file__)
+        .with_name("run_confirmation.py")
+        .read_bytes(),
+    }
+    receipt = {name: hashlib.sha256(raw).hexdigest() for name, raw in members.items()}
+    members["receipt.json"] = json.dumps(receipt, indent=2).encode()
+    temporary = archive.with_suffix(".tmp")
+    with zipfile.ZipFile(archive) as old:
+        if any(n.startswith("confirmation/") for n in old.namelist()):
+            raise ValueError("Confirmation evidence already exists; refuse replacement")
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as out:
+            for item in old.infolist():
+                out.writestr(item, old.read(item.filename))
+            for name, raw in members.items():
+                out.writestr("confirmation/" + name, raw)
+    with zipfile.ZipFile(temporary) as check:
+        if check.testzip() is not None:
+            raise ValueError("Evidence archive failed CRC verification")
+        load_confirmation(check)
+    temporary.replace(archive)
+
+
+@lru_cache(maxsize=1)
+def verified_confirmation(returned, reference, saved_review):
+    """Recompute metrics from scores; cache only identical input bytes within a process."""
+    import tempfile
+    from experiments.run_confirmation import review_export, json_safe
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "returned.zip").write_bytes(returned)
+        (root / "reference.zip").write_bytes(reference)
+        actual = review_export(root / "returned.zip", root / "reference.zip")
+    expected = json.loads(saved_review)
+    # The compact reference contains original metadata and seed-0 scores, not images.
+    # Its file hash differs from the issued full bundle, whose hash remains in review.
+    actual["bundle_sha256"] = expected["bundle_sha256"]
+
+    def compare(a, b):
+        if isinstance(b, dict):
+            if a.keys() != b.keys():
+                raise ValueError("Confirmation review keys differ")
+            for key in b:
+                compare(a[key], b[key])
+        elif isinstance(b, list):
+            if len(a) != len(b):
+                raise ValueError("Confirmation review length differs")
+            for x, y in zip(a, b):
+                compare(x, y)
+        elif isinstance(b, float):
+            np.testing.assert_allclose(a, b, atol=1e-12, rtol=1e-12)
+        elif a != b:
+            raise ValueError("Confirmation review differs from recomputed results")
+
+    compare(actual, expected)
+    with zipfile.ZipFile(io.BytesIO(returned)) as z:
+        temporal = []
+        for model in ("source600", "matched", "augmented"):
+            frame = pd.read_csv(io.BytesIO(z.read(f"run/{model}/temporal.csv")))
+            temporal.extend(frame.assign(model=model).to_dict("records"))
+        robust = pd.read_csv(io.BytesIO(z.read("run/robustness/comparison.csv")))
+    return json_safe(
+        dict(
+            **expected,
+            temporal_rows=temporal,
+            robustness_rows=robust.to_dict("records"),
+        )
+    )
+
+
+def load_confirmation(z):
+    import hashlib
+
+    prefix = "confirmation/"
+    if prefix + "receipt.json" not in z.namelist():
+        return None
+    receipt = json.loads(z.read(prefix + "receipt.json"))
+    required = {
+        "returned.zip",
+        "input_reference.zip",
+        "review.json",
+        "verifier_source.py",
+    }
+    if set(receipt) != required:
+        raise ValueError("Incomplete confirmation receipt")
+    raw = {name: z.read(prefix + name) for name in required}
+    for name in required:
+        if hashlib.sha256(raw[name]).hexdigest() != receipt[name]:
+            raise ValueError("Confirmation evidence changed")
+    return verified_confirmation(
+        raw["returned.zip"], raw["input_reference.zip"], raw["review.json"]
+    )
 
 
 def training_growth_review(z):
@@ -644,6 +759,9 @@ def build(archive):
             sources.extend(alarm_budget["sources"])
         import hashlib
 
+        confirmation = load_confirmation(z)
+        if confirmation:
+            sources.append("confirmation/receipt.json")
         final_evaluation = final_evaluation_review(z)
         deployed_temporal = deployed_temporal_review(z)
         evaluation = load_evaluation_review(z)
@@ -655,6 +773,7 @@ def build(archive):
         source_hashes = {n: hashlib.sha256(z.read(n)).hexdigest() for n in sources}
     return dict(
         schema=1,
+        confirmation=confirmation,
         final_evaluation=final_evaluation,
         deployed_temporal=deployed_temporal,
         evaluation_review=evaluation,
@@ -1597,6 +1716,7 @@ def load_evaluation_review(z):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--import-confirmation", type=Path)
     parser.add_argument("--verify-final-results", type=Path)
     parser.add_argument("--input-bundle", type=Path)
     parser.add_argument("--verification-output", type=Path)
@@ -1606,7 +1726,13 @@ def main():
     parser.add_argument("--appearance-output", type=Path)
     parser.add_argument("--dataset-zip", type=Path)
     args = parser.parse_args()
-    if args.verify_final_results:
+    if args.import_confirmation:
+        if not args.input_bundle:
+            parser.error("--input-bundle is required")
+        import_confirmation(
+            args.import_confirmation, args.input_bundle, ROOT / "results/evidence.zip"
+        )
+    elif args.verify_final_results:
         if not args.input_bundle or not args.verification_output:
             parser.error(
                 "Verification requires --input-bundle and --verification-output"

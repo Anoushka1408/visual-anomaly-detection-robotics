@@ -604,3 +604,47 @@ def test_spatial_focus_counts_keep_detection_separate_from_localisation():
     for row in focus["groups"]:
         assert row["detected_and_located"] <= min(row["detected"], row["peak_hits"])
         assert row["peak_hits"] <= row["images"]
+
+
+def test_confirmation_recomputes_all_stages_and_keeps_rejected_candidate():
+    import zipfile
+    from experiments.dashboard_data import load_confirmation
+
+    with zipfile.ZipFile(ROOT / "results/evidence.zip") as z:
+        data = load_confirmation(z)
+    assert data["status"] == "verified"
+    assert data["seed_comparison"]["all_seeds_pass"]
+    assert len(data["seed_rows"]) == 6
+    assert len(data["per_class"]) == 48
+    assert len(data["temporal_rows"]) == 30
+    assert len(data["robustness_rows"]) == 340
+    assert data["temporal"]["passed"]
+    assert data["temporal"]["raw"]["false_halt_episodes"] == 17
+    assert data["temporal"]["candidate"]["false_halt_episodes"] == 5
+    assert not data["robustness"]["passed"]
+    assert not data["deployment_approved"]
+
+
+def test_confirmation_rejects_modified_archive_member():
+    import io
+    import zipfile
+    import pytest
+    from experiments.dashboard_data import load_confirmation
+
+    buffer = io.BytesIO()
+    with (
+        zipfile.ZipFile(ROOT / "results/evidence.zip") as original,
+        zipfile.ZipFile(buffer, "w") as changed,
+    ):
+        for name in original.namelist():
+            if name.startswith("confirmation/"):
+                raw = original.read(name)
+                if name.endswith("review.json"):
+                    raw += b" "
+                changed.writestr(name, raw)
+    buffer.seek(0)
+    with (
+        zipfile.ZipFile(buffer) as archive,
+        pytest.raises(ValueError, match="evidence changed"),
+    ):
+        load_confirmation(archive)
