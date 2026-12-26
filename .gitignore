@@ -17,4 +17,3 @@ htmlcov/
 # Only compact verified evidence belongs in Git.
 /results/*
 !/results/evidence.zip
-!/results/summary.csv
