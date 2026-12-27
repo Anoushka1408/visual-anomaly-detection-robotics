@@ -640,6 +640,8 @@ def review_export(returned, bundle):
                 atol=1e-9,
                 rtol=1e-10,
             )
+            # JSON retains the scored floats exactly; CSV parsing can split tied ranks.
+            result["score"] = result.frame_id.astype(str).map(cache["scores"])
             return result
 
         v1 = frame("inputs/v1_eval.csv")
