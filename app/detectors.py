@@ -31,7 +31,13 @@ class PatchcoreDetector:
     name = "patchcore"
 
     def __init__(
-        self, checkpoint, work_dir, image_size=256, accelerator="auto", pre_trained=True
+        self,
+        checkpoint,
+        work_dir,
+        image_size=256,
+        accelerator="auto",
+        pre_trained=True,
+        crop_size=None,
     ):
         if image_size not in (256, 512):
             raise ValueError("Supported image sizes are 256 and 512")
@@ -48,7 +54,8 @@ class PatchcoreDetector:
             evaluator=False,
             visualizer=False,
             pre_processor=Patchcore.configure_pre_processor(
-                image_size=(image_size, image_size)
+                image_size=(image_size, image_size),
+                center_crop_size=(crop_size, crop_size) if crop_size else None,
             ),
         )
         self.engine = Engine(
@@ -84,3 +91,104 @@ class PatchcoreDetector:
             raise RuntimeError("model returned no anomaly map")
         amap = np.asarray(batch.anomaly_map.detach().cpu()).squeeze().astype(np.float32)
         return score, amap
+
+
+class DinoDetector:
+    name = "dinov2-memory"
+
+    def __init__(self, checkpoint, weights):
+        import torch
+        from experiments.run_foundation import Extractor
+
+        self.extractor = Extractor(weights, "cpu")
+        self.memory = torch.load(checkpoint, map_location="cpu", weights_only=True)
+
+    def run(self, img_bgr):
+        from experiments.run_foundation import patch_scores
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "frame.png"
+            cv2.imwrite(str(path), img_bgr)
+            scores, maps = patch_scores(self.extractor([path]), self.memory)
+        return float(scores[0]), maps[0].reshape(37, 37).cpu().numpy()
+
+
+class ModelCatalog:
+    """One cached comparison model; callers serialize access with the inference lock."""
+
+    def __init__(self, profiles, root, mock=False):
+        self.profiles = {p["id"]: p for p in profiles}
+        if len(self.profiles) != len(profiles):
+            raise ValueError("Duplicate model profile IDs")
+        self.root, self.mock = Path(root), mock
+        self.active_id, self.active = None, None
+
+    def path(self, value):
+        path = Path(value).expanduser()
+        return path if path.is_absolute() else self.root / path
+
+    def available(self, profile):
+        return self.mock or all(
+            self.path(profile[k]).is_file() for k in ("ckpt", "weights") if k in profile
+        )
+
+    def public_profiles(self):
+        return [
+            dict(
+                id=p["id"],
+                name=p["name"],
+                dataset=p["dataset"],
+                kind=p["kind"],
+                threshold=p["threshold"],
+                image_size=p["image_size"],
+                crop_size=p["crop_size"],
+                examples=p.get("examples", []),
+                note=p["note"],
+                available=self.available(p),
+                mock=self.mock,
+            )
+            for p in self.profiles.values()
+        ]
+
+    def get(self, model_id):
+        import hashlib
+        import math
+
+        profile = self.profiles[model_id]
+        if not self.available(profile):
+            raise FileNotFoundError("Required weights are not installed for this model")
+        if self.active_id != model_id:
+            if not math.isfinite(profile["threshold"]) or profile["threshold"] <= 0:
+                raise ValueError("Invalid calibrated threshold")
+            if not self.mock:
+                for field, checksum in (
+                    ("ckpt", "checkpoint_sha256"),
+                    ("weights", "weights_sha256"),
+                ):
+                    if field in profile:
+                        with self.path(profile[field]).open("rb") as source:
+                            actual = hashlib.file_digest(source, "sha256").hexdigest()
+                        if actual != profile[checksum]:
+                            raise ValueError(
+                                "Model weights differ from the calibrated profile"
+                            )
+            self.active, self.active_id = None, None
+            if self.mock:
+                model = MockDetector(profile["threshold"])
+            elif profile["kind"] == "patchcore":
+                model = PatchcoreDetector(
+                    self.path(profile["ckpt"]),
+                    self.root / "app/_work" / model_id,
+                    image_size=profile["image_size"],
+                    crop_size=profile["crop_size"],
+                    accelerator="cpu",
+                    pre_trained=False,
+                )
+            elif profile["kind"] == "dinov2":
+                model = DinoDetector(
+                    self.path(profile["ckpt"]), self.path(profile["weights"])
+                )
+            else:
+                raise ValueError("Unsupported model kind")
+            self.active, self.active_id = model, model_id
+        return profile, self.active

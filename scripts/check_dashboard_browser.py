@@ -208,6 +208,22 @@ def main():
             )
             page.set_viewport_size({"width": 1200, "height": 950})
             page.get_by_role("button", name="Live inspection", exact=True).click()
+            page.get_by_label("Live prediction model").select_option("mvtec_bottle")
+            expect(page.locator(".example-button")).to_have_count(2)
+            expect(page.get_by_label("Upload video clip")).not_to_be_visible()
+            page.locator(".example-button").first.click()
+            expect(page.get_by_text("ANOMALY", exact=True).first).to_be_visible(
+                timeout=30000
+            )
+            expect(page.locator(".intro-strip")).to_contain_text("not robot commands")
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= window.innerWidth"
+            ), "Live model selector mobile overflow"
+            page.set_viewport_size({"width": 1200, "height": 950})
+            page.get_by_label("Live prediction model").select_option("robot_dino_0")
+            expect(page.locator(".example-button")).to_have_count(4)
+            page.get_by_label("Live prediction model").select_option("")
             expect(page.locator(".example-button")).to_have_count(4)
             page.locator(".example-button").nth(3).click()
             expect(page.locator("canvas.heat")).to_be_visible(timeout=30000)

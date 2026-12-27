@@ -2,6 +2,10 @@
 type RobotState = "NORMAL" | "CAUTION" | "HALT";
 type SmoothingMethod = "raw" | "mean" | "median" | "ema";
 interface FrameResult {
+  decision_label?: string;
+  decision_kind?: string;
+  model_name?: string;
+  checkpoint_verified?: boolean;
   score: number;
   state: RobotState;
   temporal_score: number;
@@ -59,6 +63,19 @@ interface Health {
     checkpoint_verified: boolean;
     note: string;
   };
+}
+interface LiveModel {
+  id: string;
+  name: string;
+  dataset: string;
+  kind: string;
+  available: boolean;
+  threshold: number;
+  image_size: number;
+  crop_size: number | null;
+  examples: string[][];
+  note: string;
+  mock: boolean;
 }
 interface RecentFrame {
   name: string;
@@ -175,7 +192,11 @@ function Gauge(props: { result: FrameResult }) {
     }),
     h(
       "div",
-      { className: "mark", style: { left: pct(r.thresholds.caution) } },
+      {
+        className: "mark",
+        hidden: !!r.decision_kind,
+        style: { left: pct(r.thresholds.caution) },
+      },
       h(
         "span",
         { className: "lab" },
@@ -188,7 +209,8 @@ function Gauge(props: { result: FrameResult }) {
       h(
         "span",
         { className: "lab", style: { top: "auto", bottom: "-22px" } },
-        "halt " + r.thresholds.halt.toFixed(1),
+        (r.decision_kind ? "threshold " : "halt ") +
+          r.thresholds.halt.toFixed(r.decision_kind ? 4 : 1),
       ),
     ),
   );
@@ -206,7 +228,7 @@ function StateCard(props: { result: FrameResult | null }) {
   return h(
     "div",
     { className: "badge " + r.final_state },
-    h("div", { className: "big" }, r.final_state),
+    h("div", { className: "big" }, r.decision_label || r.final_state),
     h("div", { className: "cmd" }, r.command),
     r.reason ? h("div", { className: "why" }, r.reason) : null,
     r.final_state !== r.state
@@ -3810,6 +3832,10 @@ function App() {
     );
   }
   const [cfg, setCfg] = useState<Health | null>(null);
+  const [liveModels, setLiveModels] = useState<LiveModel[]>([]);
+  const [modelId, setModelId] = useState("");
+  const selectedModel = liveModels.find((m) => m.id === modelId);
+  const canPredict = !selectedModel || selectedModel.available;
   const [result, setResult] = useState<FrameResult | null>(null);
   const [history, setHistory] = useState<RecentFrame[]>([]);
   const [busy, setBusy] = useState(false);
@@ -3819,6 +3845,13 @@ function App() {
   const [showBox, setShowBox] = useState(true);
 
   useEffect(() => {
+    fetch("/models")
+      .then((r) => {
+        if (!r.ok) throw new Error("Model catalogue unavailable");
+        return r.json();
+      })
+      .then((data) => setLiveModels(data.models))
+      .catch((e) => setError(String(e)));
     fetch("/health")
       .then((r) => r.json())
       .then(setCfg)
@@ -3827,7 +3860,7 @@ function App() {
 
   async function analyse(fileList: FileList | File[] | null) {
     const files = Array.from(fileList || []);
-    if (!files.length) return;
+    if (!files.length || !canPredict) return;
     setBusy(true);
     setError("");
     setClip(null);
@@ -3838,6 +3871,7 @@ function App() {
       );
       const fd = new FormData();
       fd.append("file", files[i]);
+      if (modelId) fd.append("model_id", modelId);
       try {
         const resp = await fetch("/predict", { method: "POST", body: fd });
         if (!resp.ok) {
@@ -3854,7 +3888,7 @@ function App() {
             {
               name: files[i].name,
               score: data.score,
-              state: data.final_state,
+              state: data.decision_label || data.final_state,
               ms: data.latency_ms,
             },
             ...hs,
@@ -3898,10 +3932,12 @@ function App() {
         null,
         cfg
           ? "Detector: " +
-              cfg.detector +
+              (selectedModel?.name || cfg.detector) +
               (cfg.mock
                 ? " (MOCK: scores are fake, for testing only)"
-                : " (PatchCore, WideResNet-50)")
+                : selectedModel
+                  ? " (selected comparison profile)"
+                  : " (PatchCore, WideResNet-50)")
           : "Connecting...",
       ),
     ),
@@ -3934,20 +3970,102 @@ function App() {
       h(
         "p",
         null,
-        "Start with one of the four examples below. The model compares the camera image with learned normal corridor appearance, highlights unusual regions and recommends Normal, Caution or Halt. It does not recognise object names or control a real robot. Industrial defect results use separate models under Research findings.",
+        selectedModel
+          ? "Choose an example or upload an image from the selected dataset. This model highlights unusual regions and compares its score with a threshold calibrated on normal validation images. Anomaly flags are image-level decisions, not robot commands."
+          : "Start with one of the four examples below. The model compares the camera image with learned normal corridor appearance, highlights unusual regions and recommends Normal, Caution or Halt. It does not recognise object names or control a real robot.",
       ),
       h(
         "span",
         { className: "status-tag" },
         cfg?.mock
           ? "MOCK / synthetic predictions"
-          : cfg?.profile?.name || "Connecting to model",
+          : selectedModel?.name || cfg?.profile?.name || "Connecting to model",
       ),
     ),
     h(
       "main",
       { hidden: view !== "inspect" },
-      cfg?.profile
+      h(
+        "section",
+        { className: "card live-model-picker" },
+        h("h2", null, "Choose the dataset and model before uploading"),
+        h(
+          "label",
+          null,
+          "Live prediction model ",
+          h(
+            "select",
+            {
+              value: modelId,
+              disabled: busy,
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                setModelId(e.target.value);
+                setResult(null);
+                setClip(null);
+                setHistory([]);
+                setError("");
+              },
+            },
+            h(
+              "option",
+              { value: "" },
+              "Robot Corridors v1 / deployed PatchCore 512px / 2,400 normals",
+            ),
+            ["robot", "industrial"].map((domain) =>
+              h(
+                "optgroup",
+                {
+                  key: domain,
+                  label:
+                    domain === "robot"
+                      ? "Robot image comparators"
+                      : "Industrial category models",
+                },
+                liveModels
+                  .filter((m) => m.dataset === domain)
+                  .map((m) =>
+                    h(
+                      "option",
+                      { key: m.id, value: m.id },
+                      m.name + (m.available ? "" : " - weights unavailable"),
+                    ),
+                  ),
+              ),
+            ),
+          ),
+        ),
+        h(
+          "p",
+          null,
+          selectedModel?.note ||
+            "The deployed robot model supports images and short clips, with Normal / Caution / Halt recommendations.",
+        ),
+        h(
+          "p",
+          { className: "note" },
+          "Each profile has its own verified weights, preprocessing and normal-validation threshold. Raw scores are not comparable across models. Choose the correct category yourself; the system does not automatically recognise dataset membership.",
+        ),
+        selectedModel
+          ? h(
+              "p",
+              { className: "note" },
+              "Comparison profiles give image-level Normal / Anomaly decisions, not robot-control commands. Temporal and camera-warning limits are not transferred between models.",
+            )
+          : null,
+        !canPredict
+          ? h(
+              "p",
+              { role: "alert" },
+              "This profile's weights are missing on this machine. Upload is disabled; no substitute model will be used.",
+            )
+          : null,
+        h(
+          "p",
+          { className: "note" },
+          "Autoencoder, CLIP and matched-v3.1 comparisons remain recorded research results; they are not selectable live predictors.",
+        ),
+      ),
+      cfg?.profile && !selectedModel
         ? h(
             "div",
             { className: "callout" },
@@ -3966,29 +4084,32 @@ function App() {
         h(
           "div",
           { className: "example-grid" },
-          (cfg?.examples || []).map(([file, label, description]) =>
-            h(
-              "button",
-              {
-                key: file,
-                disabled: busy,
-                className: "example-button",
-                onClick: () => example(file),
-              },
-              h("img", {
-                src: "/static/images/" + file,
-                alt: label,
-                loading: "lazy",
-              }),
-              h("strong", null, label),
-              h("small", null, description),
-            ),
+          (selectedModel?.examples || cfg?.examples || []).map(
+            ([file, label, description]) =>
+              h(
+                "button",
+                {
+                  key: file,
+                  disabled: busy || !canPredict,
+                  className: "example-button",
+                  onClick: () => example(file),
+                },
+                h("img", {
+                  src: "/static/images/" + file,
+                  alt: label,
+                  loading: "lazy",
+                }),
+                h("strong", null, label),
+                h("small", null, description),
+              ),
           ),
         ),
         h(
           "p",
           { className: "note" },
-          "Click an example to run inference, or upload your own image. These selected examples illustrate behaviour, not accuracy. Dataset: Hazards&Robots / CC BY 4.0.",
+          selectedModel?.dataset === "industrial"
+            ? "MVTec AD examples / CC BY-NC-SA 4.0. The heatmap is aligned to the evaluated centre crop. Examples illustrate behaviour, not accuracy."
+            : "Click an example to run inference, or upload your own image. These selected examples illustrate behaviour, not accuracy. Dataset: Hazards&Robots / CC BY 4.0.",
         ),
         result
           ? h(HeatCanvas, {
@@ -4009,7 +4130,7 @@ function App() {
             type: "file",
             accept: "image/*",
             multiple: true,
-            disabled: busy,
+            disabled: busy || !canPredict,
             onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
               analyse(e.target.files);
               e.target.value = "";
@@ -4018,7 +4139,7 @@ function App() {
         ),
         h(
           "details",
-          { className: "clip-controls" },
+          { className: "clip-controls", hidden: !!modelId },
           h("summary", null, "Analyse a video clip"),
           h(
             "p",
@@ -4203,24 +4324,43 @@ function App() {
             "A recommendation for inspection, not a command sent to a robot. A low score can still miss a real hazard.",
           ),
           result ? h(Gauge, { result: result }) : null,
-          result
+          result?.decision_kind
             ? h(
                 "div",
                 { className: "kv" },
                 h("span", null, "Raw anomaly score"),
-                h("span", null, result.score.toFixed(2)),
-                h("span", null, "Raw score state"),
-                h("span", null, result.state),
-                h("span", null, "Smoothed score"),
-                h("span", null, result.temporal_score.toFixed(2)),
-                h("span", null, "Smoothed score state"),
-                h("span", null, result.temporal_state),
-                h("span", null, "FSM state"),
-                h("span", null, result.fsm_state),
-                h("span", null, "Inference time"),
-                h("span", null, Math.round(result.latency_ms) + " ms"),
+                h("span", null, result.score.toFixed(6)),
+                h("span", null, "Calibrated threshold"),
+                h("span", null, result.thresholds.halt.toFixed(6)),
+                h("span", null, "Model"),
+                h("span", null, result.model_name),
+                h("span", null, "Checkpoint"),
+                h(
+                  "span",
+                  null,
+                  result.checkpoint_verified ? "Verified" : "Synthetic mock",
+                ),
+                h("span", null, "Prediction time"),
+                h("span", null, `${Math.round(result.latency_ms)} ms`),
               )
-            : null,
+            : result
+              ? h(
+                  "div",
+                  { className: "kv" },
+                  h("span", null, "Raw anomaly score"),
+                  h("span", null, result.score.toFixed(2)),
+                  h("span", null, "Raw score state"),
+                  h("span", null, result.state),
+                  h("span", null, "Smoothed score"),
+                  h("span", null, result.temporal_score.toFixed(2)),
+                  h("span", null, "Smoothed score state"),
+                  h("span", null, result.temporal_state),
+                  h("span", null, "FSM state"),
+                  h("span", null, result.fsm_state),
+                  h("span", null, "Inference time"),
+                  h("span", null, Math.round(result.latency_ms) + " ms"),
+                )
+              : null,
         ),
         h(
           "div",
@@ -4241,9 +4381,11 @@ function App() {
                           : "var(--amber)",
                     },
                   },
-                  q.camera_health === "ok"
-                    ? "within calibrated limits"
-                    : "outside calibrated limits: " + q.flags.join(", "),
+                  result?.decision_kind
+                    ? "Measurements only; no calibrated camera-warning policy"
+                    : q.camera_health === "ok"
+                      ? "within calibrated limits"
+                      : "outside calibrated limits: " + q.flags.join(", "),
                 ),
                 h(
                   "div",

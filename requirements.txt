@@ -9,6 +9,8 @@ numpy>=1.26.0
 pandas>=2.2.0
 scikit-learn>=1.4.0
 open_clip_torch
+timm==1.0.30
+safetensors
 
 # Image processing and inference service
 opencv-python>=4.9.0

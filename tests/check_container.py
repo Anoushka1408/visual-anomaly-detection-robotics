@@ -21,6 +21,9 @@ import numpy as np
 def prepare(output, checkpoint, image_size=256):
     import torch
     from app.detectors import PatchcoreDetector
+    from experiments.run_foundation import Extractor
+
+    assert callable(Extractor)  # Comparison inference must also be packaged offline.
 
     torch.set_num_threads(2)
     torch.manual_seed(0)

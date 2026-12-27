@@ -1052,3 +1052,15 @@ header.study-header h1 {
     gap: 0.35rem;
   }
 }
+
+.live-model-picker select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}

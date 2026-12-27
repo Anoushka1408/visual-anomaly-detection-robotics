@@ -33,5 +33,272 @@
       "Anomaly at the Halt threshold"
     ]
   ],
-  "quality_note": "Fixed validation-only camera limits warn on 7.76% of normal test frames. These are exploratory appearance warnings, not verified corruption detections; they never add HALT decisions."
+  "quality_note": "Fixed validation-only camera limits warn on 7.76% of normal test frames. These are exploratory appearance warnings, not verified corruption detections; they never add HALT decisions.",
+  "live_models": [
+    {
+      "id": "robot_pc_256_600",
+      "name": "Robot Corridors v1 / PatchCore 256px / 600 normals",
+      "dataset": "robot",
+      "kind": "patchcore",
+      "image_size": 256,
+      "crop_size": null,
+      "ckpt": "results/_work/resolution_checkpoints/256/model.ckpt",
+      "checkpoint_sha256": "8540a686f9338ea85f95aa247f062aef3c6d304e77f45823a62e57f83c3411b4",
+      "threshold": 45.51433868408203,
+      "examples": [
+        [
+          "growth_test_016899.jpg",
+          "Screws: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_000310.jpg",
+          "Water: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_012048.jpg",
+          "Hanging cable: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_007132.jpg",
+          "Normal corridor example",
+          "Run this model to see its prediction"
+        ]
+      ],
+      "note": "Original-v1 comparator; p95 normal-validation threshold. Image comparison only; no calibrated temporal control.",
+      "example_sha256": {}
+    },
+    {
+      "id": "robot_pc_512_600",
+      "name": "Robot Corridors v1 / PatchCore 512px / 600 normals",
+      "dataset": "robot",
+      "kind": "patchcore",
+      "image_size": 512,
+      "crop_size": null,
+      "ckpt": "results/_work/resolution_checkpoints/512/model.ckpt",
+      "checkpoint_sha256": "5289490a11843b354f8bb04d9c6cf03a9a1f69e78d7e07c8e67e033784f90dc1",
+      "threshold": 52.78530712127685,
+      "examples": [
+        [
+          "growth_test_016899.jpg",
+          "Screws: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_000310.jpg",
+          "Water: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_012048.jpg",
+          "Hanging cable: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_007132.jpg",
+          "Normal corridor example",
+          "Run this model to see its prediction"
+        ]
+      ],
+      "note": "Original-v1 comparator; p95 normal-validation threshold. Image comparison only; no calibrated temporal control.",
+      "example_sha256": {}
+    },
+    {
+      "id": "mvtec_bottle",
+      "name": "MVTec AD / bottle / PatchCore",
+      "dataset": "industrial",
+      "kind": "patchcore",
+      "image_size": 256,
+      "crop_size": 224,
+      "ckpt": "results/_work/previous/mvtec_reference/bottle/_work/model.ckpt",
+      "checkpoint_sha256": "1c6b80305efd84b755394637f0c08ca941da7674a7ee41aa4f1a37ae1d736735",
+      "threshold": 32.14680547714233,
+      "examples": [
+        [
+          "live_bottle_0.png",
+          "bottle: normal",
+          "MVTec AD / CC BY-NC-SA 4.0; first test image of this label, not selected for success."
+        ],
+        [
+          "live_bottle_1.png",
+          "bottle: annotated defect",
+          "MVTec AD / CC BY-NC-SA 4.0; first test image of this label, not selected for success."
+        ]
+      ],
+      "note": "Category-specific p95 normal-validation threshold. Resize 256 then centre crop 224. Upload this category only; the app cannot identify a wrong category automatically.",
+      "example_sha256": {
+        "live_bottle_0.png": "9e7bfe658efe9b6db2607a96405b4ac6880936eaf93b89c85bcd311122ceb57b",
+        "live_bottle_1.png": "11a691a06a33dd78c5fcab6a822caa48c0d72f27f660e19f5abd9b5aa392b0eb"
+      }
+    },
+    {
+      "id": "mvtec_cable",
+      "name": "MVTec AD / cable / PatchCore",
+      "dataset": "industrial",
+      "kind": "patchcore",
+      "image_size": 256,
+      "crop_size": 224,
+      "ckpt": "results/_work/previous/mvtec_reference/cable/_work/model.ckpt",
+      "checkpoint_sha256": "719f30c5f6a21b739ccbb8318864cc5de579ac1a556e1cabde9db4b06eca1bdd",
+      "threshold": 46.88000335693359,
+      "examples": [
+        [
+          "live_cable_0.png",
+          "cable: normal",
+          "MVTec AD / CC BY-NC-SA 4.0; first test image of this label, not selected for success."
+        ],
+        [
+          "live_cable_1.png",
+          "cable: annotated defect",
+          "MVTec AD / CC BY-NC-SA 4.0; first test image of this label, not selected for success."
+        ]
+      ],
+      "note": "Category-specific p95 normal-validation threshold. Resize 256 then centre crop 224. Upload this category only; the app cannot identify a wrong category automatically.",
+      "example_sha256": {
+        "live_cable_0.png": "89132397ea130312c961d447deb33216f14ec133c4ef62793b4ba817696e48cb",
+        "live_cable_1.png": "4aa2490bd1227dce17dcccba7dcd21c1297a9a858d295f114cb72c2c0f98aa06"
+      }
+    },
+    {
+      "id": "mvtec_carpet",
+      "name": "MVTec AD / carpet / PatchCore",
+      "dataset": "industrial",
+      "kind": "patchcore",
+      "image_size": 256,
+      "crop_size": 224,
+      "ckpt": "results/_work/previous/mvtec_reference/carpet/_work/model.ckpt",
+      "checkpoint_sha256": "550d4516dbeeec773034e96c16b0c69263cc33c9938e44aa57e0809eb3aecfa9",
+      "threshold": 29.439353466033936,
+      "examples": [
+        [
+          "live_carpet_0.png",
+          "carpet: normal",
+          "MVTec AD / CC BY-NC-SA 4.0; first test image of this label, not selected for success."
+        ],
+        [
+          "live_carpet_1.png",
+          "carpet: annotated defect",
+          "MVTec AD / CC BY-NC-SA 4.0; first test image of this label, not selected for success."
+        ]
+      ],
+      "note": "Category-specific p95 normal-validation threshold. Resize 256 then centre crop 224. Upload this category only; the app cannot identify a wrong category automatically.",
+      "example_sha256": {
+        "live_carpet_0.png": "22c6a63be1eec01601689abb9e794b69ee0aefc1addd9233c63b7e02c70dc0b5",
+        "live_carpet_1.png": "12dff41957a900a38a9def83edbea55006c9190109678fc29b0d96b546ecae28"
+      }
+    },
+    {
+      "id": "robot_dino_0",
+      "name": "Robot Corridors v1 / DINOv2 memory / seed 0",
+      "dataset": "robot",
+      "kind": "dinov2",
+      "image_size": 518,
+      "crop_size": null,
+      "ckpt": "results/_work/foundation_review/seed_0/memory.pt",
+      "checkpoint_sha256": "e76ec436b5968564cbc27804a68ff6748830fa7110eb27b6e690493bd9776c6d",
+      "weights": "~/.cache/huggingface/hub/models--timm--vit_small_patch14_dinov2.lvd142m/snapshots/4610ca143709d58a633b6397a74412c2c3842454/model.safetensors",
+      "weights_sha256": "04d27f3400d059fc0cfd7d17dd1909a75bf3ea8fb3eeb48b97cb99e57ee20081",
+      "threshold": 0.21419350802898407,
+      "examples": [
+        [
+          "growth_test_016899.jpg",
+          "Screws: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_000310.jpg",
+          "Water: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_012048.jpg",
+          "Hanging cable: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_007132.jpg",
+          "Normal corridor example",
+          "Run this model to see its prediction"
+        ]
+      ],
+      "note": "DINOv2 feature-memory comparator, not an object classifier. Original-v1 normal-validation p95; raw cosine-distance map. Image comparison only.",
+      "example_sha256": {}
+    },
+    {
+      "id": "robot_dino_1",
+      "name": "Robot Corridors v1 / DINOv2 memory / seed 1",
+      "dataset": "robot",
+      "kind": "dinov2",
+      "image_size": 518,
+      "crop_size": null,
+      "ckpt": "results/_work/foundation_review/seed_1/memory.pt",
+      "checkpoint_sha256": "778dcd9c6e689516a1a4afec6b959bf53dc03216223e724813e0d34eb8bdf2c0",
+      "weights": "~/.cache/huggingface/hub/models--timm--vit_small_patch14_dinov2.lvd142m/snapshots/4610ca143709d58a633b6397a74412c2c3842454/model.safetensors",
+      "weights_sha256": "04d27f3400d059fc0cfd7d17dd1909a75bf3ea8fb3eeb48b97cb99e57ee20081",
+      "threshold": 0.215355534106493,
+      "examples": [
+        [
+          "growth_test_016899.jpg",
+          "Screws: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_000310.jpg",
+          "Water: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_012048.jpg",
+          "Hanging cable: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_007132.jpg",
+          "Normal corridor example",
+          "Run this model to see its prediction"
+        ]
+      ],
+      "note": "DINOv2 feature-memory comparator, not an object classifier. Original-v1 normal-validation p95; raw cosine-distance map. Image comparison only.",
+      "example_sha256": {}
+    },
+    {
+      "id": "robot_dino_2",
+      "name": "Robot Corridors v1 / DINOv2 memory / seed 2",
+      "dataset": "robot",
+      "kind": "dinov2",
+      "image_size": 518,
+      "crop_size": null,
+      "ckpt": "results/_work/foundation_review/seed_2/memory.pt",
+      "checkpoint_sha256": "4c30e52c96d3ed234a0f21a4e599dc2c3bb4c5dd4cccc50484de15e200d0a578",
+      "weights": "~/.cache/huggingface/hub/models--timm--vit_small_patch14_dinov2.lvd142m/snapshots/4610ca143709d58a633b6397a74412c2c3842454/model.safetensors",
+      "weights_sha256": "04d27f3400d059fc0cfd7d17dd1909a75bf3ea8fb3eeb48b97cb99e57ee20081",
+      "threshold": 0.2168433830142021,
+      "examples": [
+        [
+          "growth_test_016899.jpg",
+          "Screws: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_000310.jpg",
+          "Water: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_012048.jpg",
+          "Hanging cable: hazard example",
+          "Run this model to see its prediction"
+        ],
+        [
+          "growth_test_007132.jpg",
+          "Normal corridor example",
+          "Run this model to see its prediction"
+        ]
+      ],
+      "note": "DINOv2 feature-memory comparator, not an object classifier. Original-v1 normal-validation p95; raw cosine-distance map. Image comparison only.",
+      "example_sha256": {}
+    }
+  ]
 }

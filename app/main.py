@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from app.quality import quality_flags, quality_metrics
 from app.decisions import COMMANDS, StreamDecision, apply_quality_guard, score_state
 from app.video import VideoError, analyse_video
-from app.detectors import MockDetector, PatchcoreDetector
+from app.detectors import MockDetector, PatchcoreDetector, ModelCatalog
 from app.rendering import anomalous_region, render_frame
 
 HERE = Path(__file__).resolve().parent
@@ -74,6 +74,7 @@ validate_profile(CONFIG)
 
 detector = None
 lock = threading.Lock()
+catalog = ModelCatalog(CONFIG.get("live_models", []), HERE.parent, MOCK)
 
 
 @asynccontextmanager
@@ -175,8 +176,68 @@ def analyse_frame(img, stream=None):
     }
 
 
+@app.get("/models")
+def models():
+    return {"models": catalog.public_profiles(), "mock": MOCK}
+
+
+def analyse_selected(img, model_id):
+    """Use a pinned model and its own threshold; never fall back to the robot model."""
+    started = time.perf_counter()
+    try:
+        with lock:
+            profile, selected = catalog.get(model_id)
+            score, amap = selected.run(img)
+    except KeyError:
+        raise HTTPException(422, "Unknown model profile") from None
+    except (FileNotFoundError, ValueError) as error:
+        raise HTTPException(503, str(error)) from error
+    threshold = profile["threshold"]
+    if not math.isfinite(score) or not np.isfinite(amap).all():
+        raise HTTPException(503, "Model returned invalid scores")
+    state = "HALT" if score >= threshold else "NORMAL"
+    display = img
+    if profile["crop_size"]:
+        size, crop = profile["image_size"], profile["crop_size"]
+        display = cv2.resize(img, (size, size))
+        offset = (size - crop) // 2
+        display = display[offset : offset + crop, offset : offset + crop]
+    frame_png, heatmap_png, display_map = render_frame(display, amap, threshold * 1.25)
+    return {
+        "score": round(score, 6),
+        "state": state,
+        "temporal_score": round(score, 6),
+        "temporal_state": state,
+        "fsm_state": state,
+        "final_state": state,
+        "decision_label": "ANOMALY" if state == "HALT" else "NORMAL",
+        "decision_kind": "image_comparison",
+        "model_id": model_id,
+        "model_name": profile["name"],
+        "dataset": profile["dataset"],
+        "reason": profile["note"],
+        "command": "Inspect the highlighted region"
+        if state == "HALT"
+        else "No anomaly flagged at this model's threshold",
+        "thresholds": {"caution": threshold, "halt": threshold},
+        "heatmap_scale": threshold * 1.25,
+        "heatmap_png": heatmap_png,
+        "crop_png": frame_png,
+        "region": anomalous_region(display_map) if state == "HALT" else None,
+        "quality": {
+            **quality_metrics(img),
+            "flags": [],
+            "camera_health": "not calibrated for this profile",
+        },
+        "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+        "detector": selected.name,
+        "mock": MOCK,
+        "checkpoint_verified": not MOCK,
+    }
+
+
 @app.post("/predict")
-def predict(file: UploadFile = File(...)):
+def predict(file: UploadFile = File(...), model_id: Annotated[str, Form()] = ""):
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "Image larger than 15 MB")
@@ -188,12 +249,13 @@ def predict(file: UploadFile = File(...)):
         img = None
     if img is None:
         raise HTTPException(400, "Could not read that file as an image")
-    return analyse_frame(img)
+    return analyse_selected(img, model_id) if model_id else analyse_frame(img)
 
 
 @app.post("/predict/clip")
 def predict_clip(
     file: UploadFile = File(...),
+    model_id: Annotated[str, Form()] = "",
     method: Annotated[Literal["raw", "mean", "median", "ema"], Form()] = "raw",
     window: Annotated[int, Form(ge=1, le=60)] = 5,
     alpha: Annotated[float, Form(gt=0, le=1)] = 0.3,
@@ -203,6 +265,10 @@ def predict_clip(
     frame_step: Annotated[int, Form(ge=1, le=30)] = 3,
     max_frames: Annotated[int, Form(ge=1, le=MAX_CLIP_FRAMES)] = 60,
 ):
+    if model_id:
+        raise HTTPException(
+            422, "Clip decisions are supported only by the default robot profile"
+        )
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in {".mp4", ".avi", ".mov", ".mkv", ".webm"}:
         raise HTTPException(415, "Choose an MP4, AVI, MOV, MKV or WebM video")

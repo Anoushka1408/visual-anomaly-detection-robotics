@@ -1,6 +1,8 @@
 **
 !app/
 !app/**
+!experiments/
+!experiments/*.py
 app/_work/
 **/__pycache__/
 **/*.pyc

@@ -199,7 +199,7 @@ def test_live_profile_matches_saved_validation_evidence():
         )
         assert len(normal) == len(quality) == 2040
         assert list(normal.sha256) == list(quality.sha256)
-        assert profile == CONFIG
+        assert profile == {k: v for k, v in CONFIG.items() if k != "live_models"}
         for key, quantile in (("caution", 0.9), ("halt", 0.95)):
             assert profile[key] == pytest.approx(normal.score.quantile(quantile))
         for key, value in calibrate_quality(quality.to_dict("records")).items():
@@ -207,3 +207,106 @@ def test_live_profile_matches_saved_validation_evidence():
         policy = pd.read_csv(archive.open("live_profile/policy_test.csv"))
         assert len(policy) == 17971
         assert ((policy.state == "HALT") == (policy.final_state == "HALT")).all()
+
+
+def test_live_catalog_keeps_dataset_thresholds_and_preprocessing(client):
+    import io, json, zipfile
+    import pandas as pd
+    from app.main import CONFIG
+
+    import hashlib
+    from pathlib import Path
+
+    entries = client.get("/models").json()["models"]
+    assert len(entries) == 8
+    with zipfile.ZipFile("results/evidence.zip") as z:
+        for profile in CONFIG["live_models"]:
+            for name, digest in profile.get("example_sha256", {}).items():
+                assert (
+                    hashlib.sha256(
+                        (Path("app/static/images") / name).read_bytes()
+                    ).hexdigest()
+                    == digest
+                )
+            if profile["dataset"] == "industrial":
+                category = profile["id"].removeprefix("mvtec_")
+                source = f"mvtec_reference/{category}/"
+                assert (
+                    profile["checkpoint_sha256"]
+                    == json.loads(z.read(source + "run.json"))["checkpoint_sha256"]
+                )
+                rows = pd.read_csv(io.BytesIO(z.read(source + "comparison.csv")))
+                assert profile["threshold"] == rows.iloc[0].threshold
+                assert profile["image_size"] == 256 and profile["crop_size"] == 224
+            else:
+                source = (
+                    f"foundation_comparison/seed_{profile['id'][-1]}/"
+                    if profile["kind"] == "dinov2"
+                    else f"resolution_comparison/{profile['image_size']}/"
+                )
+                rows = pd.read_csv(io.BytesIO(z.read(source + "scores.csv")))
+                val = rows[(rows.split == "val") & (rows.label == 0)]
+                assert profile["threshold"] == pytest.approx(
+                    np.percentile(val.score, 95)
+                )
+                fit = json.loads(z.read(source + "fit.json"))
+                assert (
+                    profile["checkpoint_sha256"]
+                    == fit[
+                        "memory_sha256"
+                        if profile["kind"] == "dinov2"
+                        else "checkpoint_sha256"
+                    ]
+                )
+
+
+def test_selected_industrial_profile_is_isolated_and_not_a_robot_command(client):
+    result = client.post(
+        "/predict",
+        data={"model_id": "mvtec_bottle"},
+        files={"file": ("frame.jpg", jpg(textured()), "image/jpeg")},
+    )
+    assert result.status_code == 200
+    data = result.json()
+    assert data["dataset"] == "industrial"
+    assert data["decision_label"] in {"NORMAL", "ANOMALY"}
+    assert data["model_id"] == "mvtec_bottle"
+    assert data["mock"] and not data["checkpoint_verified"]
+    assert "Stop" not in data["command"]
+    assert not data["quality"]["flags"]
+    default = post(client, textured()).json()
+    assert "decision_kind" not in default
+
+
+def test_unknown_model_and_selected_model_clips_are_rejected(client):
+    result = client.post(
+        "/predict",
+        data={"model_id": "../../model"},
+        files={"file": ("frame.jpg", jpg(textured()), "image/jpeg")},
+    )
+    assert result.status_code == 422
+    result = client.post(
+        "/predict/clip",
+        data={"model_id": "mvtec_bottle"},
+        files={"file": ("clip.mp4", b"invalid", "video/mp4")},
+    )
+    assert result.status_code == 422
+
+
+def test_catalog_missing_or_changed_weights_never_falls_back(tmp_path):
+    from app.detectors import ModelCatalog
+
+    profile = dict(
+        id="test",
+        ckpt="weights.ckpt",
+        kind="patchcore",
+        threshold=1,
+        checkpoint_sha256="0" * 64,
+    )
+    catalog = ModelCatalog([profile], tmp_path)
+    with pytest.raises(FileNotFoundError):
+        catalog.get("test")
+    (tmp_path / "weights.ckpt").write_bytes(b"not the calibrated weights")
+    with pytest.raises(ValueError, match="differ"):
+        catalog.get("test")
+    assert catalog.active is None
