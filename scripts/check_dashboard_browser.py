@@ -99,7 +99,51 @@ def main():
                 ),
             )
             page.goto(url)
-            expect(page.get_by_text("WAITING", exact=True)).to_be_visible(timeout=30000)
+            tiles = page.locator(".scenario-tile")
+            expect(tiles).to_have_count(40, timeout=30000)
+            expect(page.get_by_label("Upload images")).not_to_be_visible()
+            for group in (
+                "Corridors",
+                "bottle",
+                "cable",
+                "carpet",
+                "Errors & warnings",
+            ):
+                page.locator(".scene-library button").filter(
+                    has_text=group + " ("
+                ).first.click()
+                tiles.first.click()
+                expect(page.locator("canvas.heat")).to_be_visible()
+            page.get_by_role("button", name="Upload photo", exact=True).click()
+            model = page.get_by_label("Live prediction model")
+            model.select_option("mvtec_bottle")
+            expect(
+                page.get_by_text("Analyse a video clip", exact=True)
+            ).not_to_be_visible()
+            model.select_option("robot_dino_0")
+            model.select_option("")
+            page.get_by_label("Upload images").set_input_files(str(image))
+            expect(page.get_by_text("Raw anomaly score", exact=True)).to_be_visible(
+                timeout=30000
+            )
+            expect(page.locator("canvas.heat")).to_be_visible()
+            page.get_by_text("Analyse a video clip", exact=True).click()
+            page.get_by_label("Smoothing", exact=True).select_option("mean")
+            page.get_by_label("Every Nth frame", exact=True).fill("1")
+            page.get_by_label("Upload video clip").set_input_files(str(video))
+            expect(page.locator(".timeline button")).to_have_count(6, timeout=30000)
+            page.locator(".timeline button").nth(3).click()
+            expect(page.locator(".timeline button").nth(3)).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            expect(page.get_by_text("Source frame 3", exact=False)).to_be_visible()
+            expect(page.get_by_text("FSM state", exact=True)).to_be_visible()
+            page.screenshot(path=str(args.output / "desktop.png"), full_page=True)
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= window.innerWidth"
+            ), "Mobile horizontal overflow"
+            page.screenshot(path=str(args.output / "mobile.png"), full_page=True)
             page.get_by_role("button", name="Research findings", exact=True).click()
             expect(page.get_by_text("17,971", exact=True)).to_be_visible(timeout=30000)
             expect(page.locator(".model-comparison")).to_contain_text(
@@ -114,13 +158,6 @@ def main():
             page.get_by_text("What do the metrics mean?", exact=True).click()
             expect(page.locator(".metric-guide")).to_contain_text("It is not accuracy")
             page.get_by_text("What do the metrics mean?", exact=True).click()
-            page.get_by_role(
-                "button", name="Inspect temporal comparisons", exact=True
-            ).click()
-            expect(page.locator(".confirmation-temporal")).to_be_visible()
-            page.get_by_role(
-                "button", name="Inspect training comparisons", exact=True
-            ).click()
             expect(page.locator(".seed-alarm-budget")).to_contain_text("551")
             page.get_by_label("Seed comparison false-alarm ceiling").select_option(
                 "0.01"
@@ -142,9 +179,6 @@ def main():
             expect(page.locator(".growth-findings")).to_contain_text("654 additional")
             expect(page.locator(".appearance-controls")).to_contain_text(
                 "Colour histogram nearest normal"
-            )
-            expect(page.locator(".project-contribution")).to_contain_text(
-                "What we change"
             )
             expect(page.locator(".alarm-budget")).to_contain_text("479 versus 479")
             page.get_by_role("combobox", name="Test false-alarm ceiling").select_option(
@@ -207,52 +241,7 @@ def main():
                 path=str(args.output / "research-mobile.png"), full_page=True
             )
             page.set_viewport_size({"width": 1200, "height": 950})
-            page.get_by_role("button", name="Live inspection", exact=True).click()
-            page.get_by_label("Live prediction model").select_option("mvtec_bottle")
-            expect(page.locator(".example-button")).to_have_count(2)
-            expect(page.get_by_label("Upload video clip")).not_to_be_visible()
-            page.locator(".example-button").first.click()
-            expect(page.get_by_text("ANOMALY", exact=True).first).to_be_visible(
-                timeout=30000
-            )
-            expect(page.locator(".intro-strip")).to_contain_text("not robot commands")
-            page.set_viewport_size({"width": 390, "height": 844})
-            assert page.evaluate(
-                "document.documentElement.scrollWidth <= window.innerWidth"
-            ), "Live model selector mobile overflow"
-            page.set_viewport_size({"width": 1200, "height": 950})
-            page.get_by_label("Live prediction model").select_option("robot_dino_0")
-            expect(page.locator(".example-button")).to_have_count(4)
-            page.get_by_label("Live prediction model").select_option("")
-            expect(page.locator(".example-button")).to_have_count(4)
-            page.locator(".example-button").nth(3).click()
-            expect(page.locator("canvas.heat")).to_be_visible(timeout=30000)
-            page.locator(".example-button").nth(1).click()
-            expect(page.locator("canvas.heat")).to_be_visible(timeout=30000)
-            page.get_by_label("Upload images").set_input_files(str(image))
-            expect(page.get_by_text("Raw anomaly score", exact=True)).to_be_visible(
-                timeout=30000
-            )
-            expect(page.locator("canvas.heat")).to_be_visible()
-            page.get_by_text("Analyse a video clip", exact=True).click()
-            page.get_by_label("Smoothing", exact=True).select_option("mean")
-            page.get_by_label("Every Nth frame", exact=True).fill("1")
-            page.get_by_label("Upload video clip").set_input_files(str(video))
-            expect(page.locator(".timeline button")).to_have_count(6, timeout=30000)
-            page.locator(".timeline button").nth(3).click()
-            expect(page.locator(".timeline button").nth(3)).to_have_attribute(
-                "aria-pressed", "true"
-            )
-            expect(page.get_by_text("Source frame 3", exact=False)).to_be_visible()
-            expect(page.get_by_text("FSM state", exact=True)).to_be_visible()
-            page.screenshot(path=str(args.output / "desktop.png"), full_page=True)
-            page.set_viewport_size({"width": 390, "height": 844})
-            assert page.evaluate(
-                "document.documentElement.scrollWidth <= window.innerWidth"
-            ), "Mobile horizontal overflow"
-            page.screenshot(path=str(args.output / "mobile.png"), full_page=True)
-            page.get_by_role("button", name="Research findings", exact=True).click()
-            page.get_by_role("button", name="Industrial: MVTec AD", exact=False).click()
+            page.get_by_role("button", name="Industrial defects", exact=False).click()
             industrial = page.locator(".industrial-findings")
             expect(industrial).to_contain_text("MVTec: detect defects")
             industrial.get_by_label("Industrial category").select_option("bottle")
@@ -260,9 +249,7 @@ def main():
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth"
             ), "Industrial mobile overflow"
-            page.get_by_role(
-                "button", name="Robot: Factory / Tunnel", exact=False
-            ).click()
+            page.get_by_role("button", name="Factory and tunnel", exact=False).click()
             expect(
                 page.get_by_text("Does learning one corridor transfer?", exact=True)
             ).to_be_visible()
@@ -271,7 +258,7 @@ def main():
                 "document.documentElement.scrollWidth <= window.innerWidth"
             ), "Transfer mobile overflow"
             page.get_by_role(
-                "button", name="Robot: Temporal robustness", exact=False
+                "button", name="Video and camera changes", exact=False
             ).click()
             expect(
                 page.get_by_text("Earlier-model temporal study", exact=True)
@@ -307,7 +294,7 @@ def main():
                 path=str(args.output / "temporal-mobile.png"), full_page=True
             )
             page.set_viewport_size({"width": 1200, "height": 950})
-            page.get_by_role("button", name="Industrial: MVTec AD", exact=False).click()
+            page.get_by_role("button", name="Industrial defects", exact=False).click()
             expect(page.locator(".industrial-findings")).to_contain_text(
                 "MVTec: detect defects"
             )
@@ -336,7 +323,7 @@ def main():
             page.screenshot(
                 path=str(args.output / "industrial-desktop.png"), full_page=True
             )
-            page.get_by_role("button", name="Robot: Matched v3.1", exact=False).click()
+            page.get_by_role("button", name="Robot study (v3.1)", exact=False).click()
             expect(
                 page.get_by_text(
                     "More hazards detected on matched v3.1 data", exact=True

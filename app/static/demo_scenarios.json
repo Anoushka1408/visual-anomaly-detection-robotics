@@ -1,0 +1,484 @@
+{
+  "scope": "15 curated, previously evaluated test images. Selected to explain behaviour, not to estimate accuracy or create an independent test set.",
+  "selection": "Robot examples cover scene types and decision outcomes, including failures; industrial examples retain the first test image of each label from the existing demo. No threshold or model changes. The closer person example was selected for visual clarity after inspecting twelve available person-containing test frames; it is not an independent evaluation.",
+  "cases": [
+    {
+      "id": "robot-16225",
+      "file": "growth_test_016225.jpg",
+      "title": "Clear corridor",
+      "group": "robot",
+      "category": "Corridors",
+      "tag": "Normal reference",
+      "model_id": "",
+      "compatible_models": [
+        "",
+        "robot_pc_256_600",
+        "robot_pc_512_600",
+        "robot_dino_0",
+        "robot_dino_1",
+        "robot_dino_2"
+      ],
+      "truth": "Normal",
+      "annotation": 0,
+      "split": "test",
+      "source_id": "Corridors/test/016225",
+      "sha256": "a4ac70d3bf8dfcb64ec8316edc2d2996ddab93de4f7126bac2cae51733cf969a",
+      "reference_score": 44.78371810913086,
+      "explanation": "Normal test scene; inspect its score below the warning thresholds.",
+      "license": "CC BY 4.0",
+      "source": "https://zenodo.org/records/7035788",
+      "upload_name": "01_robot-16225.jpg",
+      "verified": {
+        "score": 44.784,
+        "raw_state": "NORMAL",
+        "final_state": "NORMAL",
+        "quality_flags": [],
+        "model_id": ""
+      }
+    },
+    {
+      "id": "robot-6450",
+      "file": "growth_test_006450.jpg",
+      "title": "Normal scene near the warning threshold",
+      "group": "robot",
+      "category": "Corridors",
+      "tag": "Caution boundary",
+      "model_id": "",
+      "compatible_models": [
+        "",
+        "robot_pc_256_600",
+        "robot_pc_512_600",
+        "robot_dino_0",
+        "robot_dino_1",
+        "robot_dino_2"
+      ],
+      "truth": "Normal",
+      "annotation": 0,
+      "split": "test",
+      "source_id": "Corridors/test/006450",
+      "sha256": "d83f8d22d7f5cbc0a832ff6f3266fb3ba97407ddc726f11942b74e324f647c1f",
+      "reference_score": 49.01010513305664,
+      "explanation": "Ground truth is normal. This intermediate score is a caution false alarm, not a third dataset class.",
+      "license": "CC BY 4.0",
+      "source": "https://zenodo.org/records/7035788",
+      "upload_name": "02_robot-6450.jpg",
+      "verified": {
+        "score": 49.01,
+        "raw_state": "CAUTION",
+        "final_state": "CAUTION",
+        "quality_flags": [],
+        "model_id": ""
+      }
+    },
+    {
+      "id": "robot-14900",
+      "file": "growth_test_014900.jpg",
+      "title": "Person close to the camera",
+      "group": "robot",
+      "category": "Corridors",
+      "tag": "Person",
+      "model_id": "",
+      "compatible_models": [
+        "",
+        "robot_pc_256_600",
+        "robot_pc_512_600",
+        "robot_dino_0",
+        "robot_dino_1",
+        "robot_dino_2"
+      ],
+      "truth": "Hazard",
+      "annotation": 7,
+      "split": "test",
+      "source_id": "Corridors/test/014900",
+      "sha256": "98d83c2b9b01af6640adc83e275042972f64bc826363289d5a1cd460db291363",
+      "reference_score": 75.17891693115234,
+      "explanation": "A larger, clearly visible person-containing test scene. The model flags unusual appearance; it does not identify a person or establish movement.",
+      "license": "CC BY 4.0",
+      "source": "https://zenodo.org/records/7035788",
+      "upload_name": "03_robot-14900.jpg",
+      "verified": {
+        "score": 75.179,
+        "raw_state": "HALT",
+        "final_state": "HALT",
+        "quality_flags": [
+          "blocked or dark region"
+        ],
+        "model_id": ""
+      }
+    },
+    {
+      "id": "robot-15950",
+      "file": "growth_test_015950.jpg",
+      "title": "Person at a different position",
+      "group": "robot",
+      "category": "Corridors",
+      "tag": "Person",
+      "model_id": "",
+      "compatible_models": [
+        "",
+        "robot_pc_256_600",
+        "robot_pc_512_600",
+        "robot_dino_0",
+        "robot_dino_1",
+        "robot_dino_2"
+      ],
+      "truth": "Hazard",
+      "annotation": 7,
+      "split": "test",
+      "source_id": "Corridors/test/015950",
+      "sha256": "f3637f2d61283553666185b5237a9bade5a2857b92701cc312e2a3ed35c52852",
+      "reference_score": 58.38083267211914,
+      "explanation": "Second person-containing test frame. A still image cannot establish movement.",
+      "license": "CC BY 4.0",
+      "source": "https://zenodo.org/records/7035788",
+      "upload_name": "04_robot-15950.jpg",
+      "verified": {
+        "score": 58.381,
+        "raw_state": "HALT",
+        "final_state": "HALT",
+        "quality_flags": [],
+        "model_id": ""
+      }
+    },
+    {
+      "id": "robot-16899",
+      "file": "growth_test_016899.jpg",
+      "title": "Screws on the floor",
+      "group": "robot",
+      "category": "Corridors",
+      "tag": "Small hazard",
+      "model_id": "",
+      "compatible_models": [
+        "",
+        "robot_pc_256_600",
+        "robot_pc_512_600",
+        "robot_dino_0",
+        "robot_dino_1",
+        "robot_dino_2"
+      ],
+      "truth": "Hazard",
+      "annotation": 8,
+      "split": "test",
+      "source_id": "Corridors/test/016899",
+      "sha256": "a254cbb046651e9f5ae5d84fa968a389b51c7dca861f66553fe2a02e076e528e",
+      "reference_score": 53.00912094116211,
+      "explanation": "Recovered detection relative to the 600-image model at its own Halt threshold.",
+      "license": "CC BY 4.0",
+      "source": "https://zenodo.org/records/7035788",
+      "upload_name": "05_robot-16899.jpg",
+      "verified": {
+        "score": 53.009,
+        "raw_state": "HALT",
+        "final_state": "HALT",
+        "quality_flags": [],
+        "model_id": ""
+      }
+    },
+    {
+      "id": "robot-310",
+      "file": "growth_test_000310.jpg",
+      "title": "Water on the floor",
+      "group": "robot",
+      "category": "Corridors",
+      "tag": "Surface hazard",
+      "model_id": "",
+      "compatible_models": [
+        "",
+        "robot_pc_256_600",
+        "robot_pc_512_600",
+        "robot_dino_0",
+        "robot_dino_1",
+        "robot_dino_2"
+      ],
+      "truth": "Hazard",
+      "annotation": 1,
+      "split": "test",
+      "source_id": "Corridors/test/000310",
+      "sha256": "5ac33cb6384da48518e63646e8b2d0eacbbb0b2f0caf4787a65e644f4523ece2",
+      "reference_score": 51.01382446289063,
+      "explanation": "Recovered detection relative to the 600-image model at its own Halt threshold.",
+      "license": "CC BY 4.0",
+      "source": "https://zenodo.org/records/7035788",
+      "upload_name": "06_robot-310.jpg",
+      "verified": {
+        "score": 51.014,
+        "raw_state": "HALT",
+        "final_state": "HALT",
+        "quality_flags": [],
+        "model_id": ""
+      }
+    },
+    {
+      "id": "robot-14825",
+      "file": "growth_test_014825.jpg",
+      "title": "Changed floor surface",
+      "group": "robot",
+      "category": "Corridors",
+      "tag": "Floor change",
+      "model_id": "",
+      "compatible_models": [
+        "",
+        "robot_pc_256_600",
+        "robot_pc_512_600",
+        "robot_dino_0",
+        "robot_dino_1",
+        "robot_dino_2"
+      ],
+      "truth": "Hazard",
+      "annotation": 6,
+      "split": "test",
+      "source_id": "Corridors/test/014825",
+      "sha256": "0cb0b541d66c4df487227847d043199de0811284b19ae8fb8693c723207ffa63",
+      "reference_score": 57.725624084472656,
+      "explanation": "Dataset label: Floor. Inspect whether highlighted evidence corresponds to the visible surface change.",
+      "license": "CC BY 4.0",
+      "source": "https://zenodo.org/records/7035788",
+      "upload_name": "07_robot-14825.jpg",
+      "verified": {
+        "score": 57.726,
+        "raw_state": "HALT",
+        "final_state": "HALT",
+        "quality_flags": [],
+        "model_id": ""
+      }
+    },
+    {
+      "id": "robot-12048",
+      "file": "growth_test_012048.jpg",
+      "title": "Hanging cable: missed hazard",
+      "group": "robot",
+      "category": "Corridors",
+      "tag": "Failure case",
+      "model_id": "",
+      "compatible_models": [
+        "",
+        "robot_pc_256_600",
+        "robot_pc_512_600",
+        "robot_dino_0",
+        "robot_dino_1",
+        "robot_dino_2"
+      ],
+      "truth": "Hazard",
+      "annotation": 5,
+      "split": "test",
+      "source_id": "Corridors/test/012048",
+      "sha256": "42f96828cb4bd836f540b638a022c853b18c72dae26b0f194d8870ce35c1aa11",
+      "reference_score": 47.0576171875,
+      "explanation": "The detector misses this hazard. A camera warning raises Caution; that is not cable recognition.",
+      "license": "CC BY 4.0",
+      "source": "https://zenodo.org/records/7035788",
+      "upload_name": "08_robot-12048.jpg",
+      "verified": {
+        "score": 47.058,
+        "raw_state": "NORMAL",
+        "final_state": "CAUTION",
+        "quality_flags": [
+          "blocked or dark region"
+        ],
+        "model_id": ""
+      }
+    },
+    {
+      "id": "robot-7132",
+      "file": "growth_test_007132.jpg",
+      "title": "Normal corridor: false alarm",
+      "group": "robot",
+      "category": "Corridors",
+      "tag": "Failure case",
+      "model_id": "",
+      "compatible_models": [
+        "",
+        "robot_pc_256_600",
+        "robot_pc_512_600",
+        "robot_dino_0",
+        "robot_dino_1",
+        "robot_dino_2"
+      ],
+      "truth": "Normal",
+      "annotation": 0,
+      "split": "test",
+      "source_id": "Corridors/test/007132",
+      "sha256": "919d11b0f3964e3991af616c14618e3c69b92c13827cc20c9aa762bd82a136cc",
+      "reference_score": 51.42679977416992,
+      "explanation": "Normal ground truth, but a Halt warning. Show this alongside successful detections.",
+      "license": "CC BY 4.0",
+      "source": "https://zenodo.org/records/7035788",
+      "upload_name": "09_robot-7132.jpg",
+      "verified": {
+        "score": 51.427,
+        "raw_state": "HALT",
+        "final_state": "HALT",
+        "quality_flags": [],
+        "model_id": ""
+      }
+    },
+    {
+      "id": "bottle-0",
+      "file": "live_bottle_0.png",
+      "title": "Bottle: normal reference",
+      "group": "industrial",
+      "category": "bottle",
+      "tag": "Normal reference",
+      "model_id": "mvtec_bottle",
+      "compatible_models": [
+        "mvtec_bottle"
+      ],
+      "truth": "Normal",
+      "annotation": 0,
+      "split": "test",
+      "source_id": "test/good/000.png",
+      "sha256": "9e7bfe658efe9b6db2607a96405b4ac6880936eaf93b89c85bcd311122ceb57b",
+      "explanation": "Category-specific model. Compare the image with its heatmap; the model does not name defect types.",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+      "upload_name": "10_bottle-0.png",
+      "verified": {
+        "score": 28.409004,
+        "raw_state": "NORMAL",
+        "final_state": "NORMAL",
+        "quality_flags": [],
+        "model_id": "mvtec_bottle"
+      }
+    },
+    {
+      "id": "bottle-1",
+      "file": "live_bottle_1.png",
+      "title": "Bottle: defect",
+      "group": "industrial",
+      "category": "bottle",
+      "tag": "Industrial defect",
+      "model_id": "mvtec_bottle",
+      "compatible_models": [
+        "mvtec_bottle"
+      ],
+      "truth": "Defect",
+      "annotation": 1,
+      "split": "test",
+      "source_id": "test/broken_large/000.png",
+      "sha256": "11a691a06a33dd78c5fcab6a822caa48c0d72f27f660e19f5abd9b5aa392b0eb",
+      "explanation": "Category-specific model. Compare the image with its heatmap; the model does not name defect types.",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+      "upload_name": "11_bottle-1.png",
+      "verified": {
+        "score": 63.411667,
+        "raw_state": "HALT",
+        "final_state": "ANOMALY",
+        "quality_flags": [],
+        "model_id": "mvtec_bottle"
+      }
+    },
+    {
+      "id": "cable-0",
+      "file": "live_cable_0.png",
+      "title": "Cable: normal reference",
+      "group": "industrial",
+      "category": "cable",
+      "tag": "Normal reference",
+      "model_id": "mvtec_cable",
+      "compatible_models": [
+        "mvtec_cable"
+      ],
+      "truth": "Normal",
+      "annotation": 0,
+      "split": "test",
+      "source_id": "test/good/000.png",
+      "sha256": "89132397ea130312c961d447deb33216f14ec133c4ef62793b4ba817696e48cb",
+      "explanation": "Category-specific model. Compare the image with its heatmap; the model does not name defect types.",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+      "upload_name": "12_cable-0.png",
+      "verified": {
+        "score": 44.846664,
+        "raw_state": "NORMAL",
+        "final_state": "NORMAL",
+        "quality_flags": [],
+        "model_id": "mvtec_cable"
+      }
+    },
+    {
+      "id": "cable-1",
+      "file": "live_cable_1.png",
+      "title": "Cable: defect",
+      "group": "industrial",
+      "category": "cable",
+      "tag": "Industrial defect",
+      "model_id": "mvtec_cable",
+      "compatible_models": [
+        "mvtec_cable"
+      ],
+      "truth": "Defect",
+      "annotation": 1,
+      "split": "test",
+      "source_id": "test/bent_wire/000.png",
+      "sha256": "4aa2490bd1227dce17dcccba7dcd21c1297a9a858d295f114cb72c2c0f98aa06",
+      "explanation": "Category-specific model. Compare the image with its heatmap; the model does not name defect types.",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+      "upload_name": "13_cable-1.png",
+      "verified": {
+        "score": 63.535984,
+        "raw_state": "HALT",
+        "final_state": "ANOMALY",
+        "quality_flags": [],
+        "model_id": "mvtec_cable"
+      }
+    },
+    {
+      "id": "carpet-0",
+      "file": "live_carpet_0.png",
+      "title": "Carpet: normal reference",
+      "group": "industrial",
+      "category": "carpet",
+      "tag": "Normal reference",
+      "model_id": "mvtec_carpet",
+      "compatible_models": [
+        "mvtec_carpet"
+      ],
+      "truth": "Normal",
+      "annotation": 0,
+      "split": "test",
+      "source_id": "test/good/000.png",
+      "sha256": "22c6a63be1eec01601689abb9e794b69ee0aefc1addd9233c63b7e02c70dc0b5",
+      "explanation": "Category-specific model. Compare the image with its heatmap; the model does not name defect types.",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+      "upload_name": "14_carpet-0.png",
+      "verified": {
+        "score": 27.661413,
+        "raw_state": "NORMAL",
+        "final_state": "NORMAL",
+        "quality_flags": [],
+        "model_id": "mvtec_carpet"
+      }
+    },
+    {
+      "id": "carpet-1",
+      "file": "live_carpet_1.png",
+      "title": "Carpet: defect",
+      "group": "industrial",
+      "category": "carpet",
+      "tag": "Industrial defect",
+      "model_id": "mvtec_carpet",
+      "compatible_models": [
+        "mvtec_carpet"
+      ],
+      "truth": "Defect",
+      "annotation": 1,
+      "split": "test",
+      "source_id": "test/color/000.png",
+      "sha256": "12dff41957a900a38a9def83edbea55006c9190109678fc29b0d96b546ecae28",
+      "explanation": "Category-specific model. Compare the image with its heatmap; the model does not name defect types.",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+      "upload_name": "15_carpet-1.png",
+      "verified": {
+        "score": 61.78228,
+        "raw_state": "HALT",
+        "final_state": "ANOMALY",
+        "quality_flags": [],
+        "model_id": "mvtec_carpet"
+      }
+    }
+  ]
+}

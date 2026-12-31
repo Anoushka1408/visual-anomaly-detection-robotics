@@ -45,7 +45,7 @@ def test_health_reports_thresholds(client):
 def test_dashboard_page_is_served(client):
     r = client.get("/")
     assert r.status_code == 200
-    assert "Robot perception" in r.text
+    assert "<title>Visual Anomaly Detection for Robotic Perception</title>" in r.text
 
 
 def test_predict_response_structure(client):

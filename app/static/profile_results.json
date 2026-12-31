@@ -1,0 +1,161 @@
+{
+  "": {
+    "name": "PatchCore 512px / 2,400 normal training images",
+    "dataset": "Hazards & Robots / Corridors v1 - robot camera hazards",
+    "metrics": {
+      "Test images": 17971,
+      "Image AUROC": 0.9546,
+      "Average precision": "95.75%",
+      "Recall": "85.79%",
+      "Precision": "92.06%",
+      "F1": "88.81%",
+      "False alarm rate": "6.46%",
+      "Correct alerts": 7189,
+      "Missed anomalies": 1191,
+      "False alarms": 620,
+      "Correct normal": 8971
+    }
+  },
+  "robot_pc_256_600": {
+    "name": "Robot Corridors v1 / PatchCore 256px / 600 normals",
+    "dataset": "Hazards & Robots / Corridors v1 - robot camera hazards",
+    "metrics": {
+      "Test images": 17971,
+      "Image AUROC": 0.8854,
+      "Average precision": "90.16%",
+      "Recall": "69.27%",
+      "Precision": "90.42%",
+      "F1": "78.45%",
+      "False alarm rate": "6.41%",
+      "Correct alerts": 5805,
+      "Missed anomalies": 2575,
+      "False alarms": 615,
+      "Correct normal": 8976
+    }
+  },
+  "robot_pc_512_600": {
+    "name": "Robot Corridors v1 / PatchCore 512px / 600 normals",
+    "dataset": "Hazards & Robots / Corridors v1 - robot camera hazards",
+    "metrics": {
+      "Test images": 17971,
+      "Image AUROC": 0.9396,
+      "Average precision": "94.25%",
+      "Recall": "77.98%",
+      "Precision": "93.79%",
+      "F1": "85.16%",
+      "False alarm rate": "4.51%",
+      "Correct alerts": 6535,
+      "Missed anomalies": 1845,
+      "False alarms": 433,
+      "Correct normal": 9158
+    }
+  },
+  "mvtec_bottle": {
+    "name": "MVTec AD / bottle / PatchCore",
+    "dataset": "MVTec AD / bottle - industrial defect inspection",
+    "metrics": {
+      "Test images": 83,
+      "Image AUROC": 1.0,
+      "Average precision": "100.00%",
+      "Recall": "100.00%",
+      "Precision": "100.00%",
+      "F1": "100.00%",
+      "False alarm rate": "0.00%",
+      "Correct alerts": 63,
+      "Missed anomalies": 0,
+      "False alarms": 0,
+      "Correct normal": 20,
+      "Pixel AUROC": 0.9808,
+      "Mask IoU": "32.19%"
+    }
+  },
+  "mvtec_cable": {
+    "name": "MVTec AD / cable / PatchCore",
+    "dataset": "MVTec AD / cable - industrial defect inspection",
+    "metrics": {
+      "Test images": 150,
+      "Image AUROC": 0.985,
+      "Average precision": "99.02%",
+      "Recall": "95.65%",
+      "Precision": "94.62%",
+      "F1": "95.14%",
+      "False alarm rate": "8.62%",
+      "Correct alerts": 88,
+      "Missed anomalies": 4,
+      "False alarms": 5,
+      "Correct normal": 53,
+      "Pixel AUROC": 0.9757,
+      "Mask IoU": "39.27%"
+    }
+  },
+  "mvtec_carpet": {
+    "name": "MVTec AD / carpet / PatchCore",
+    "dataset": "MVTec AD / carpet - industrial defect inspection",
+    "metrics": {
+      "Test images": 117,
+      "Image AUROC": 0.9839,
+      "Average precision": "99.57%",
+      "Recall": "98.88%",
+      "Precision": "88.00%",
+      "F1": "93.12%",
+      "False alarm rate": "42.86%",
+      "Correct alerts": 88,
+      "Missed anomalies": 1,
+      "False alarms": 12,
+      "Correct normal": 16,
+      "Pixel AUROC": 0.9877,
+      "Mask IoU": "9.51%"
+    }
+  },
+  "robot_dino_0": {
+    "name": "Robot Corridors v1 / DINOv2 memory / seed 0",
+    "dataset": "Hazards & Robots / Corridors v1 - robot camera hazards",
+    "metrics": {
+      "Test images": 17971,
+      "Image AUROC": 0.9571,
+      "Average precision": "96.22%",
+      "Recall": "90.84%",
+      "Precision": "84.56%",
+      "F1": "87.58%",
+      "False alarm rate": "14.49%",
+      "Correct alerts": 7612,
+      "Missed anomalies": 768,
+      "False alarms": 1390,
+      "Correct normal": 8201
+    }
+  },
+  "robot_dino_1": {
+    "name": "Robot Corridors v1 / DINOv2 memory / seed 1",
+    "dataset": "Hazards & Robots / Corridors v1 - robot camera hazards",
+    "metrics": {
+      "Test images": 17971,
+      "Image AUROC": 0.9611,
+      "Average precision": "96.54%",
+      "Recall": "91.25%",
+      "Precision": "85.52%",
+      "F1": "88.29%",
+      "False alarm rate": "13.50%",
+      "Correct alerts": 7647,
+      "Missed anomalies": 733,
+      "False alarms": 1295,
+      "Correct normal": 8296
+    }
+  },
+  "robot_dino_2": {
+    "name": "Robot Corridors v1 / DINOv2 memory / seed 2",
+    "dataset": "Hazards & Robots / Corridors v1 - robot camera hazards",
+    "metrics": {
+      "Test images": 17971,
+      "Image AUROC": 0.9598,
+      "Average precision": "96.43%",
+      "Recall": "90.54%",
+      "Precision": "85.90%",
+      "F1": "88.16%",
+      "False alarm rate": "12.98%",
+      "Correct alerts": 7587,
+      "Missed anomalies": 793,
+      "False alarms": 1245,
+      "Correct normal": 8346
+    }
+  }
+}

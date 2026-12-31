@@ -77,6 +77,32 @@ interface LiveModel {
   note: string;
   mock: boolean;
 }
+interface DemoCase {
+  annotation: number;
+  id: string;
+  file: string;
+  upload_name: string;
+  title: string;
+  group: string;
+  category: string;
+  tag: string;
+  model_id: string;
+  compatible_models: string[];
+  truth: string;
+  split: string;
+  sha256: string;
+  source_id: string;
+  explanation: string;
+  license: string;
+  source: string;
+  verified?: {
+    score: number;
+    raw_state: string;
+    final_state: string;
+    model_id: string;
+    quality_flags: string[];
+  };
+}
 interface RecentFrame {
   name: string;
   score: number;
@@ -886,11 +912,7 @@ function AlarmBudgetFindings({ data }: { data: AlarmBudgetData }) {
   return h(
     "article",
     { className: "card alarm-budget" },
-    h(
-      "p",
-      { className: "eyebrow" },
-      "SAME ALARM BUDGET / RETROSPECTIVE ROC ANALYSIS",
-    ),
+
     h("h2", null, "Does the gain remain when false alarms are limited?"),
     h(
       "p",
@@ -1029,7 +1051,7 @@ function AppearanceFindings({
   return h(
     "article",
     { className: "card appearance-controls" },
-    h("h2", null, "More than a coarse visual difference?"),
+    h("h2", null, "Can simple colour comparisons detect hazards?"),
     h(
       "p",
       null,
@@ -1095,7 +1117,7 @@ function IndustrialFindings() {
   return h(
     "article",
     { className: "card industrial-findings" },
-    h("p", { className: "eyebrow" }, "SEPARATE INDUSTRIAL STUDY"),
+
     h("h2", null, "MVTec: detect defects, measure false alarms"),
     h(
       "p",
@@ -1319,7 +1341,7 @@ function GrowthFindings({ data }: { data: GrowthData }) {
   return h(
     "article",
     { className: "card growth-findings" },
-    h("p", { className: "eyebrow" }, "COMPLETED TRAINING-SIZE EXPERIMENT"),
+
     h("h2", null, "Does learning more normal scenes help?"),
     h(
       "p",
@@ -1767,11 +1789,7 @@ function FinalGpuFindings({ data }: { data: FinalGpu }) {
   return h(
     "article",
     { className: "card final-gpu" },
-    h(
-      "p",
-      { className: "eyebrow" },
-      "FINAL 2,400-IMAGE MODEL / COMPLETED GPU EVALUATION",
-    ),
+
     h("h2", null, "Fewer false stops can hide missed hazards"),
     h(
       "p",
@@ -1935,11 +1953,7 @@ function OtherStudies(props: { kind: string; data: StudyData }) {
       h(
         "article",
         { className: "card" },
-        h(
-          "p",
-          { className: "eyebrow" },
-          "ORIGINAL ROBOT DATA / SOURCE TO TARGET",
-        ),
+
         h("h2", null, "Does learning one corridor transfer?"),
         h(
           "p",
@@ -1989,7 +2003,7 @@ function OtherStudies(props: { kind: string; data: StudyData }) {
     h(
       "article",
       { className: "card" },
-      h("p", { className: "eyebrow" }, "ROBOT SEQUENCES / RETROSPECTIVE"),
+
       h("h2", null, "Earlier-model temporal study"),
       h(
         "p",
@@ -2093,7 +2107,7 @@ function MatchedRelease(props: { data: V3Study }) {
     h(
       "article",
       { className: "card" },
-      h("p", { className: "eyebrow" }, "VERIFIED COLAB RESULT / SAME RELEASE"),
+
       h("h2", null, "More hazards detected on matched v3.1 data"),
       h(
         "p",
@@ -2431,7 +2445,7 @@ function DeployedTemporalFindings({
             "p",
             { className: "callout" },
             review.gpu_status +
-              " Open Robot: Temporal robustness for the completed GPU comparison and all corruption conditions.",
+              " Open Video and camera changes for the completed GPU comparison and all corruption conditions.",
           ),
         )
       : null,
@@ -2473,7 +2487,7 @@ function ConfirmationFindings({
     return h(
       "article",
       { className: "card confirmation-seeds" },
-      h("h2", null, "Does the training gain repeat?"),
+      h("h2", null, "Did more training images help in all three runs?"),
       h(
         "p",
         null,
@@ -2612,7 +2626,7 @@ function ConfirmationFindings({
   return h(
     "article",
     { className: "card confirmation-temporal" },
-    h("h2", null, "Matched-data temporal confirmation"),
+    h("h2", null, "How did smoothing affect video warnings?"),
     h(
       "p",
       null,
@@ -2735,13 +2749,7 @@ function ConfirmationFindings({
   );
 }
 
-function ResultsOverview({
-  data,
-  choose,
-}: {
-  data: ConfirmationData;
-  choose: (study: string) => void;
-}) {
+function ResultsOverview({ data }: { data: ConfirmationData }) {
   const mean = (
     count: number,
     metric: "recall" | "false_positive_rate" | "f1",
@@ -2781,7 +2789,7 @@ function ResultsOverview({
     h(
       "p",
       null,
-      "We adapted published PatchCore to robot-camera images. It learns normal appearance and flags unusual frames; it does not identify every object or guarantee that a scene is safe.",
+      "PatchCore learned from images of clear corridors. With more training examples, it detected more hazards but also raised more false alarms.",
     ),
     h(
       "div",
@@ -2789,58 +2797,41 @@ function ResultsOverview({
       h(
         "div",
         null,
-        h("p", { className: "eyebrow" }, "1 / STRONGER DETECTION"),
-        compare("Hazards detected: higher is better", "recall"),
-        compare(
-          "Normal frames flagged: lower is better",
-          "false_positive_rate",
-        ),
-        compare("F1: balance of precision and recall", "f1"),
+        h("h3", null, "Training with more normal images"),
+        compare("Hazards detected (recall)", "recall"),
+        compare("Normal images flagged by mistake", "false_positive_rate"),
+        compare("F1 score (balances precision and recall)", "f1"),
         h(
           "p",
           { className: "note" },
-          "Means over three coreset seeds on the same 17,971 v1 test frames. Bars use a 0-100% scale. Memory stays at 6,144 vectors. More training improves detection, but also raises false alarms.",
-        ),
-        h(
-          "button",
-          { onClick: () => choose("corridors") },
-          "Inspect training comparisons",
+          "Each bar shows the average of three runs on the same 17,971 corridor images. Both models stored the same number of visual patterns (6,144).",
         ),
       ),
       h(
         "div",
         null,
-        h("p", { className: "eyebrow" }, "2 / STEADIER DECISIONS"),
+
         h(
           "h3",
           null,
-          `${data.temporal.raw.false_halt_episodes} to ${data.temporal.candidate.false_halt_episodes} false-HALT episodes`,
+          `${data.temporal.raw.false_halt_episodes} to ${data.temporal.candidate.false_halt_episodes} unnecessary stops`,
         ),
         h(
           "p",
           null,
-          `Median smoothing on a separate matched-v3.1 model retains all six detected hazard onsets. Hazard-frame recall changes from ${(data.temporal.raw.halt_frame_recall * 100).toFixed(2)}% to ${(data.temporal.candidate.halt_frame_recall * 100).toFixed(2)}%; median detection delay increases to ${data.temporal.candidate.median_halt_delay} sampled frames.`,
+          `In a separate video study (v3.1), combining five recent scores still detected all six hazard starts. The share of hazard frames detected fell from ${(data.temporal.raw.halt_frame_recall * 100).toFixed(2)}% to ${(data.temporal.candidate.halt_frame_recall * 100).toFixed(2)}%. The typical warning arrived after ${data.temporal.candidate.median_halt_delay} sampled frames.`,
         ),
         h(
           "p",
           { className: "note" },
-          "A false-HALT episode is a continuous false-stop period, not a single flagged frame. These 18 existing windows are not new independent recordings.",
+          "One false stop can last several frames. We counted each continuous period once across 18 previously studied video segments.",
         ),
-        h(
-          "button",
-          { onClick: () => choose("temporal") },
-          "Inspect temporal comparisons",
-        ),
-        h("h3", null, "3 / MEASURED BOUNDARIES"),
+
+        h("h3", null, "Where detection remains difficult"),
         h(
           "p",
           null,
-          "Small-defect localisation is evaluated against industrial defect masks. Transfer to new robot environments remains unreliable. Augmentation reduced false alarms but lost too much hazard recall, so it was rejected.",
-        ),
-        h(
-          "button",
-          { onClick: () => choose("industrial") },
-          "Inspect small defects",
+          "In carpet images, the model flagged 33 of 34 small defects. Its strongest signal landed inside the marked defect in only 22 cases. A correct warning can still point to the wrong place.",
         ),
       ),
     ),
@@ -2907,7 +2898,7 @@ function ResultsOverview({
     h(
       "p",
       { className: "note" },
-      "The live demo uses the recovered 2,400-image v1 model. These gains are measured against stated baselines on previously examined data, not proof of superiority over every available model.",
+      "Live inspection uses the 2,400-image corridor model. Its individual results can differ from the three-run averages above.",
     ),
   );
 }
@@ -2926,95 +2917,17 @@ function Findings() {
       .catch((e) => setError(String(e)));
   }, []);
   const options = [
-    ["v3", "Robot: Matched v3.1", "Separate release / 5,341 test frames"],
-    ["corridors", "Robot: Corridors", "Hazards&Robots v1 / 17,971 frames"],
-    [
-      "transfer",
-      "Robot: Factory / Tunnel",
-      "Hazards&Robots v1 / transfer subsets",
-    ],
-    [
-      "temporal",
-      "Robot: Temporal robustness",
-      "Selected windows / 2,700 frames",
-    ],
-    [
-      "industrial",
-      "Industrial: MVTec AD",
-      "Bottle, cable, carpet / 350 images",
-    ],
+    ["corridors", "Corridors", "17,971 images (v1)"],
+    ["v3", "Robot study (v3.1)", "Separate release / 5,341 test frames"],
+
+    ["transfer", "Factory and tunnel", "Hazards&Robots v1 / transfer subsets"],
+    ["temporal", "Video and camera changes", "Selected windows / 2,700 frames"],
+    ["industrial", "Industrial defects", "Bottle, cable, carpet / 350 images"],
   ];
   return h(
     "div",
     { className: "study-hub" },
-    h(
-      "header",
-      { className: "study-header" },
-      h("p", { className: "eyebrow" }, "RESEARCH EXPLORER"),
-      h("h1", null, "Explore each dataset. Understand each result."),
-      h(
-        "p",
-        null,
-        "Choose a study to see its population, measured results and remaining weaknesses. Scores from different datasets are never pooled.",
-      ),
-    ),
-    data?.confirmation
-      ? h(ResultsOverview, { data: data.confirmation, choose: setStudy })
-      : null,
-    h(
-      "details",
-      { className: "card project-contribution" },
-      h("summary", null, "What is reused, changed and established?"),
-      h(
-        "h2",
-        null,
-        "Published PatchCore, improved and evaluated for robot imagery",
-      ),
-      h(
-        "p",
-        null,
-        "The contribution is a measured adaptation of an existing model: learning normal visual features, testing how resolution and reference coverage affect detection, and studying temporal decisions under realistic camera changes.",
-      ),
-      h(
-        "div",
-        { className: "contribution-grid" },
-        h(
-          "div",
-          null,
-          h("h3", null, "What we reuse"),
-          h(
-            "p",
-            null,
-            "Published PatchCore and pretrained features; open robot and industrial datasets. Autoencoder, DINOv2 and CLIP provide named comparison methods.",
-          ),
-        ),
-        h(
-          "div",
-          null,
-          h("h3", null, "What we change"),
-          h(
-            "p",
-            null,
-            "Resolution and normal-reference coverage under a fixed feature-memory budget; score aggregation, temporal filtering and a Normal / Caution / Halt decision layer.",
-          ),
-        ),
-        h(
-          "div",
-          null,
-          h("h3", null, "What we establish"),
-          h(
-            "p",
-            null,
-            "Measured gains and costs on matching test images, small-defect and localisation evidence, and failures under environment transfer. Each study is separate; their best numbers are not combined into one score.",
-          ),
-        ),
-      ),
-      h(
-        "p",
-        { className: "note" },
-        "An improvement over stated baselines on these experiments is not a claim of market-wide superiority or independently validated deployment performance.",
-      ),
-    ),
+    data?.confirmation ? h(ResultsOverview, { data: data.confirmation }) : null,
     h(
       "details",
       { className: "card dataset-map" },
@@ -3022,7 +2935,7 @@ function Findings() {
       h(
         "p",
         null,
-        "Two dataset families, five evaluation views, four learned-model approaches, plus two simple appearance controls. Tabs, releases and image resolutions are not additional dataset families. Seeds are repeated runs, not new model types.",
+        "Each row uses a different set of test images. Compare models within the same row.",
       ),
       h(EvidenceTable, {
         headers: [
@@ -3066,7 +2979,7 @@ function Findings() {
       h(
         "p",
         { className: "note" },
-        "Temporal smoothing and FSM are decision layers, not additional image models. FastFlow belonged to the earlier scope and is not implemented. MVTec is a PatchCore reference study, not a four-model leaderboard.",
+        "Video smoothing combines recent scores. The industrial study uses a separate PatchCore model for each product.",
       ),
     ),
     h(
@@ -3099,20 +3012,15 @@ function Findings() {
         "p",
         null,
         study === "industrial"
-          ? "One model per category. Fit / validation / test: bottle 167 / 42 / 83; cable 179 / 45 / 150; carpet 224 / 56 / 117. Recorded evaluation; this view does not run the live robot detector."
+          ? "Each category has its own model. We tested 83 bottle images, 150 cable images and 117 carpet images. The marked defect areas let us check where the model focused."
           : study === "v3"
-            ? "Hazards&Robots v3.1: same-release fitting, normal validation and stratified evaluation. Distinct from the v1 corridor comparison."
+            ? "Both models learned and were tested on version 3.1. DINOv2 detected more hazards on average, but one of its three runs raised more false alarms than PatchCore."
             : study === "corridors"
-              ? "Original v1 matched study: 600 normal fitting images, 2,040 normal validation images, 17,971 test frames. The 600 / 1,200 / 2,400-image comparison is complete; its saved predictions are shown below."
+              ? "We compared 600, 1,200 and 2,400 normal training images. We used 2,040 separate normal images to set alert thresholds and tested every model on the same 17,971 frames."
               : study === "transfer"
-                ? "Original v1 source-to-target study: fit in Corridors; evaluate separate Factory/Tunnel subsets. A different evaluation population from the main corridor study."
-                : "Selected robot sequence windows, not a new independent dataset. Never interpret MVTec still images as robot video.",
+                ? "The models learned from corridors. In the factory and tunnel tests, both flagged every normal image at the original thresholds."
+                : "We tested how blur, lighting changes and blocked views affect warnings across 2,700 video frames. The results below distinguish the original corridor model from the model trained on version 3.1.",
       ),
-    ),
-    h(
-      "p",
-      { className: "pending" },
-      "Matched v3.1 and larger-training evaluations are complete. The recovered 2,400-image v1 model is integrated into the live demo. Same-release comparisons and cross-release stress tests are reported separately because the unchanged threshold does not transfer reliably.",
     ),
     data?.confirmation
       ? h(ConfirmationFindings, { data: data.confirmation, study })
@@ -3197,22 +3105,6 @@ function CorridorFindings() {
     { className: "research-shell", "aria-label": "Research findings" },
     h(
       "div",
-      { className: "section-heading" },
-      h(
-        "div",
-        null,
-        h("p", { className: "eyebrow" }, "MEASURED EVIDENCE"),
-        h("h2", null, "Better detection. Visible trade-offs."),
-        h(
-          "p",
-          null,
-          "A shared test set makes the comparisons meaningful. Failure cases keep them honest.",
-        ),
-      ),
-      h("span", { className: "status-tag" }, "Retrospective study"),
-    ),
-    h(
-      "div",
       { className: "stat-grid" },
       h(
         "article",
@@ -3250,11 +3142,7 @@ function CorridorFindings() {
     h(
       "article",
       { className: "card model-comparison" },
-      h(
-        "h2",
-        null,
-        "Published-architecture baseline on matching frame identities",
-      ),
+      h("h2", null, "Autoencoder results on the same test images"),
       h(
         "p",
         null,
@@ -3330,7 +3218,7 @@ function CorridorFindings() {
       h(
         "article",
         { className: "card" },
-        h("h2", null, "Compare operating points"),
+        h("h2", null, "Compare alert thresholds"),
         h(
           "label",
           { className: "metric-select" },
@@ -3393,8 +3281,8 @@ function CorridorFindings() {
       h(
         "article",
         { className: "card insight" },
-        h("p", { className: "eyebrow" }, "WHAT THE RESULTS MEAN"),
-        h("h3", null, "Improvement is not one number."),
+
+        h("h3", null, "How resolution and alert thresholds affect results"),
         h(
           "p",
           null,
@@ -3529,7 +3417,7 @@ function CorridorFindings() {
     h(
       "article",
       { className: "card error-analysis" },
-      h("h2", null, "Every test frame accounted for / 600-image control"),
+      h("h2", null, "Correct decisions and errors with 600 training images"),
       h(
         "div",
         { className: "confusion-grid" },
@@ -3756,6 +3644,160 @@ function ScoreTrace(props: { frames: ClipFrame[] }) {
   );
 }
 
+function CameraCapture({
+  onCapture,
+  busy,
+}: {
+  onCapture: (files: File[]) => Promise<void>;
+  busy: boolean;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const request = useRef(0);
+  const [active, setActive] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(
+    () => () => {
+      request.current += 1;
+      stream.current?.getTracks().forEach((track) => track.stop());
+    },
+    [],
+  );
+  function stop() {
+    request.current += 1;
+    stream.current?.getTracks().forEach((track) => track.stop());
+    stream.current = null;
+    if (video.current) video.current.srcObject = null;
+    setActive(false);
+    setStarting(false);
+  }
+  async function start() {
+    const token = ++request.current;
+    setStarting(true);
+    setError("");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia)
+        throw new Error(
+          "Camera access requires localhost or HTTPS and a supported browser.",
+        );
+      const media = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: { ideal: 1280 } },
+        audio: false,
+      });
+      if (token !== request.current) {
+        media.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      stream.current = media;
+      if (video.current) {
+        video.current.srcObject = media;
+        await video.current.play();
+      }
+      if (token !== request.current) {
+        media.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      setActive(true);
+    } catch (e) {
+      if (token === request.current) {
+        stop();
+        setError(
+          "Camera could not start. Check browser permission and camera availability. " +
+            String(e),
+        );
+      }
+    } finally {
+      if (token === request.current) setStarting(false);
+    }
+  }
+  async function capture() {
+    const source = video.current;
+    if (!source?.videoWidth) {
+      setError("Wait for the camera preview before capturing.");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = source.videoWidth;
+    canvas.height = source.videoHeight;
+    canvas.getContext("2d")?.drawImage(source, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.92),
+    );
+    if (!blob) {
+      setError("Could not capture this frame.");
+      return;
+    }
+    setError("");
+    await onCapture([
+      new File([blob], "camera-" + Date.now() + ".jpg", { type: "image/jpeg" }),
+    ]);
+  }
+  return h(
+    "section",
+    { className: "camera-capture", "aria-label": "Camera capture" },
+    h("h3", null, "Optional camera check"),
+    h(
+      "p",
+      null,
+      "Preview your camera, then capture one frame for the selected model. This is exploratory: a webcam view may differ from the training environment. It is not continuous or real-time hazard detection.",
+    ),
+    h(
+      "div",
+      { className: "demo-toolbar" },
+      h(
+        "button",
+        { disabled: active || starting, onClick: start },
+        starting ? "Requesting camera..." : "Start camera",
+      ),
+      h(
+        "button",
+        { disabled: !active || busy, onClick: capture },
+        "Capture and inspect frame",
+      ),
+      h(
+        "button",
+        { disabled: !active && !starting, onClick: stop },
+        "Stop camera",
+      ),
+    ),
+    h("video", {
+      ref: video,
+      autoPlay: true,
+      muted: true,
+      playsInline: true,
+      hidden: !active,
+      "aria-label": "Camera preview",
+    }),
+    h(
+      "p",
+      { role: "status", className: "note" },
+      active
+        ? "Camera on. Only a captured frame is sent to the local prediction API; no audio or recording is requested. Stop the camera when finished."
+        : "Camera off. Starting requires your browser permission.",
+    ),
+    error ? h("p", { role: "alert" }, error) : null,
+  );
+}
+
+interface ReplayFrame {
+  case: DemoCase;
+  prediction: FrameResult;
+  model_name: string;
+  checkpoint_sha256: string;
+}
+type Variants = Record<string, ReplayFrame>;
+const sceneNames: Record<string, string> = {
+  "robot-14900": "Person nearby",
+  "robot-15950": "Person at middle distance",
+  v15100: "Person farther away",
+  "bottle-1": "Large break",
+  "cable-1": "Bent wire",
+  "carpet-1": "Colour defect",
+};
+function sceneName(c: DemoCase) {
+  return sceneNames[c.id] || c.title;
+}
 function App() {
   const [view, setView] = useState<"inspect" | "results">("inspect");
   const [clip, setClip] = useState<ClipResult | null>(null);
@@ -3777,10 +3819,12 @@ function App() {
   }
   async function analyseClip(file: File | undefined) {
     if (!file) return;
+    setSaved(false);
     setBusy(true);
     setError("");
     setClip(null);
     setResult(null);
+    setDemoCase(null);
     setProgress("Processing clip: " + file.name);
     try {
       const fd = new FormData();
@@ -3834,6 +3878,33 @@ function App() {
   const [cfg, setCfg] = useState<Health | null>(null);
   const [liveModels, setLiveModels] = useState<LiveModel[]>([]);
   const [modelId, setModelId] = useState("");
+  const [gallery, setGallery] = useState<Variants>({});
+  const [saved, setSaved] = useState(false);
+  const [filter, setFilter] = useState("All");
+  const [reports, setReports] = useState<
+    Record<
+      string,
+      {
+        name: string;
+        dataset: string;
+        metrics: Record<string, string | number>;
+      }
+    >
+  >({});
+  const report = reports[modelId];
+  const scenes = Object.values(gallery).map((x) => x.case);
+  const group = (c: DemoCase) =>
+    c.tag === "Failure case" || c.id === "robot-6450"
+      ? "Errors & warnings"
+      : c.category;
+  const groups = [
+    "Corridors",
+    "bottle",
+    "cable",
+    "carpet",
+    "Errors & warnings",
+  ];
+  const [demoCase, setDemoCase] = useState<DemoCase | null>(null);
   const selectedModel = liveModels.find((m) => m.id === modelId);
   const canPredict = !selectedModel || selectedModel.available;
   const [result, setResult] = useState<FrameResult | null>(null);
@@ -3845,6 +3916,20 @@ function App() {
   const [showBox, setShowBox] = useState(true);
 
   useEffect(() => {
+    Promise.all(
+      ["presentation_replay", "scene_variants", "profile_results"].map(
+        async (n) => {
+          const r = await fetch("/static/" + n + ".json");
+          if (!r.ok) throw Error(n + " unavailable");
+          return r.json();
+        },
+      ),
+    )
+      .then(([base, extras, metrics]) => {
+        setGallery({ ...base.frames, ...extras });
+        setReports(metrics);
+      })
+      .catch((e) => setError(String(e)));
     fetch("/models")
       .then((r) => {
         if (!r.ok) throw new Error("Model catalogue unavailable");
@@ -3858,9 +3943,13 @@ function App() {
       .catch(() => setError("Cannot reach the API. Is the server running?"));
   }, []);
 
-  async function analyse(fileList: FileList | File[] | null) {
+  async function analyse(
+    fileList: FileList | File[] | null,
+    requestedModel = modelId,
+  ) {
     const files = Array.from(fileList || []);
-    if (!files.length || !canPredict) return;
+    if (!files.length) return;
+    setSaved(false);
     setBusy(true);
     setError("");
     setClip(null);
@@ -3869,10 +3958,29 @@ function App() {
       setProgress(
         "Frame " + (i + 1) + " of " + files.length + ": " + files[i].name,
       );
-      const fd = new FormData();
-      fd.append("file", files[i]);
-      if (modelId) fd.append("model_id", modelId);
       try {
+        const digest = Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest("SHA-256", await files[i].arrayBuffer()),
+          ),
+        )
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        const known = scenes.find((item) => item.sha256 === digest) || null;
+        const target =
+          known && !known.compatible_models.includes(requestedModel)
+            ? known.model_id
+            : requestedModel;
+        const profile = liveModels.find((item) => item.id === target);
+        if (target && (!profile || !profile.available))
+          throw new Error(
+            "The matching model is unavailable. No substitute was used.",
+          );
+        setModelId(target);
+        setDemoCase(known);
+        const fd = new FormData();
+        fd.append("file", files[i]);
+        if (target) fd.append("model_id", target);
         const resp = await fetch("/predict", { method: "POST", body: fd });
         if (!resp.ok) {
           const body = await resp
@@ -3903,20 +4011,46 @@ function App() {
     setProgress("");
   }
 
-  async function example(file: string) {
+  async function example(file: string, targetModel = modelId) {
+    setSaved(false);
     setBusy(true);
     setError("");
     try {
       const response = await fetch("/static/images/" + file);
       if (!response.ok) throw new Error("Example image unavailable");
-      await analyse([
-        new File([await response.blob()], file, { type: "image/jpeg" }),
-      ]);
+      const blob = await response.blob();
+      await analyse([new File([blob], file, { type: blob.type })], targetModel);
     } catch (e) {
       setError(String(e));
     } finally {
       setBusy(false);
     }
+  }
+  const uploading = filter === "Upload photo";
+  function selectSection(section: string) {
+    setFilter(section);
+    setResult(null);
+    setDemoCase(null);
+    setSaved(false);
+    setClip(null);
+    setHistory([]);
+    setError("");
+    setModelId("");
+  }
+  function chooseDemo(item: DemoCase) {
+    const target = item.model_id;
+    setModelId(target);
+    setDemoCase(item);
+    setHistory([]);
+    setError("");
+    setClip(null);
+    setSaved(true);
+    setResult(gallery[item.id].prediction);
+    requestAnimationFrame(() =>
+      document
+        .getElementById("inspection-stage")
+        ?.scrollIntoView({ behavior: "smooth" }),
+    );
   }
   const q = result && result.quality;
   return h(
@@ -3925,21 +4059,7 @@ function App() {
     h(
       "header",
       null,
-      h("p", { className: "eyebrow" }, "ROBOT VISION / RESEARCH WORKSPACE"),
-      h("h1", null, "See the anomaly. Understand the decision."),
-      h(
-        "p",
-        null,
-        cfg
-          ? "Detector: " +
-              (selectedModel?.name || cfg.detector) +
-              (cfg.mock
-                ? " (MOCK: scores are fake, for testing only)"
-                : selectedModel
-                  ? " (selected comparison profile)"
-                  : " (PatchCore, WideResNet-50)")
-          : "Connecting...",
-      ),
+      h("h1", null, "Visual Anomaly Detection for Robotic Perception"),
     ),
     h(
       "nav",
@@ -3964,31 +4084,86 @@ function App() {
       ),
     ),
     view === "results" ? h(Findings) : null,
-    h(
-      "div",
-      { className: "intro-strip", hidden: view !== "inspect" },
-      h(
-        "p",
-        null,
-        selectedModel
-          ? "Choose an example or upload an image from the selected dataset. This model highlights unusual regions and compares its score with a threshold calibrated on normal validation images. Anomaly flags are image-level decisions, not robot commands."
-          : "Start with one of the four examples below. The model compares the camera image with learned normal corridor appearance, highlights unusual regions and recommends Normal, Caution or Halt. It does not recognise object names or control a real robot.",
-      ),
-      h(
-        "span",
-        { className: "status-tag" },
-        cfg?.mock
-          ? "MOCK / synthetic predictions"
-          : selectedModel?.name || cfg?.profile?.name || "Connecting to model",
-      ),
-    ),
+    view === "inspect"
+      ? h(
+          "section",
+          { className: "scene-library", id: "scenes" },
+          h(
+            "div",
+            { className: "demo-toolbar" },
+            ["All", ...groups].map((g) =>
+              h(
+                "button",
+                {
+                  key: g,
+                  className: filter === g ? "active" : "",
+                  "aria-pressed": filter === g,
+                  disabled: busy,
+                  onClick: () => selectSection(g),
+                },
+                g +
+                  " (" +
+                  scenes.filter((c) => g === "All" || group(c) === g).length +
+                  ")",
+              ),
+            ),
+            h(
+              "button",
+              {
+                disabled: busy,
+                className: uploading ? "active" : "",
+                "aria-pressed": uploading,
+                onClick: () => selectSection("Upload photo"),
+              },
+              "Upload photo",
+            ),
+          ),
+          groups
+            .filter((g) => filter === "All" || filter === g)
+            .map((g) =>
+              h(
+                "section",
+                { key: g },
+                h("h2", null, g),
+                h(
+                  "div",
+                  { className: "scenario-grid" },
+                  scenes
+                    .filter((c) => group(c) === g)
+                    .sort(
+                      (a, b) =>
+                        Number(b.annotation === 7) - Number(a.annotation === 7),
+                    )
+                    .map((c) =>
+                      h(
+                        "button",
+                        {
+                          className: "scenario-tile",
+                          key: c.id,
+                          disabled: busy,
+                          onClick: () => chooseDemo(c),
+                        },
+                        h("img", { src: "/static/images/" + c.file, alt: "" }),
+                        h("strong", null, sceneName(c)),
+                        h("small", null, "Saved / " + c.verified?.final_state),
+                      ),
+                    ),
+                ),
+              ),
+            ),
+        )
+      : null,
     h(
       "main",
-      { hidden: view !== "inspect" },
+      {
+        hidden: view !== "inspect" || (!uploading && !demoCase && !error),
+        id: "inspection-stage",
+        className: "inspection-layout",
+      },
       h(
         "section",
-        { className: "card live-model-picker" },
-        h("h2", null, "Choose the dataset and model before uploading"),
+        { className: "card live-model-picker", hidden: !uploading },
+        h("h2", null, "Model and upload"),
         h(
           "label",
           null,
@@ -3999,7 +4174,11 @@ function App() {
               value: modelId,
               disabled: busy,
               onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
-                setModelId(e.target.value);
+                const nextModel = e.target.value;
+                setSaved(false);
+                setModelId(nextModel);
+                if (demoCase && !demoCase.compatible_models.includes(nextModel))
+                  setDemoCase(null);
                 setResult(null);
                 setClip(null);
                 setHistory([]);
@@ -4035,23 +4214,21 @@ function App() {
           ),
         ),
         h(
-          "p",
-          null,
-          selectedModel?.note ||
-            "The deployed robot model supports images and short clips, with Normal / Caution / Halt recommendations.",
+          "button",
+          { disabled: busy, onClick: () => selectSection("All") },
+          "Back to scenes",
         ),
-        h(
-          "p",
-          { className: "note" },
-          "Each profile has its own verified weights, preprocessing and normal-validation threshold. Raw scores are not comparable across models. Choose the correct category yourself; the system does not automatically recognise dataset membership.",
-        ),
-        selectedModel
-          ? h(
-              "p",
-              { className: "note" },
-              "Comparison profiles give image-level Normal / Anomaly decisions, not robot-control commands. Temporal and camera-warning limits are not transferred between models.",
-            )
-          : null,
+        h("input", {
+          "aria-label": "Upload images",
+          type: "file",
+          accept: "image/*",
+          multiple: true,
+          disabled: busy,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+            analyse(e.target.files);
+            e.target.value = "";
+          },
+        }),
         !canPredict
           ? h(
               "p",
@@ -4059,58 +4236,75 @@ function App() {
               "This profile's weights are missing on this machine. Upload is disabled; no substitute model will be used.",
             )
           : null,
-        h(
-          "p",
-          { className: "note" },
-          "Autoencoder, CLIP and matched-v3.1 comparisons remain recorded research results; they are not selectable live predictors.",
-        ),
       ),
-      cfg?.profile && !selectedModel
-        ? h(
-            "div",
-            { className: "callout" },
-            h(
-              "strong",
-              null,
-              `${cfg.profile.image_size}px input | ${cfg.mock ? "Synthetic model" : cfg.profile.checkpoint_verified ? "Checkpoint verified" : "Checkpoint identity not pinned"}`,
-            ),
-            h("p", null, cfg.profile.note),
-          )
-        : null,
       h(
         "div",
         { className: "card" },
-        h("h2", null, "Camera frame and anomaly heatmap"),
-        h(
-          "div",
-          { className: "example-grid" },
-          (selectedModel?.examples || cfg?.examples || []).map(
-            ([file, label, description]) =>
+        h("h2", null, "Image and heatmap"),
+        result
+          ? h("img", {
+              className: "source-preview",
+              alt: "Original model input",
+              src: "data:image/png;base64," + result.crop_png,
+            })
+          : null,
+        demoCase
+          ? h(
+              "div",
+              { className: "selected-scene" },
               h(
-                "button",
-                {
-                  key: file,
-                  disabled: busy || !canPredict,
-                  className: "example-button",
-                  onClick: () => example(file),
-                },
-                h("img", {
-                  src: "/static/images/" + file,
-                  alt: label,
-                  loading: "lazy",
-                }),
-                h("strong", null, label),
-                h("small", null, description),
+                "p",
+                { className: "eyebrow" },
+                demoCase.category + " / TEST IMAGE",
               ),
-          ),
-        ),
-        h(
-          "p",
-          { className: "note" },
-          selectedModel?.dataset === "industrial"
-            ? "MVTec AD examples / CC BY-NC-SA 4.0. The heatmap is aligned to the evaluated centre crop. Examples illustrate behaviour, not accuracy."
-            : "Click an example to run inference, or upload your own image. These selected examples illustrate behaviour, not accuracy. Dataset: Hazards&Robots / CC BY 4.0.",
-        ),
+              h("a", { href: "#scenes" }, "Back to scenes"),
+              h("h3", null, sceneName(demoCase)),
+              h("p", null, demoCase.source_id),
+              h(
+                "div",
+                { className: "demo-toolbar" },
+                h(
+                  "button",
+                  {
+                    disabled: busy || !canPredict,
+                    onClick: () => example(demoCase.file),
+                  },
+                  "Run with selected model",
+                ),
+                h(
+                  "a",
+                  {
+                    href: "/static/images/" + demoCase.file,
+                    download: demoCase.upload_name,
+                  },
+                  "Download this test image",
+                ),
+              ),
+              h(
+                "details",
+                null,
+                h("summary", null, "Image origin and test split"),
+                h(
+                  "p",
+                  null,
+                  demoCase.source_id +
+                    " / ground truth: " +
+                    demoCase.truth +
+                    " ? " +
+                    demoCase.license,
+                ),
+                h(
+                  "a",
+                  {
+                    href: demoCase.source,
+                    target: "_blank",
+                    rel: "noreferrer",
+                  },
+                  "Dataset source",
+                ),
+              ),
+            )
+          : null,
         result
           ? h(HeatCanvas, {
               result: result,
@@ -4120,26 +4314,17 @@ function App() {
           : h(
               "div",
               { className: "empty" },
-              "No frame yet. Choose one or more images below.",
+              "Choose a scene above to see its heatmap and decision, or upload a test image below.",
             ),
-        h(
-          "div",
-          { className: "row" },
-          h("input", {
-            "aria-label": "Upload images",
-            type: "file",
-            accept: "image/*",
-            multiple: true,
-            disabled: busy || !canPredict,
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-              analyse(e.target.files);
-              e.target.value = "";
-            },
-          }),
-        ),
+        view === "inspect" && uploading
+          ? h(CameraCapture, {
+              busy: busy || !canPredict,
+              onCapture: (files: File[]) => analyse(files),
+            })
+          : null,
         h(
           "details",
-          { className: "clip-controls", hidden: !!modelId },
+          { className: "clip-controls", hidden: !uploading || !!modelId },
           h("summary", null, "Analyse a video clip"),
           h(
             "p",
@@ -4306,8 +4491,9 @@ function App() {
         h(
           "div",
           { className: "note" },
-          "The frame and heatmap use the same full-frame view. Region boxes are a heuristic: " +
-            "this dataset has no pixel masks, so localisation is not validated.",
+          selectedModel?.dataset === "industrial"
+            ? "Industrial images use the model's evaluated centre crop. Region boxes are illustrative; mask-based localisation measurements are in Research findings."
+            : "Robot images use the full-frame view. Region boxes are illustrative; no robot pixel masks are available to validate localisation.",
         ),
       ),
       h(
@@ -4316,14 +4502,81 @@ function App() {
         h(
           "div",
           { className: "card" },
-          h("h2", null, "Decision recommendation"),
+          h(
+            "h2",
+            null,
+            saved
+              ? "Recorded prediction"
+              : cfg?.mock
+                ? "Synthetic prediction"
+                : "Fresh prediction",
+          ),
+          report && result
+            ? h(
+                "div",
+                null,
+                h("strong", null, report.name),
+                h("p", null, report.dataset),
+              )
+            : null,
+          demoCase
+            ? h(
+                "p",
+                { className: "truth-label" },
+                "Dataset ground truth: " + demoCase.truth,
+              )
+            : null,
           h(StateCard, { result: result }),
+          result && demoCase
+            ? h(
+                "div",
+                { className: "decision-explanation", "aria-live": "polite" },
+                h("strong", null, "What happened?"),
+                h(
+                  "p",
+                  null,
+                  demoCase.truth === "Normal"
+                    ? result.state === "HALT"
+                      ? "False alarm: the model flagged a labelled normal image."
+                      : result.final_state === "CAUTION"
+                        ? "A labelled normal image received a Caution warning. Inspect the score and camera checks below."
+                        : "The model did not flag this labelled normal image."
+                    : result.state === "HALT"
+                      ? "The labelled anomaly was detected. Inspect the heatmap before claiming correct localisation."
+                      : "The labelled anomaly did not reach the anomaly threshold. A Caution warning, if present, is not proof of correct hazard identification.",
+                ),
+                h(
+                  "p",
+                  { className: "note" },
+                  result.quality.flags.length && !result.decision_kind
+                    ? "Camera warning: " +
+                        result.quality.flags.join(", ") +
+                        ". This is separate from anomaly recognition."
+                    : "Scene names are annotations, not labels predicted by the model.",
+                ),
+              )
+            : null,
           h(
             "p",
             { className: "note" },
             "A recommendation for inspection, not a command sent to a robot. A low score can still miss a real hazard.",
           ),
           result ? h(Gauge, { result: result }) : null,
+          report && result
+            ? h(
+                "section",
+                { className: "study-context" },
+                h("strong", null, "Full test set / anomaly threshold"),
+                h(
+                  "div",
+                  { className: "kv" },
+                  Object.entries(report.metrics).flatMap(([k, v]) => [
+                    h("span", { key: k }, k),
+                    h("b", { key: k + "v" }, v),
+                  ]),
+                ),
+              )
+            : null,
           result?.decision_kind
             ? h(
                 "div",
