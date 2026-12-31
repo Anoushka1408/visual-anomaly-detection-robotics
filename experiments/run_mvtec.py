@@ -659,7 +659,7 @@ def pooling_review(archive, output, cache_root):
                         **binary_metrics(test.label, values, policies[name]),
                     )
                 )
-            for split, (part, base, candidate) in splits.items():
+            for part, base, candidate in splits.values():
                 saved.append(
                     part[["split", "image_sha256", "label"]].assign(
                         category=category,

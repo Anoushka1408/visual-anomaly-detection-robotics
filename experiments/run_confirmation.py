@@ -865,9 +865,9 @@ def make_bundle(destination, downloads):
         )
         evaluation = pd.read_csv(io.BytesIO(growth.read("evaluation/manifest.csv")))
         original_protocol = json.loads(evidence.read("training_growth/protocol.json"))
-        for frame, archive_name, hash_key in (
-            (train, "project/training/training_expansion.csv", "training_sha256"),
-            (evaluation, "evaluation/manifest.csv", "evaluation_sha256"),
+        for archive_name, hash_key in (
+            ("project/training/training_expansion.csv", "training_sha256"),
+            ("evaluation/manifest.csv", "evaluation_sha256"),
         ):
             if (
                 hashlib.sha256(growth.read(archive_name)).hexdigest()

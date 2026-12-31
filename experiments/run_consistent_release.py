@@ -38,7 +38,7 @@ def plan(metadata):
         if frame.isna().any().any():
             raise ValueError("Unmatched labels and environments")
         groups = []
-        for (env, label), group in frame.groupby(["env", "label"]):
+        for (_, label), group in frame.groupby(["env", "label"]):
             group = group.sort_values("frame_id")
             count = (
                 200
