@@ -53,29 +53,11 @@ interface ClipOptions {
   frame_step: number;
   max_frames: number;
 }
-interface Health {
-  detector: string;
-  mock: boolean;
-  examples?: string[][];
-  profile?: {
-    name: string;
-    image_size: number;
-    checkpoint_verified: boolean;
-    note: string;
-  };
-}
 interface LiveModel {
   id: string;
   name: string;
   dataset: string;
-  kind: string;
   available: boolean;
-  threshold: number;
-  image_size: number;
-  crop_size: number | null;
-  examples: string[][];
-  note: string;
-  mock: boolean;
 }
 interface DemoCase {
   annotation: number;
@@ -83,25 +65,15 @@ interface DemoCase {
   file: string;
   upload_name: string;
   title: string;
-  group: string;
   category: string;
   tag: string;
   model_id: string;
   compatible_models: string[];
   truth: string;
-  split: string;
   sha256: string;
   source_id: string;
-  explanation: string;
   license: string;
   source: string;
-  verified?: {
-    score: number;
-    raw_state: string;
-    final_state: string;
-    model_id: string;
-    quality_flags: string[];
-  };
 }
 interface RecentFrame {
   name: string;
@@ -242,6 +214,11 @@ function Gauge(props: { result: FrameResult }) {
   );
 }
 
+function sceneState(r: FrameResult) {
+  if (r.final_state === "HALT") return "Anomalous";
+  return r.final_state === "CAUTION" ? "Caution" : "Normal";
+}
+
 function StateCard(props: { result: FrameResult | null }) {
   const r = props.result;
   if (!r)
@@ -254,8 +231,24 @@ function StateCard(props: { result: FrameResult | null }) {
   return h(
     "div",
     { className: "badge " + r.final_state },
-    h("div", { className: "big" }, r.decision_label || r.final_state),
-    h("div", { className: "cmd" }, r.command),
+    h(
+      "div",
+      { className: "big" },
+      r.final_state === "HALT" && !r.decision_kind
+        ? "ANOMALOUS"
+        : r.decision_label || r.final_state,
+    ),
+    h(
+      "div",
+      { className: "cmd" },
+      r.decision_kind
+        ? r.command
+        : r.final_state === "HALT"
+          ? "HALT - Stop and check the scene"
+          : r.final_state === "CAUTION"
+            ? "Check the scene and camera"
+            : "No warning triggered",
+    ),
     r.reason ? h("div", { className: "why" }, r.reason) : null,
     r.final_state !== r.state
       ? h("div", { className: "why" }, "Score alone says " + r.state)
@@ -1656,7 +1649,7 @@ function ResearchScenes() {
     h(
       "p",
       { className: "note" },
-      "These are recorded, checksum-verified predictions reproduced from the measured 512px checkpoint. ANOMALY is the binary decision used in the charts, not a physical robot command. No camera-quality override or temporal persistence is applied here.",
+      "These saved decisions use the 512 px model score alone. Camera warnings and video smoothing are excluded.",
     ),
     h(
       "details",
@@ -2186,7 +2179,7 @@ function MatchedRelease(props: { data: V3Study }) {
       h(
         "p",
         { className: "note" },
-        "These are verified saved predictions. This export contains fit receipts and scores, not the trained checkpoint files; the live robot demo has not switched models.",
+        "These results use a separate research model. Live inspection uses the original corridor release.",
       ),
     ),
   );
@@ -2785,11 +2778,11 @@ function ResultsOverview({ data }: { data: ConfirmationData }) {
   return h(
     "section",
     { className: "card results-overview", "aria-label": "Results at a glance" },
-    h("h2", null, "What did we achieve?"),
+    h("h2", null, "Key findings"),
     h(
       "p",
       null,
-      "PatchCore learned from images of clear corridors. With more training examples, it detected more hazards but also raised more false alarms.",
+      "Learning from more clear corridors helped PatchCore find more hazards. It also raised more false alarms.",
     ),
     h(
       "div",
@@ -2797,14 +2790,14 @@ function ResultsOverview({ data }: { data: ConfirmationData }) {
       h(
         "div",
         null,
-        h("h3", null, "Training with more normal images"),
+        h("h3", null, "Corridor training size"),
         compare("Hazards detected (recall)", "recall"),
-        compare("Normal images flagged by mistake", "false_positive_rate"),
-        compare("F1 score (balances precision and recall)", "f1"),
+        compare("False alarm rate", "false_positive_rate"),
+        compare("F1 score", "f1"),
         h(
           "p",
           { className: "note" },
-          "Each bar shows the average of three runs on the same 17,971 corridor images. Both models stored the same number of visual patterns (6,144).",
+          "Three runs on the same 17,971 test images. Both models stored 6,144 visual patterns.",
         ),
       ),
       h(
@@ -2814,7 +2807,7 @@ function ResultsOverview({ data }: { data: ConfirmationData }) {
         h(
           "h3",
           null,
-          `${data.temporal.raw.false_halt_episodes} to ${data.temporal.candidate.false_halt_episodes} unnecessary stops`,
+          `${data.temporal.raw.false_halt_episodes} to ${data.temporal.candidate.false_halt_episodes} false stop alerts`,
         ),
         h(
           "p",
@@ -2824,14 +2817,14 @@ function ResultsOverview({ data }: { data: ConfirmationData }) {
         h(
           "p",
           { className: "note" },
-          "One false stop can last several frames. We counted each continuous period once across 18 previously studied video segments.",
+          "Each continuous false alert counted once across 18 video segments.",
         ),
 
-        h("h3", null, "Where detection remains difficult"),
+        h("h3", null, "Small carpet defects"),
         h(
           "p",
           null,
-          "In carpet images, the model flagged 33 of 34 small defects. Its strongest signal landed inside the marked defect in only 22 cases. A correct warning can still point to the wrong place.",
+          "The model flagged 33 of 34 images with small defects. In only 22 did the heatmap peak fall inside the defect.",
         ),
       ),
     ),
@@ -3773,8 +3766,8 @@ function CameraCapture({
       "p",
       { role: "status", className: "note" },
       active
-        ? "Camera on. Only a captured frame is sent to the local prediction API; no audio or recording is requested. Stop the camera when finished."
-        : "Camera off. Starting requires your browser permission.",
+        ? "Camera on. Only the still image you capture is sent for analysis."
+        : "Camera off. Allow camera access to capture a still image.",
     ),
     error ? h("p", { role: "alert" }, error) : null,
   );
@@ -3783,8 +3776,6 @@ function CameraCapture({
 interface ReplayFrame {
   case: DemoCase;
   prediction: FrameResult;
-  model_name: string;
-  checkpoint_sha256: string;
 }
 type Variants = Record<string, ReplayFrame>;
 const sceneNames: Record<string, string> = {
@@ -3796,7 +3787,7 @@ const sceneNames: Record<string, string> = {
   "carpet-1": "Colour defect",
 };
 function sceneName(c: DemoCase) {
-  return sceneNames[c.id] || c.title;
+  return sceneNames[c.id] || c.title.replace(/ \/ (\d+)$/, " #$1");
 }
 function App() {
   const [view, setView] = useState<"inspect" | "results">("inspect");
@@ -3875,7 +3866,7 @@ function App() {
       }),
     );
   }
-  const [cfg, setCfg] = useState<Health | null>(null);
+  const [mock, setMock] = useState(false);
   const [liveModels, setLiveModels] = useState<LiveModel[]>([]);
   const [modelId, setModelId] = useState("");
   const [gallery, setGallery] = useState<Variants>({});
@@ -3893,6 +3884,16 @@ function App() {
   >({});
   const report = reports[modelId];
   const scenes = Object.values(gallery).map((x) => x.case);
+  const [stateFilter, setStateFilter] = useState("");
+  const displayed = scenes.filter(
+    (c) => !stateFilter || sceneState(gallery[c.id].prediction) === stateFilter,
+  );
+  function sceneOrder(c: DemoCase) {
+    if (c.id === "robot-16225") return 0;
+    if (gallery[c.id].prediction.final_state === "CAUTION") return 1;
+    if (c.annotation === 7) return 2;
+    return c.truth === "Normal" ? 3 : 4;
+  }
   const group = (c: DemoCase) =>
     c.tag === "Failure case" || c.id === "robot-6450"
       ? "Errors & warnings"
@@ -3935,18 +3936,14 @@ function App() {
         if (!r.ok) throw new Error("Model catalogue unavailable");
         return r.json();
       })
-      .then((data) => setLiveModels(data.models))
+      .then((data) => {
+        setLiveModels(data.models);
+        setMock(data.mock);
+      })
       .catch((e) => setError(String(e)));
-    fetch("/health")
-      .then((r) => r.json())
-      .then(setCfg)
-      .catch(() => setError("Cannot reach the API. Is the server running?"));
   }, []);
 
-  async function analyse(
-    fileList: FileList | File[] | null,
-    requestedModel = modelId,
-  ) {
+  async function analyse(fileList: FileList | File[] | null) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
     setSaved(false);
@@ -3968,9 +3965,9 @@ function App() {
           .join("");
         const known = scenes.find((item) => item.sha256 === digest) || null;
         const target =
-          known && !known.compatible_models.includes(requestedModel)
+          known && !known.compatible_models.includes(modelId)
             ? known.model_id
-            : requestedModel;
+            : modelId;
         const profile = liveModels.find((item) => item.id === target);
         if (target && (!profile || !profile.available))
           throw new Error(
@@ -4011,7 +4008,7 @@ function App() {
     setProgress("");
   }
 
-  async function example(file: string, targetModel = modelId) {
+  async function example(file: string) {
     setSaved(false);
     setBusy(true);
     setError("");
@@ -4019,7 +4016,7 @@ function App() {
       const response = await fetch("/static/images/" + file);
       if (!response.ok) throw new Error("Example image unavailable");
       const blob = await response.blob();
-      await analyse([new File([blob], file, { type: blob.type })], targetModel);
+      await analyse([new File([blob], file, { type: blob.type })]);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -4027,7 +4024,8 @@ function App() {
     }
   }
   const uploading = filter === "Upload photo";
-  function selectSection(section: string) {
+  function selectSection(section: string, state = "") {
+    setStateFilter(state);
     setFilter(section);
     setResult(null);
     setDemoCase(null);
@@ -4101,7 +4099,8 @@ function App() {
                   disabled: busy,
                   onClick: () => selectSection(g),
                 },
-                g +
+                g.charAt(0).toUpperCase() +
+                  g.slice(1) +
                   " (" +
                   scenes.filter((c) => g === "All" || group(c) === g).length +
                   ")",
@@ -4117,35 +4116,71 @@ function App() {
               },
               "Upload photo",
             ),
+            !uploading &&
+              h(
+                "select",
+                {
+                  "aria-label": "Filter by prediction",
+                  value: stateFilter,
+                  disabled: busy,
+                  onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+                    selectSection(filter, e.target.value),
+                },
+                h("option", { value: "" }, "All predictions"),
+                ["Normal", "Caution", "Anomalous"].map((label) => {
+                  const count = scenes.filter(
+                    (c) =>
+                      (filter === "All" || group(c) === filter) &&
+                      sceneState(gallery[c.id].prediction) === label,
+                  ).length;
+                  return h(
+                    "option",
+                    { key: label, value: label, disabled: count === 0 },
+                    label + " (" + count + ")",
+                  );
+                }),
+              ),
           ),
           groups
-            .filter((g) => filter === "All" || filter === g)
+            .filter(
+              (g) =>
+                (filter === "All" || filter === g) &&
+                displayed.some((c) => group(c) === g),
+            )
             .map((g) =>
               h(
                 "section",
                 { key: g },
-                h("h2", null, g),
+                h("h2", null, g.charAt(0).toUpperCase() + g.slice(1)),
                 h(
                   "div",
                   { className: "scenario-grid" },
-                  scenes
+                  displayed
                     .filter((c) => group(c) === g)
-                    .sort(
-                      (a, b) =>
-                        Number(b.annotation === 7) - Number(a.annotation === 7),
-                    )
+                    .sort((a, b) => sceneOrder(a) - sceneOrder(b))
                     .map((c) =>
                       h(
                         "button",
                         {
                           className: "scenario-tile",
+                          "aria-pressed": demoCase?.id === c.id,
                           key: c.id,
                           disabled: busy,
                           onClick: () => chooseDemo(c),
                         },
                         h("img", { src: "/static/images/" + c.file, alt: "" }),
                         h("strong", null, sceneName(c)),
-                        h("small", null, "Saved / " + c.verified?.final_state),
+                        h(
+                          "small",
+                          {
+                            "data-state": gallery[c.id].prediction.final_state,
+                          },
+                          sceneState(gallery[c.id].prediction).toUpperCase() +
+                            (c.category === "Corridors" &&
+                            gallery[c.id].prediction.final_state === "HALT"
+                              ? " / HALT"
+                              : ""),
+                        ),
                       ),
                     ),
                 ),
@@ -4164,6 +4199,13 @@ function App() {
         "section",
         { className: "card live-model-picker", hidden: !uploading },
         h("h2", null, "Model and upload"),
+        h(
+          "p",
+          { className: "note" },
+          mock
+            ? "Demo mode. New uploads use simulated predictions."
+            : "Use a corridor model for robot images or choose the matching product for industrial inspection.",
+        ),
         h(
           "label",
           null,
@@ -4188,7 +4230,7 @@ function App() {
             h(
               "option",
               { value: "" },
-              "Robot Corridors v1 / deployed PatchCore 512px / 2,400 normals",
+              "Corridors / PatchCore 512 px / 2,400 training images",
             ),
             ["robot", "industrial"].map((domain) =>
               h(
@@ -4197,8 +4239,8 @@ function App() {
                   key: domain,
                   label:
                     domain === "robot"
-                      ? "Robot image comparators"
-                      : "Industrial category models",
+                      ? "Other corridor models"
+                      : "Industrial inspection",
                 },
                 liveModels
                   .filter((m) => m.dataset === domain)
@@ -4233,33 +4275,21 @@ function App() {
           ? h(
               "p",
               { role: "alert" },
-              "This profile's weights are missing on this machine. Upload is disabled; no substitute model will be used.",
+              "This model is unavailable. Select an installed model to upload an image.",
             )
           : null,
       ),
       h(
         "div",
         { className: "card" },
-        h("h2", null, "Image and heatmap"),
-        result
-          ? h("img", {
-              className: "source-preview",
-              alt: "Original model input",
-              src: "data:image/png;base64," + result.crop_png,
-            })
-          : null,
         demoCase
           ? h(
               "div",
-              { className: "selected-scene" },
-              h(
-                "p",
-                { className: "eyebrow" },
-                demoCase.category + " / TEST IMAGE",
-              ),
-              h("a", { href: "#scenes" }, "Back to scenes"),
-              h("h3", null, sceneName(demoCase)),
-              h("p", null, demoCase.source_id),
+              {
+                className: "selected-scene",
+                "aria-label": sceneName(demoCase),
+              },
+
               h(
                 "div",
                 { className: "demo-toolbar" },
@@ -4288,9 +4318,9 @@ function App() {
                   "p",
                   null,
                   demoCase.source_id +
-                    " / ground truth: " +
+                    " / label: " +
                     demoCase.truth +
-                    " ? " +
+                    " / " +
                     demoCase.license,
                 ),
                 h(
@@ -4306,16 +4336,26 @@ function App() {
             )
           : null,
         result
-          ? h(HeatCanvas, {
-              result: result,
-              opacity: opacity,
-              showBox: showBox,
-            })
-          : h(
+          ? h(
               "div",
-              { className: "empty" },
-              "Choose a scene above to see its heatmap and decision, or upload a test image below.",
-            ),
+              { className: "image-pair" },
+              h(
+                "figure",
+                null,
+                h("figcaption", null, "Model input"),
+                h("img", {
+                  alt: "Original model input",
+                  src: "data:image/png;base64," + result.crop_png,
+                }),
+              ),
+              h(
+                "figure",
+                null,
+                h("figcaption", null, "Anomaly heatmap"),
+                h(HeatCanvas, { result, opacity, showBox }),
+              ),
+            )
+          : null,
         view === "inspect" && uploading
           ? h(CameraCapture, {
               busy: busy || !canPredict,
@@ -4460,7 +4500,7 @@ function App() {
           : null,
         h(
           "div",
-          { className: "row" },
+          { className: "row", hidden: !result },
           h(
             "label",
             null,
@@ -4491,9 +4531,9 @@ function App() {
         h(
           "div",
           { className: "note" },
-          selectedModel?.dataset === "industrial"
-            ? "Industrial images use the model's evaluated centre crop. Region boxes are illustrative; mask-based localisation measurements are in Research findings."
-            : "Robot images use the full-frame view. Region boxes are illustrative; no robot pixel masks are available to validate localisation.",
+          result
+            ? "Warmer colours show larger differences from normal. The box estimates the affected area."
+            : null,
         ),
       ),
       h(
@@ -4507,7 +4547,7 @@ function App() {
             null,
             saved
               ? "Recorded prediction"
-              : cfg?.mock
+              : mock
                 ? "Synthetic prediction"
                 : "Fresh prediction",
           ),
@@ -4517,13 +4557,25 @@ function App() {
                 null,
                 h("strong", null, report.name),
                 h("p", null, report.dataset),
+                h(
+                  "details",
+                  null,
+                  h("summary", null, "How this model works"),
+                  h(
+                    "p",
+                    null,
+                    modelId.startsWith("robot_dino")
+                      ? "DINOv2 describes each region using visual features. Regions unlike normal examples raise the score."
+                      : "PatchCore compares small regions with stored examples of normal appearance. Unfamiliar regions raise the score.",
+                  ),
+                ),
               )
             : null,
           demoCase
             ? h(
                 "p",
                 { className: "truth-label" },
-                "Dataset ground truth: " + demoCase.truth,
+                "Dataset label: " + demoCase.truth,
               )
             : null,
           h(StateCard, { result: result }),
@@ -4531,19 +4583,19 @@ function App() {
             ? h(
                 "div",
                 { className: "decision-explanation", "aria-live": "polite" },
-                h("strong", null, "What happened?"),
+
                 h(
                   "p",
                   null,
                   demoCase.truth === "Normal"
                     ? result.state === "HALT"
-                      ? "False alarm: the model flagged a labelled normal image."
+                      ? "False alarm. The model flagged a normal image."
                       : result.final_state === "CAUTION"
-                        ? "A labelled normal image received a Caution warning. Inspect the score and camera checks below."
-                        : "The model did not flag this labelled normal image."
+                        ? "The scene is normal, but the system raised a warning."
+                        : "Correct. The model recognised a normal scene."
                     : result.state === "HALT"
-                      ? "The labelled anomaly was detected. Inspect the heatmap before claiming correct localisation."
-                      : "The labelled anomaly did not reach the anomaly threshold. A Caution warning, if present, is not proof of correct hazard identification.",
+                      ? "Anomaly detected. Check where the heatmap is strongest."
+                      : "Missed anomaly. The score stayed below the detection threshold.",
                 ),
                 h(
                   "p",
@@ -4551,122 +4603,154 @@ function App() {
                   result.quality.flags.length && !result.decision_kind
                     ? "Camera warning: " +
                         result.quality.flags.join(", ") +
-                        ". This is separate from anomaly recognition."
-                    : "Scene names are annotations, not labels predicted by the model.",
+                        ". This warning comes from image quality."
+                    : "Scene names come from the dataset or a reviewer.",
                 ),
               )
             : null,
-          h(
-            "p",
-            { className: "note" },
-            "A recommendation for inspection, not a command sent to a robot. A low score can still miss a real hazard.",
-          ),
+          result && !result.decision_kind
+            ? h(
+                "p",
+                { className: "note" },
+                "Recommendations only. No robot is connected.",
+              )
+            : null,
           result ? h(Gauge, { result: result }) : null,
-          report && result
-            ? h(
+        ),
+        result
+          ? h(
+              "div",
+              { className: "inspection-details" },
+              h(
                 "section",
-                { className: "study-context" },
-                h("strong", null, "Full test set / anomaly threshold"),
-                h(
-                  "div",
-                  { className: "kv" },
-                  Object.entries(report.metrics).flatMap(([k, v]) => [
-                    h("span", { key: k }, k),
-                    h("b", { key: k + "v" }, v),
-                  ]),
-                ),
-              )
-            : null,
-          result?.decision_kind
-            ? h(
+                { className: "card" },
+                h("h2", null, "Frame details"),
+                result?.decision_kind
+                  ? h(
+                      "div",
+                      { className: "kv" },
+                      h("span", null, "Raw anomaly score"),
+                      h("span", null, result.score.toFixed(6)),
+                      h("span", null, "Calibrated threshold"),
+                      h("span", null, result.thresholds.halt.toFixed(6)),
+                      h("span", null, "Model"),
+                      h("span", null, result.model_name),
+                      h("span", null, "Checkpoint"),
+                      h(
+                        "span",
+                        null,
+                        result.checkpoint_verified
+                          ? "Verified"
+                          : "Synthetic mock",
+                      ),
+                      h("span", null, "Prediction time"),
+                      h("span", null, `${Math.round(result.latency_ms)} ms`),
+                    )
+                  : result
+                    ? h(
+                        "div",
+                        { className: "kv" },
+                        h("span", null, "Raw anomaly score"),
+                        h("span", null, result.score.toFixed(2)),
+                        h("span", null, "Raw score state"),
+                        h("span", null, result.state),
+                        h("span", null, "Smoothed score"),
+                        h("span", null, result.temporal_score.toFixed(2)),
+                        h("span", null, "Smoothed score state"),
+                        h("span", null, result.temporal_state),
+                        h("span", null, "FSM state"),
+                        h("span", null, result.fsm_state),
+                        h("span", null, "Inference time"),
+                        h("span", null, Math.round(result.latency_ms) + " ms"),
+                      )
+                    : null,
+              ),
+              report && result
+                ? h(
+                    "section",
+                    { className: "card study-context" },
+                    h("h2", null, "Full test set"),
+                    h(
+                      "div",
+                      { className: "kv" },
+                      Object.entries(report.metrics).flatMap(([k, v]) => [
+                        h("span", { key: k }, k),
+                        h(
+                          "b",
+                          { key: k + "v" },
+                          typeof v === "number"
+                            ? v.toLocaleString("en-US", {
+                                maximumFractionDigits: 4,
+                              })
+                            : v,
+                        ),
+                      ]),
+                    ),
+                  )
+                : null,
+              h(
                 "div",
-                { className: "kv" },
-                h("span", null, "Raw anomaly score"),
-                h("span", null, result.score.toFixed(6)),
-                h("span", null, "Calibrated threshold"),
-                h("span", null, result.thresholds.halt.toFixed(6)),
-                h("span", null, "Model"),
-                h("span", null, result.model_name),
-                h("span", null, "Checkpoint"),
-                h(
-                  "span",
-                  null,
-                  result.checkpoint_verified ? "Verified" : "Synthetic mock",
-                ),
-                h("span", null, "Prediction time"),
-                h("span", null, `${Math.round(result.latency_ms)} ms`),
-              )
-            : result
-              ? h(
-                  "div",
-                  { className: "kv" },
-                  h("span", null, "Raw anomaly score"),
-                  h("span", null, result.score.toFixed(2)),
-                  h("span", null, "Raw score state"),
-                  h("span", null, result.state),
-                  h("span", null, "Smoothed score"),
-                  h("span", null, result.temporal_score.toFixed(2)),
-                  h("span", null, "Smoothed score state"),
-                  h("span", null, result.temporal_state),
-                  h("span", null, "FSM state"),
-                  h("span", null, result.fsm_state),
-                  h("span", null, "Inference time"),
-                  h("span", null, Math.round(result.latency_ms) + " ms"),
-                )
-              : null,
-        ),
-        h(
-          "div",
-          { className: "card" },
-          h("h2", null, "Camera health"),
-          q
-            ? h(
-                "div",
-                null,
-                h(
-                  "span",
-                  {
-                    className: "pill",
-                    style: {
-                      background:
-                        q.camera_health === "ok"
-                          ? "var(--green)"
-                          : "var(--amber)",
-                    },
-                  },
-                  result?.decision_kind
-                    ? "Measurements only; no calibrated camera-warning policy"
-                    : q.camera_health === "ok"
-                      ? "within calibrated limits"
-                      : "outside calibrated limits: " + q.flags.join(", "),
-                ),
-                h(
-                  "div",
-                  { className: "kv", style: { marginTop: 10 } },
-                  h("span", null, "Sharpness"),
-                  h("span", null, q.sharpness.toFixed(1)),
-                  h("span", null, "Blur ratio"),
-                  h(
-                    "span",
-                    null,
-                    q.blur_ratio !== undefined
-                      ? q.blur_ratio.toFixed(2)
-                      : "n/a",
-                  ),
-                  h("span", null, "Brightness"),
-                  h("span", null, q.brightness.toFixed(1)),
-                  h("span", null, "Dark area"),
-                  h("span", null, (q.dark_fraction * 100).toFixed(1) + " %"),
-                ),
-              )
-            : h("div", { className: "note" }, "Shown after the first frame."),
-        ),
-        h(
-          "div",
-          { className: "card" },
-          h("h2", null, "Recent frames"),
-          history.length
-            ? h(
+                { className: "card" },
+                h("h2", null, "Camera health"),
+                q
+                  ? h(
+                      "div",
+                      null,
+                      h(
+                        "span",
+                        {
+                          className: "pill",
+                          style: {
+                            background:
+                              q.camera_health === "ok"
+                                ? "var(--green)"
+                                : "var(--amber)",
+                          },
+                        },
+                        result?.decision_kind
+                          ? "Measurements only; no calibrated camera-warning policy"
+                          : q.camera_health === "ok"
+                            ? "within calibrated limits"
+                            : "outside calibrated limits: " +
+                              q.flags.join(", "),
+                      ),
+                      h(
+                        "div",
+                        { className: "kv", style: { marginTop: 10 } },
+                        h("span", null, "Sharpness"),
+                        h("span", null, q.sharpness.toFixed(1)),
+                        h("span", null, "Blur ratio"),
+                        h(
+                          "span",
+                          null,
+                          q.blur_ratio !== undefined
+                            ? q.blur_ratio.toFixed(2)
+                            : "n/a",
+                        ),
+                        h("span", null, "Brightness"),
+                        h("span", null, q.brightness.toFixed(1)),
+                        h("span", null, "Dark area"),
+                        h(
+                          "span",
+                          null,
+                          (q.dark_fraction * 100).toFixed(1) + " %",
+                        ),
+                      ),
+                    )
+                  : h(
+                      "div",
+                      { className: "note" },
+                      "Shown after the first frame.",
+                    ),
+              ),
+            )
+          : null,
+        history.length
+          ? h(
+              "div",
+              { className: "card recent-frames" },
+              h("h2", null, "Recent frames"),
+              h(
                 "table",
                 null,
                 h(
@@ -4698,9 +4782,9 @@ function App() {
                     ),
                   ),
                 ),
-              )
-            : h("div", { className: "note" }, "Nothing yet."),
-        ),
+              ),
+            )
+          : null,
       ),
     ),
   );

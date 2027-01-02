@@ -100,13 +100,28 @@ def main():
             )
             page.goto(url)
             tiles = page.locator(".scenario-tile")
-            expect(tiles).to_have_count(40, timeout=30000)
+            expect(tiles).to_have_count(47, timeout=30000)
+            expect(tiles.first).to_contain_text("NORMAL")
+            page.get_by_role("button", name="Corridors (23)").click()
+            prediction = page.get_by_label("Filter by prediction")
+            for label, count in (("Normal", 6), ("Caution", 2), ("Anomalous", 15)):
+                prediction.select_option(label)
+                expect(tiles).to_have_count(count)
+                tiles.first.click()
+                expect(page.locator(".badge .big")).to_have_text(label.upper())
+            expect(page.locator(".badge .cmd")).to_contain_text("HALT")
+            panels = page.locator(".selected-scene, .stack > .card").first
+            assert panels.evaluate("""el => {
+                const left = el.closest(".card");
+                const right = document.querySelector(".stack > .card");
+                return left.offsetHeight === right.offsetHeight;
+            }""")
             expect(page.get_by_label("Upload images")).not_to_be_visible()
             for group in (
                 "Corridors",
-                "bottle",
-                "cable",
-                "carpet",
+                "Bottle",
+                "Cable",
+                "Carpet",
                 "Errors & warnings",
             ):
                 page.locator(".scene-library button").filter(
@@ -114,6 +129,9 @@ def main():
                 ).first.click()
                 tiles.first.click()
                 expect(page.locator("canvas.heat")).to_be_visible()
+                expect(page.locator(".image-pair img")).to_be_visible()
+                expect(tiles.first).to_have_attribute("aria-pressed", "true")
+                expect(page.get_by_text("How this model works")).to_be_visible()
             page.get_by_role("button", name="Upload photo", exact=True).click()
             model = page.get_by_label("Live prediction model")
             model.select_option("mvtec_bottle")
@@ -145,7 +163,9 @@ def main():
             ), "Mobile horizontal overflow"
             page.screenshot(path=str(args.output / "mobile.png"), full_page=True)
             page.get_by_role("button", name="Research findings", exact=True).click()
-            expect(page.get_by_text("17,971", exact=True)).to_be_visible(timeout=30000)
+            expect(
+                page.locator(".research-shell").get_by_text("17,971", exact=True)
+            ).to_be_visible(timeout=30000)
             expect(page.locator(".model-comparison")).to_contain_text(
                 "Adapted autoencoder"
             )

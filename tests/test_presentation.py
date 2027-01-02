@@ -160,3 +160,35 @@ def test_presentation_replay_preserves_demo_predictions_and_provenance():
         result = frame["prediction"]
         assert result["score"] < result["thresholds"]["halt"]
         assert replay["frames"][key]["prediction"]["state"] == "HALT"
+
+
+def test_gallery_variants_match_images_models_and_corridor_test_scores():
+    import csv
+    import hashlib
+    import io
+    import json
+    from pathlib import Path
+    from zipfile import ZipFile
+
+    root = Path(__file__).resolve().parents[1]
+    static = root / "app/static"
+    config = json.loads((root / "app/config.json").read_bytes())
+    profiles = {model["id"]: model for model in config["live_models"]}
+    profiles[""] = config
+    original = json.loads((static / "presentation_replay.json").read_bytes())["frames"]
+    variants = json.loads((static / "scene_variants.json").read_bytes())
+    assert original.keys().isdisjoint(variants)
+    with ZipFile(root / "results/evidence.zip") as archive:
+        scores = archive.read("training_growth/2400/test.csv").decode()
+    test = {row["sha256"]: row for row in csv.DictReader(io.StringIO(scores))}
+    for key, frame in variants.items():
+        scene, prediction = frame["case"], frame["prediction"]
+        assert key == scene["id"]
+        image = (static / "images" / scene["file"]).read_bytes()
+        assert hashlib.sha256(image).hexdigest() == scene["sha256"]
+        assert frame["checkpoint_sha256"] == profiles[scene["model_id"]]["checkpoint_sha256"]
+        assert prediction["detector"] != "mock"
+        if scene["category"] == "Corridors" and scene["model_id"] == "":
+            row = test[scene["sha256"]]
+            assert (scene["truth"] == "Normal") == (row["label"] == "0")
+            assert abs(prediction["score"] - float(row["score"])) < 0.002
